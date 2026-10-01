@@ -181,7 +181,7 @@ pgAdmin 4 là công cụ GUI để xem cấu trúc database, chạy SQL, xem d�
 3. Tab **Connection**:
    - Host: `localhost`
    - Port: `5432`
-   - Maintenance database: `matching_social_network`
+   - Maintenance database: `matching_social_network`, `postgres`
    - Username: `postgres`
    - Password: `postgres123`
 4. Nhấn **Save**
