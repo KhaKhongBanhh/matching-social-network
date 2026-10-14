@@ -16,7 +16,11 @@
   "main": "index.js",
   "scripts": {
     "start": "nodemon --inspect index.js",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "mock:seed": "node database/mock_data/run_mock_data.js",
+    "mock:clear": "node database/mock_data/run_clear_mock.js",
+    "db:migrate": "npx sequelize-cli db:migrate",
+    "db:migrate:undo": "npx sequelize-cli db:migrate:undo:all"
   },
   "dependencies": {
     "cors": "^2.8.6",
