@@ -1,0 +1,45 @@
+const { DataTypes } = require('sequelize');
+
+module.exports = (sequelize) => {
+  const Message = sequelize.define('Message', {
+    message_id: {
+      type: DataTypes.STRING(50),
+      primaryKey: true,
+      defaultValue: sequelize.literal("gen_random_uuid()::text"),
+    },
+    conversation_id: {
+      type: DataTypes.STRING(50),
+      allowNull: false,
+    },
+    sender_id: {
+      type: DataTypes.STRING(50),
+      allowNull: false,
+    },
+    content: {
+      type: DataTypes.TEXT,
+      allowNull: true,
+    },
+    type: {
+      type: DataTypes.ENUM('TEXT', 'IMAGE', 'VIDEO', 'FILE', 'AUDIO', 'SYSTEM'),
+      defaultValue: 'TEXT',
+    },
+    is_deleted: {
+      type: DataTypes.BOOLEAN,
+      defaultValue: false,
+    },
+  }, {
+    tableName: 'messages',
+    schema: 'conversation',
+    timestamps: true,
+    underscored: true,
+  });
+
+  Message.associate = (models) => {
+    Message.belongsTo(models.Conversation, { foreignKey: 'conversation_id', as: 'conversation' });
+    Message.belongsTo(models.User, { foreignKey: 'sender_id', as: 'sender' });
+    Message.hasMany(models.MessageReadReceipt, { foreignKey: 'message_id', as: 'readReceipts' });
+    Message.hasMany(models.MessageAttachment, { foreignKey: 'message_id', as: 'attachments' });
+  };
+
+  return Message;
+};
