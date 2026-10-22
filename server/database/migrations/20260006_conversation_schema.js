@@ -69,6 +69,10 @@ module.exports = {
           type: Sequelize.DATE,
           defaultValue: Sequelize.NOW,
         },
+        cleared_at: {
+          type: Sequelize.DATE,
+          allowNull: true,
+        },
         created_at: {
           type: Sequelize.DATE,
           defaultValue: Sequelize.NOW,

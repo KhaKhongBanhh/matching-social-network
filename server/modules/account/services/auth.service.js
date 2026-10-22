@@ -187,7 +187,7 @@ class AuthService {
     // 5. Tạo Access Token
     const accessToken = generateAccessToken({
       accountId: account.account_id,
-      userId: user.user_id,
+      userId: user ? user.user_id : null,
       role: account.role,
     });
 
@@ -221,11 +221,11 @@ class AuthService {
         email: account.email,
         role: account.role,
       },
-      user: {
+      user: user ? {
         user_id: user.user_id,
         full_name: user.full_name,
         avatar_url: user.avatar_url,
-      },
+      } : null,
       access_token: accessToken,
     };
   }

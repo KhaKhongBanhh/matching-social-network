@@ -16,7 +16,7 @@ const {
 } = require('../helpers/conversation.helper');
 
 const {
-  Conversation, ConversationMember, Message, User,
+  Conversation, ConversationMember, Message, MessageAttachment, MessageReadReceipt, User,
 } = models;
 
 class ConversationService {

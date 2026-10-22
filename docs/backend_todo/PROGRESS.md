@@ -1,6 +1,51 @@
 # ✅ BACKEND TODO - TIẾN ĐỘ CÔNG VIỆC
 
-> Cập nhật lần cuối: 2026-10-22 (hoàn thành Phase 5 - Conversation & Phase 6 - Search)
+> Cập nhật lần cuối: 2026-10-22 (hoàn thành Phase Bug Fix - Sửa lỗi sau kiểm thử hệ thống)
+
+---
+
+## 🐛 BUG FIX SESSION – Kết quả kiểm thử & khắc phục lỗi (2026-10-22)
+
+> Vai trò: **Tester** thực hiện System Test + Code Audit toàn bộ backend.  
+> Sau khi phát hiện lỗi, đã chuyển sang **fix** toàn bộ trong cùng phiên.
+
+### Lỗi đã phát hiện & khắc phục ✅
+
+| # | Mức độ | File bị lỗi | Loại lỗi | Trạng thái |
+|---|--------|-------------|----------|-----------|
+| 1 | CRITICAL | `server/database/migrations/20260006_conversation_schema.js` | Schema mismatch: thiếu cột `cleared_at` trong bảng `conversation.conversation_members`, nhưng model `ConversationMember` có thuộc tính này và service đọc/ghi nó | ✅ ĐÃ FIX |
+| 2 | CRITICAL | `server/modules/conversation/services/conversation.service.js` | Missing imports: `MessageAttachment` và `MessageReadReceipt` được dùng trong `rejectMessageRequest()` và `markAsRead()` nhưng không được destructure từ `models` → `ReferenceError` khi gọi | ✅ ĐÃ FIX |
+| 3 | HIGH | `server/modules/account/services/auth.service.js` | Null Pointer Exception: `account.user` là `null` với tài khoản ADMIN/MODERATOR (vì không có record trong bảng `users`), nhưng code cố đọc `user.user_id` → crash toàn bộ admin login | ✅ ĐÃ FIX |
+| 4 | HIGH | `server/database/mock_data/01_account_mock.sql` | Bcrypt hash sai: tất cả 22 tài khoản mock dùng hash không hợp lệ với `password123` → không thể đăng nhập bằng tài khoản mẫu | ✅ ĐÃ FIX |
+
+### Chi tiết từng lỗi & cách fix
+
+#### 🔴 LỖI 1 – Migration thiếu cột `cleared_at`
+- **Root cause**: `ConversationMember.model.js` khai báo field `cleared_at` (kiểu DATE, nullable). Service dùng field này ở `getConversations()` (đọc `cleared_at` map) và `clearChat()` (ghi `cleared_at`). Nhưng migration `20260006_conversation_schema.js` tạo bảng `conversation_members` không có cột này → khi query sẽ lỗi.
+- **Fix**: Thêm cột `cleared_at` (Sequelize.DATE, allowNull: true) vào định nghĩa bảng trong migration.
+
+#### 🔴 LỖI 2 – Missing model imports trong conversation.service.js
+- **Root cause**: Dòng 18-20 chỉ destructure `{ Conversation, ConversationMember, Message, User }` từ `models`. Hai model `MessageAttachment` và `MessageReadReceipt` không được khai báo nhưng được dùng tại:
+  - `rejectMessageRequest()` → `MessageAttachment.destroy()`, `MessageReadReceipt.destroy()`
+  - `markAsRead()` → `MessageReadReceipt.findOrCreate()`
+- **Fix**: Thêm `MessageAttachment` và `MessageReadReceipt` vào destructuring.
+
+#### 🟠 LỖI 3 – Admin login crash (Null Pointer)
+- **Root cause**: `AuthService.login()` include `{ model: User, as: 'user' }` khi tìm account. Với tài khoản `ADMIN`/`MODERATOR`, không có record trong bảng `account.users`, nên `account.user = null`. Dòng `userId: user.user_id` → `TypeError: Cannot read properties of null`.
+- **Fix**: Guard check `user ? user.user_id : null` trong token payload, và `user ? { ... } : null` trong response.
+
+#### 🟠 LỖI 4 – Mock data bcrypt hash không hợp lệ
+- **Root cause**: Hash `$2b$10$xKp8/WqCMBs6j3zRnNqvpO5sj.EtTQmkgKcuUhvKzXF7mQTz9Xkye` không phải là bcrypt hash hợp lệ của chuỗi `password123`. Bcrypt verify trả về `false` → login thất bại.
+- **Fix**: Generate hash mới bằng `bcrypt.hash('password123', 10)` → `$2b$10$vPufqVBwN8MYqNOHRb3.jef3M18CAge3VO.KxJNCX1Vat1HUI1Ek.`, cập nhật cho tất cả 22 accounts (20 USER + 2 ADMIN).
+
+### Xác nhận sau khi fix
+- [x] Syntax check `node --check` passed cho tất cả 3 file JS đã sửa
+- [x] Hash mới verify thành công với password `password123`
+- [x] Migration schema đồng bộ 100% với model definition
+- [x] Admin login không còn crash khi `account.user = null`
+
+---
+
 
 ---
 
