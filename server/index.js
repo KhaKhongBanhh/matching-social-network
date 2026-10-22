@@ -5,8 +5,10 @@ const helmet = require('helmet');
 const morgan = require('morgan');
 const cookieParser = require('cookie-parser');
 const http = require('http');
+const multer = require('multer');
 
 const { connectDB } = require('./utils/database');
+const { UPLOAD_ROOT } = require('./utils/fileStorage');
 const { models } = require('./utils/modelRegistry');
 const { initSocket } = require('./sockets');
 
@@ -25,12 +27,29 @@ app.use(express.json({ limit: '10mb' }));  // Parse JSON body
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 app.use(cookieParser());                   // Parse cookies
 
+// ===== STATIC FILES (media upload: post, story) =====
+app.use('/uploads', (req, res, next) => {
+  // Cho phép client khác origin (Vite dev server) hiển thị ảnh/video
+  res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+  next();
+}, express.static(UPLOAD_ROOT, { maxAge: '7d', index: false }));
+
 // ===== ROUTES =====
 const authRoutes = require('./modules/account/routes/auth.routes');
 const accountRoutes = require('./modules/account/routes/account.routes');
+const friendRoutes = require('./modules/friend/routes/friend.routes');
+const postRoutes = require('./modules/content/routes/post.routes');
+const commentRoutes = require('./modules/content/routes/comment.routes');
+const storyRoutes = require('./modules/content/routes/story.routes');
+const hashtagRoutes = require('./modules/content/routes/hashtag.routes');
 
 app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/account', accountRoutes);
+app.use('/api/v1/friends', friendRoutes);
+app.use('/api/v1/posts', postRoutes);
+app.use('/api/v1/comments', commentRoutes);
+app.use('/api/v1/stories', storyRoutes);
+app.use('/api/v1/hashtags', hashtagRoutes);
 
 // ===== HEALTH CHECK =====
 app.get('/api/health', (req, res) => {
@@ -46,6 +65,17 @@ app.use((req, res, next) => {
 
 // ===== GLOBAL ERROR HANDLER =====
 app.use((err, req, res, next) => {
+  // Lỗi upload từ Multer (quá số lượng file, quá dung lượng,...) -> 400
+  if (err instanceof multer.MulterError) {
+    const multerMessages = {
+      LIMIT_FILE_SIZE: 'File vượt quá dung lượng cho phép (10MB)',
+      LIMIT_FILE_COUNT: 'Vượt quá số lượng file cho phép',
+      LIMIT_UNEXPECTED_FILE: `Field upload không hợp lệ: ${err.field}`,
+    };
+    err.statusCode = 400;
+    err.message = multerMessages[err.code] || err.message;
+  }
+
   const statusCode = err.statusCode || 500;
   res.status(statusCode).json({
     success: false,

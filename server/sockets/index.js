@@ -1,4 +1,5 @@
 const { Server } = require('socket.io');
+const jwt = require('jsonwebtoken');
 
 let io;
 
@@ -12,23 +13,30 @@ const initSocket = (server) => {
     pingTimeout: 60000,
   });
 
-  // Middleware xác thực Socket connection
+  // Middleware xác thực Socket connection bằng JWT access token
   io.use((socket, next) => {
-    // TODO: Verify JWT token từ socket.handshake.auth.token
-    const token = socket.handshake.auth.token;
+    const token = socket.handshake.auth && socket.handshake.auth.token;
     if (!token) {
       return next(new Error('Authentication required'));
     }
-    // Verify token và gắn user info vào socket
-    // socket.userId = decoded.userId;
-    next();
+    try {
+      const decoded = jwt.verify(token, process.env.JWT_ACCESS_SECRET);
+      socket.userId = decoded.userId;
+      socket.accountId = decoded.accountId;
+      socket.role = decoded.role;
+      return next();
+    } catch (error) {
+      return next(new Error(error.name === 'TokenExpiredError' ? 'Access token has expired' : 'Invalid access token'));
+    }
   });
 
   io.on('connection', (socket) => {
-    console.log(`🔌 User connected: ${socket.id}`);
+    console.log(`🔌 User connected: ${socket.id} (user: ${socket.userId})`);
 
     // Join room theo userId để nhận notification cá nhân
-    // socket.join(`user:${socket.userId}`);
+    if (socket.userId) {
+      socket.join(`user:${socket.userId}`);
+    }
 
     socket.on('disconnect', () => {
       console.log(`❌ User disconnected: ${socket.id}`);
