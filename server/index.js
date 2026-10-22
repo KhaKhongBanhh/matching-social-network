@@ -42,6 +42,9 @@ const postRoutes = require('./modules/content/routes/post.routes');
 const commentRoutes = require('./modules/content/routes/comment.routes');
 const storyRoutes = require('./modules/content/routes/story.routes');
 const hashtagRoutes = require('./modules/content/routes/hashtag.routes');
+const conversationRoutes = require('./modules/conversation/routes/conversation.routes');
+const callRoutes = require('./modules/conversation/routes/call.routes');
+const searchRoutes = require('./modules/search/routes/search.routes');
 
 app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/account', accountRoutes);
@@ -50,6 +53,9 @@ app.use('/api/v1/posts', postRoutes);
 app.use('/api/v1/comments', commentRoutes);
 app.use('/api/v1/stories', storyRoutes);
 app.use('/api/v1/hashtags', hashtagRoutes);
+app.use('/api/v1/conversations', conversationRoutes);
+app.use('/api/v1/calls', callRoutes);
+app.use('/api/v1/search', searchRoutes);
 
 // ===== HEALTH CHECK =====
 app.get('/api/health', (req, res) => {

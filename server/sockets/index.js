@@ -43,6 +43,12 @@ const initSocket = (server) => {
     });
   });
 
+  // Đăng ký socket handlers cho message và call (Phase 5)
+  const messageSocket = require('./message.socket');
+  const callSocket = require('./call.socket');
+  messageSocket(io);
+  callSocket(io);
+
   return io;
 };
 

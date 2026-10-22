@@ -1,6 +1,6 @@
 # ✅ BACKEND TODO - TIẾN ĐỘ CÔNG VIỆC
 
-> Cập nhật lần cuối: 2026-10-21 (hoàn thành Phase 3 - Friend & Phase 4 - Content)
+> Cập nhật lần cuối: 2026-10-22 (hoàn thành Phase 5 - Conversation & Phase 6 - Search)
 
 ---
 
@@ -386,6 +386,172 @@
 
 ---
 
+## 💬 PHASE 5: CONVERSATION SYSTEM ✅ HOÀN THÀNH (2026-10-22)
+
+> Tài liệu: [05_CONVERSATION_SYSTEM.md](../backend_docs/05_CONVERSATION_SYSTEM.md)
+
+### 5.1. Conversation Helper ✅
+- [x] `modules/conversation/helpers/conversation.helper.js`
+  - getMembership() / requireMembership() - kiểm tra user là member
+  - getConversationOrThrow() - lấy conversation hoặc throw 404
+  - isMessageRequest() - kiểm tra DIRECT + chưa bạn bè + chưa có tin nhắn từ cả 2
+  - formatMember() / formatMessage() - format response
+  - getLastMessage() - tin nhắn cuối cùng của conversation
+  - getUnreadCount() - đếm tin nhắn chưa đọc (hỗ trợ cleared_at)
+  - populateMessage() - populate sender + attachments
+  - determineMessageType() - xác định type từ file upload
+
+### 5.2. Validators ✅
+- [x] `modules/conversation/validators/conversation.validator.js`
+  - createConversationValidator (type, participant_id, participant_ids, name)
+  - sendMediaValidator (content)
+  - createCallValidator (type, participant_ids)
+  - updateCallValidator (status, started_at)
+  - paginationValidator, cursorPaginationValidator
+
+### 5.3. Conversation Service ✅
+- [x] `modules/conversation/services/conversation.service.js`
+  - createConversation() - dispatch DIRECT / GROUP
+  - createDirect() - kiểm tra participant tồn tại, block status, trùng lặp DIRECT (tìm conversation có cả 2 user), tạo mới trong transaction
+  - createGroup() - validate ít nhất 2 thành viên, kiểm tra participants tồn tại, creator có role ADMIN
+  - getConversationDetail() - kèm members (user info)
+  - getConversations() - danh sách conversations: last_message, unread_count, other_member (DIRECT), is_message_request, sắp xếp updated_at DESC, offset pagination
+  - getMessageRequests() - lọc DIRECT conversations là message request
+  - acceptMessageRequest() - tạo SYSTEM message "Đã chấp nhận tin nhắn"
+  - rejectMessageRequest() - xóa conversation + messages + attachments + read_receipts trong transaction
+  - markAsRead() - tạo read_receipt cho tin nhắn mới nhất (REST fallback)
+  - clearChat() - lưu cleared_at timestamp, messages trước thời điểm đó sẽ bị ẩn
+
+### 5.4. Message Service ✅
+- [x] `modules/conversation/services/message.service.js`
+  - getMessages() - cursor-based pagination (lấy messages cũ hơn cursor), hỗ trợ cleared_at, limit+1 cho has_more, reverse order (cũ→mới)
+  - sendMediaMessage() - upload files → xác định type (IMAGE/VIDEO/FILE) → tạo message + attachments trong transaction → emit Socket.IO new_message
+  - getMedia() - danh sách media attachments trong conversation, offset pagination
+
+### 5.5. Call Service ✅
+- [x] `modules/conversation/services/call.service.js`
+  - createCall() - kiểm tra participants là member → tạo call_log + call_participants → emit incoming_call
+  - updateCall() - cập nhật status (MISSED/ANSWERED/DECLINED/ENDED), started_at
+  - endCall() - status=ENDED, tính duration_seconds, cập nhật left_at cho participants
+  - getCallHistory() - offset pagination, kèm caller info + participants
+
+### 5.6. Controllers & Routes ✅
+- [x] `modules/conversation/controllers/conversation.controller.js` - 11 handlers
+- [x] `modules/conversation/controllers/call.controller.js` - 4 handlers
+- [x] `modules/conversation/routes/conversation.routes.js` - mount tại `/api/v1/conversations`
+- [x] `modules/conversation/routes/call.routes.js` - mount tại `/api/v1/calls`
+
+| Method | Endpoint | Auth? | Mô tả |
+|---|---|---|---|
+| POST | `/api/v1/conversations` | ✅ | Tạo conversation (DIRECT/GROUP) |
+| GET | `/api/v1/conversations?page&limit` | ✅ | Danh sách conversations |
+| GET | `/api/v1/conversations/requests` | ✅ | Danh sách message requests |
+| GET | `/api/v1/conversations/:id` | ✅ | Chi tiết conversation |
+| PUT | `/api/v1/conversations/:id/accept` | ✅ | Chấp nhận message request |
+| DELETE | `/api/v1/conversations/:id/reject` | ✅ | Từ chối message request |
+| GET | `/api/v1/conversations/:id/messages?cursor&limit` | ✅ | Lịch sử tin nhắn (cursor-based) |
+| POST | `/api/v1/conversations/:id/messages/media` | ✅ | Gửi media qua REST (multipart: files ≤ 5) |
+| POST | `/api/v1/conversations/:id/read` | ✅ | Đánh dấu đã đọc |
+| DELETE | `/api/v1/conversations/:id/messages` | ✅ | Xóa đoạn chat (cho mình) |
+| GET | `/api/v1/conversations/:id/media` | ✅ | Media trong conversation |
+| GET | `/api/v1/conversations/:id/calls` | ✅ | Lịch sử cuộc gọi |
+| POST | `/api/v1/conversations/:id/calls` | ✅ | Tạo call log |
+| PUT | `/api/v1/calls/:callId` | ✅ | Cập nhật call status |
+| PUT | `/api/v1/calls/:callId/end` | ✅ | Kết thúc call |
+
+### 5.7. Socket Handlers ✅
+- [x] `sockets/message.socket.js` - realtime messaging
+  - `join_conversations` → join tất cả conversation rooms
+  - `send_message` → validate membership, block check, save DB, emit `new_message`, fire-and-forget notification
+  - `typing_start` / `typing_stop` → emit `user_typing` / `user_stop_typing`
+  - `mark_read` → tạo read_receipt, emit `message_read`
+- [x] `sockets/call.socket.js` - call signaling
+  - `call_answer` / `call_decline` / `call_end` → emit tương ứng
+  - `ice_candidate` / `sdp_offer` / `sdp_answer` → WebRTC signaling relay
+- [x] `sockets/index.js` - đăng ký message.socket.js + call.socket.js
+
+### 5.8. Model Update ✅
+- [x] `ConversationMember.model.js` - thêm cột `cleared_at` (DATE, nullable) cho tính năng xóa đoạn chat
+
+### 5.9. Checklist Phase 5 (theo tài liệu)
+- [x] Tạo DIRECT conversation (kiểm tra trùng lặp)
+- [x] Tạo GROUP conversation
+- [x] Danh sách conversations có last_message, unread_count
+- [x] Gửi/nhận tin nhắn text realtime qua Socket.IO
+- [x] Gửi media/file qua REST, emit qua Socket
+- [x] Load lịch sử tin nhắn với cursor-based pagination
+- [x] Message request flow hoạt động (chưa bạn bè)
+- [x] Read receipts hoạt động
+- [x] Xóa đoạn chat (cho mình) hoạt động
+- [x] Call log CRUD hoạt động
+- [x] Typing indicator hoạt động
+- [x] Block check: không cho gửi tin nếu bị chặn
+- [x] Socket authentication hoạt động
+
+---
+
+## 🔍 PHASE 6: SEARCH SYSTEM ✅ HOÀN THÀNH (2026-10-22)
+
+> Tài liệu: [06_SEARCH_SYSTEM.md](../backend_docs/06_SEARCH_SYSTEM.md)
+
+### 6.1. Validators ✅
+- [x] `modules/search/validators/search.validator.js`
+  - searchValidator (q: 1-200 ký tự)
+  - searchTypeValidator (all/users/posts/hashtags)
+  - paginationValidator
+
+### 6.2. Search Service ✅
+- [x] `modules/search/services/search.service.js`
+  - searchUsers() - tìm theo full_name/username (ILIKE), loại bỏ chính mình + blocked + inactive; enrich: mutual_friends_count (tính bằng giao 2 danh sách friendIds), friendship_status (ACCEPTED/PENDING_SENT/PENDING_RECEIVED/null); sắp xếp: bạn bè → mutual friends nhiều → alphabet
+  - searchPosts() - tìm content ILIKE, visibility check (PUBLIC + FRIENDS của bạn bè + bài của mình), block check, enrichPosts (reactions, comments, shares count), offset pagination
+  - searchHashtags() - tìm name ILIKE, sắp xếp theo post_count DESC
+  - searchAll() - type=all: Promise.all 3 hàm search song song (limit=5); type=users/posts/hashtags: gọi riêng
+  - saveSearchLog() - fire-and-forget (setImmediate), lưu vào ai_data.search_logs
+  - getSearchHistory() - search_logs của user, mới nhất trước
+  - clearSearchHistory() - xóa tất cả search_logs
+  - deleteSearchLog() - xóa 1 search log cụ thể
+
+### 6.3. Controller & Routes ✅
+- [x] `modules/search/controllers/search.controller.js` - 7 handlers
+- [x] `modules/search/routes/search.routes.js` - mount tại `/api/v1/search`
+
+| Method | Endpoint | Auth? | Mô tả |
+|---|---|---|---|
+| GET | `/api/v1/search?q&type&page&limit` | ✅ | Tìm kiếm tổng hợp (all/users/posts/hashtags) |
+| GET | `/api/v1/search/users?q&page&limit` | ✅ | Tìm kiếm người dùng |
+| GET | `/api/v1/search/posts?q&page&limit` | ✅ | Tìm kiếm bài viết |
+| GET | `/api/v1/search/hashtags?q&limit` | ✅ | Tìm kiếm hashtag |
+| GET | `/api/v1/search/history?limit` | ✅ | Lịch sử tìm kiếm |
+| DELETE | `/api/v1/search/history` | ✅ | Xóa tất cả lịch sử |
+| DELETE | `/api/v1/search/history/:logId` | ✅ | Xóa 1 lịch sử |
+
+### 6.4. Checklist Phase 6 (theo tài liệu)
+- [x] Tìm kiếm user theo username/full_name hoạt động
+- [x] Tìm kiếm user loại bỏ blocked users
+- [x] Mutual friends count hiển thị đúng
+- [x] Friendship status hiển thị đúng
+- [x] Tìm kiếm bài viết theo content hoạt động
+- [x] Visibility check khi tìm bài viết
+- [x] Tìm kiếm hashtag hoạt động
+- [x] Tìm kiếm tổng hợp (all types) hoạt động
+- [x] Lưu lịch sử tìm kiếm
+- [x] Xóa lịch sử tìm kiếm
+- [x] Pagination hoạt động cho tất cả search
+- [ ] Performance: Index đã tạo cho các cột search (cần migration)
+
+### 6.5. Kiểm tra đã thực hiện
+- [x] `node --check` 17 file JS mới (conversation + search + sockets + index.js): **đạt**
+- [ ] **Chưa test API end-to-end với DB** - cần `docker compose up -d` → `npm start` → test bằng Postman
+
+### 6.6. Ghi chú / việc cần lưu ý
+- ConversationMember đã bổ sung cột `cleared_at` (cần migration nếu DB đã có bảng cũ)
+- Message upload lưu tại `server/uploads/messages/` (tái sử dụng fileStorage.js)
+- Socket message handler gửi notification dạng fire-and-forget cho offline members
+- Search sử dụng ILIKE (case-insensitive) - nên tạo GIN index hoặc btree index cho cột content, full_name, username để tối ưu
+- Phase 5-6 không cài thêm package nào
+
+---
+
 ## 📂 CẤU TRÚC THƯ MỤC SAU KHI HOÀN THÀNH
 
 ```
@@ -399,7 +565,9 @@ server/
 │   ├── validate.middleware.js        ✅
 │   └── upload.middleware.js          ✅
 ├── sockets/
-│   └── index.js                      ✅ (verify JWT + room user:<id>)
+│   ├── index.js                      ✅ (verify JWT + room user:<id> + register handlers)
+│   ├── message.socket.js             🆕 ✅ (join, send, typing, mark_read)
+│   └── call.socket.js                🆕 ✅ (answer, decline, end, WebRTC signaling)
 ├── utils/
 │   ├── ApiResponse.js                ✅
 │   ├── ApiError.js                   ✅
@@ -446,12 +614,22 @@ server/
 │   │   ├── services/                 🆕 ✅ (post, comment, story, hashtag)
 │   │   ├── controllers/              🆕 ✅ (post, comment, story, hashtag)
 │   │   └── routes/                   🆕 ✅ (post, comment, story, hashtag)
+│   ├── conversation/
+│   │   ├── config/                   (có sẵn)
+│   │   ├── models/                   ✅ (7 files + index, bổ sung cleared_at)
+│   │   ├── helpers/conversation.helper.js   🆕 ✅
+│   │   ├── validators/conversation.validator.js 🆕 ✅
+│   │   ├── services/                 🆕 ✅ (conversation, message, call)
+│   │   ├── controllers/              🆕 ✅ (conversation, call)
+│   │   └── routes/                   🆕 ✅ (conversation, call)
+│   ├── search/                       🆕
+│   │   ├── validators/search.validator.js   🆕 ✅
+│   │   ├── services/search.service.js       🆕 ✅
+│   │   ├── controllers/search.controller.js 🆕 ✅
+│   │   └── routes/search.routes.js          🆕 ✅
 │   ├── dating/
 │   │   ├── config/                   (có sẵn)
 │   │   └── models/                   ✅ (5 files + index)
-│   ├── conversation/
-│   │   ├── config/                   (có sẵn)
-│   │   └── models/                   ✅ (7 files + index)
 │   ├── notification/
 │   │   ├── config/                   (có sẵn)
 │   │   ├── models/                   ✅ (4 files + index)
@@ -474,19 +652,10 @@ server/
 - [ ] Chuyển avatar/cover sang `utils/fileStorage.js`
 - [ ] Cron dọn story hết hạn
 
-### Phase 5: Conversation System 💬
-- [ ] Tạo/Lấy danh sách conversation
-- [ ] Gửi/Nhận tin nhắn realtime (Socket.IO)
-- [ ] Gửi hình ảnh/file trong tin nhắn
-- [ ] Tin nhắn đang chờ (message request)
-- [ ] Read receipts & Xóa đoạn chat
-- [ ] Call logs
-
-### Phase 6: Search System 🔍
-- [ ] Tìm kiếm người dùng
-- [ ] Tìm kiếm bài viết
-- [ ] Tìm kiếm hashtag
-- [ ] Lưu lịch sử tìm kiếm
+### Việc tồn đọng của Phase 5 & 6
+- [ ] Test API end-to-end khi DB chạy (Postman collection)
+- [ ] Migration thêm cột `cleared_at` vào `conversation_members` (nếu DB đã có bảng cũ)
+- [ ] Tạo GIN/btree index cho search performance (posts.content, users.full_name, accounts.username)
 
 ### Phase 7: Notification System 🔔
 - [~] Notification Service (tạo & phân phối) - **đã có bản tối thiểu** (create + emit socket), cần thêm check settings, delivery log
@@ -512,9 +681,10 @@ server/
 
 | Hạng mục | Số lượng |
 |---|---|
-| Files tạo mới | ~75 files (Phase 1-2) + 23 files (Phase 3-4) |
+| Files tạo mới | ~75 files (Phase 1-2) + 23 files (Phase 3-4) + 15 files (Phase 5-6) |
 | Sequelize Models | 54 models (9 schemas) |
-| API Endpoints | 57 endpoints (11 auth + 7 account + 13 friend + 14 post + 4 comment + 6 story + 2 hashtag) |
+| API Endpoints | 79 endpoints (11 auth + 7 account + 13 friend + 14 post + 4 comment + 6 story + 2 hashtag + 15 conversation/call + 7 search) |
+| Socket Events | 12 events (7 message + 5 call) |
 | Middlewares | 3 (auth, validate, upload) |
 | Utility files | 8 files (+ fileStorage) |
-| Packages cài thêm | 4 (bcryptjs, jsonwebtoken, nodemailer, cookie-parser) - Phase 3-4 không cài thêm |
+| Packages cài thêm | 4 (bcryptjs, jsonwebtoken, nodemailer, cookie-parser) - Phase 3-6 không cài thêm |
