@@ -1,6 +1,6 @@
 # ✅ BACKEND TODO - TIẾN ĐỘ CÔNG VIỆC
 
-> Cập nhật lần cuối: 2026-10-22 (hoàn thành Phase Bug Fix - Sửa lỗi sau kiểm thử hệ thống)
+> Cập nhật lần cuối: 2026-10-29 (hoàn thành Phase 7 Notification, Phase 8 Dating, Phase 9 Settings & Stress Test)
 
 ---
 
@@ -597,6 +597,192 @@
 
 ---
 
+## 🔔 PHASE 7: NOTIFICATION SYSTEM ✅ HOÀN THÀNH (2026-10-29)
+
+> Tài liệu: [07_NOTIFICATION_SYSTEM.md](../backend_docs/07_NOTIFICATION_SYSTEM.md)
+
+### 7.1. Notification Helper & Validators ✅
+- [x] `modules/notification/helpers/notification.helper.js` - `NOTIFICATION_TYPES`, map `type -> setting field` (SYSTEM luôn được gửi), `DEFAULT_SETTINGS`, `formatNotification()` (snake_case + sender)
+- [x] `modules/notification/validators/notification.validator.js` - list (page, limit, type, unread_only), update settings (boolean strict, phải gửi ≥ 1 field), device token (platform IOS/ANDROID/WEB)
+
+### 7.2. Notification Service (mở rộng từ bản tối thiểu Phase 4) ✅
+- [x] `modules/notification/services/notification.service.js`
+  - `create()` - bỏ qua nếu tự gửi cho mình / user đã **tắt loại thông báo trong settings**; thay `{sender}`; lưu DB; emit realtime; ghi `notification_delivery_logs` (IN_APP). **API cũ (`create/notify/emitToUser`) giữ nguyên chữ ký** nên friend/content/conversation không phải sửa
+  - `notify()` - fire-and-forget (lỗi không làm hỏng request chính)
+  - `createBatch()` - gửi cho nhiều người (VD: SYSTEM), tôn trọng settings, emit realtime từng người
+  - `getNotifications()` - pagination + filter `type` + `unread_only`, kèm `meta.unread_count`
+  - `getUnreadCount()`, `markAsRead()` (chỉ chủ thông báo), `markAllAsRead()`, `markAsReadSilent()` (socket), `deleteNotification()` *(bổ sung)*
+  - `getSettings()` / `updateSettings()` - `findOrCreate` mặc định, partial update chỉ các field boolean hợp lệ
+  - `registerDeviceToken()` - findOrCreate, kích hoạt lại token cũ, **vô hiệu hóa token cùng thiết bị của user khác**; `removeDeviceToken()`
+- [x] Realtime: emit **cả** `notification:new` (event đang dùng từ Phase 4) **và** `new_notification` (theo tài liệu) tới room `user:<userId>`
+
+### 7.3. Controller, Routes, Socket ✅
+- [x] `controllers/notification.controller.js` - 9 handlers
+- [x] `routes/notification.routes.js` - mount `/api/v1/notifications` (route tĩnh đặt trước `/:notificationId`)
+
+| Method | Endpoint | Auth? | Mô tả |
+|---|---|---|---|
+| GET | `/api/v1/notifications?page&limit&type&unread_only` | ✅ | Danh sách thông báo (+ `meta.unread_count`) |
+| GET | `/api/v1/notifications/unread-count` | ✅ | Đếm chưa đọc |
+| PUT | `/api/v1/notifications/read-all` | ✅ | Đánh dấu tất cả đã đọc |
+| PUT | `/api/v1/notifications/:notificationId/read` | ✅ | Đánh dấu 1 thông báo đã đọc |
+| DELETE | `/api/v1/notifications/:notificationId` | ✅ | Xóa thông báo *(bổ sung)* |
+| GET | `/api/v1/notifications/settings` | ✅ | Lấy cài đặt thông báo |
+| PUT | `/api/v1/notifications/settings` | ✅ | Cập nhật (partial) |
+| POST | `/api/v1/notifications/device-tokens` | ✅ | Đăng ký device token |
+| DELETE | `/api/v1/notifications/device-tokens` | ✅ | Xóa device token |
+
+- [x] `sockets/notification.socket.js` (mới) + đăng ký trong `sockets/index.js`
+  - Client → Server: `notification_received`, `mark_notification_read`, `mark_all_notifications_read`
+  - Server → Client: `notification:new` / `new_notification`, `notification_read`, `unread_count` *(đồng bộ nhiều tab)*
+
+### 7.4. Tích hợp notification vào các module ✅
+| Module | Action | Type | Trạng thái |
+|---|---|---|---|
+| Friend | Gửi lời mời / Chấp nhận | `FRIEND_REQUEST` / `FRIEND_ACCEPT` | ✅ (Phase 3) |
+| Content | Like / Comment / Reply / Like comment / Share | `POST_LIKE` / `POST_COMMENT` / `COMMENT_LIKE` / `POST_SHARE` | ✅ (Phase 4) |
+| Conversation | Tin nhắn (offline) | `MESSAGE` | ✅ (Phase 5) |
+| Dating | Match thành công (cả 2 user) | `DATING_MATCH` | ✅ (Phase 8) |
+
+> Các điểm tích hợp cũ nay tự động được áp dụng kiểm tra settings + delivery log vì cùng gọi `NotificationService`.
+
+### 7.5. Checklist Phase 7 (theo tài liệu)
+- [x] NotificationService.create() dùng được từ tất cả module
+- [x] Không tạo notification khi user tắt loại đó / không tạo cho chính mình
+- [x] Danh sách có pagination + filter type; unread count
+- [x] Đánh dấu 1 / tất cả đã đọc
+- [x] Realtime Socket.IO
+- [x] Cài đặt thông báo + device token
+- [x] Tích hợp: friend request, accept, like, comment, share, dating match
+
+---
+
+## 💕 PHASE 8: DATING SYSTEM ✅ HOÀN THÀNH (2026-10-29)
+
+> Tài liệu: [08_DATING_SYSTEM.md](../backend_docs/08_DATING_SYSTEM.md)
+
+### 8.1. Dating Helper ✅
+- [x] `modules/dating/helpers/dating.helper.js`
+  - `calculateAge()`, `getBirthDateRange(minAge, maxAge)` (đổi khoảng tuổi → khoảng `date_of_birth` để **lọc tuổi ngay trong SQL**), `toDateOnly()`
+  - `requireDatingProfile()` (404 nếu chưa tạo profile), `findDirectConversationId()` (dùng lại conversation DIRECT đã có), `orderedPair()` (chuẩn hóa `user_id_1 < user_id_2`)
+  - `sortMedia()` (primary lên đầu), `formatMedia/Preferences/DatingUser`, `DEFAULT_PREFERENCES` (18-35, ANY, 100km), `MAX_DATING_MEDIA = 6`
+
+### 8.2. Validators ✅
+- [x] `modules/dating/validators/dating.validator.js` - upsertProfile (bio ≤ 1000, is_active boolean), preferences (min/max age 18-100 & max ≥ min, gender, distance 1-500), swipe (`swiped_id`, direction LEFT/RIGHT/SUPER), suggestions (limit 1-30), pagination
+
+### 8.3. Services ✅
+- [x] `services/datingProfile.service.js`
+  - `upsertProfile()` - transaction: tạo/cập nhật profile + preferences mặc định + media (≤ 6, ảnh đầu là primary nếu chưa có); lưu file vào `uploads/dating/`, **xóa file nếu rollback**
+  - `getMyProfile()`, `getUserProfile()` (chỉ khi `is_active`, block 2 chiều → 404, ẩn preferences của người khác)
+  - `deleteMedia()` (xóa file; nếu xóa ảnh primary → ảnh cũ nhất còn lại thành primary), `setPrimaryMedia()` (transaction)
+  - `getPreferences()` / `updatePreferences()` (partial, kiểm tra min ≤ max sau khi gộp giá trị cũ)
+- [x] `services/match.service.js`
+  - `getSuggestions()` - loại: bản thân, đã swipe, chặn 2 chiều, profile tắt, account bị khóa; lọc **giới tính + tuổi trong SQL**; lấy pool ngẫu nhiên (`RANDOM()`, limit×5) rồi ưu tiên **người có bạn chung** (`mutual_friends_count` tính batch 1 query)
+  - `getMatches()` - pagination, `matched_user`, `conversation_id` (batch), `last_message`
+  - `unmatch()` - `is_active = false` (giữ conversation)
+- [x] `services/swipe.service.js`
+  - `swipe()` - validate (không tự swipe, cả 2 có dating profile active, block, không swipe trùng → 409); LEFT chỉ ghi nhận
+  - RIGHT/SUPER: **transaction** tạo swipe + kiểm tra reciprocal → `findOrCreate` match (cặp đã sắp xếp) → dùng lại conversation DIRECT đã có hoặc tạo mới (+ 2 members) → system message "Hai bạn đã match!"
+  - Sau commit: `NotificationService.notify()` `DATING_MATCH` cho cả 2 user
+
+### 8.4. Controllers & Routes ✅
+- [x] `controllers/datingProfile.controller.js` (7), `swipe.controller.js` (1), `match.controller.js` (3)
+- [x] `routes/dating.routes.js` - mount `/api/v1/dating` (upload `media` tối đa 6 file)
+
+| Method | Endpoint | Auth? | Mô tả |
+|---|---|---|---|
+| GET | `/api/v1/dating/profile` | ✅ | Dating profile của mình |
+| PUT | `/api/v1/dating/profile` | ✅ | Tạo/cập nhật (multipart: `bio`, `is_active`, `media[]` ≤ 6) |
+| GET | `/api/v1/dating/profiles/:userId` | ✅ | Xem profile user khác |
+| DELETE | `/api/v1/dating/profile/media/:mediaId` | ✅ | Xóa media |
+| PUT | `/api/v1/dating/profile/media/:mediaId/primary` | ✅ | Đặt ảnh chính |
+| GET | `/api/v1/dating/preferences` | ✅ | Lấy preferences |
+| PUT | `/api/v1/dating/preferences` | ✅ | Cập nhật preferences |
+| GET | `/api/v1/dating/suggestions?limit` | ✅ | Gợi ý matching |
+| POST | `/api/v1/dating/swipe` | ✅ | Swipe LEFT/RIGHT/SUPER (+ auto match) |
+| GET | `/api/v1/dating/matches?page&limit` | ✅ | Danh sách matches |
+| DELETE | `/api/v1/dating/matches/:matchId` | ✅ | Unmatch |
+
+### 8.5. Checklist Phase 8 (theo tài liệu)
+- [x] Dating profile CRUD, media upload/delete/set primary
+- [x] Preferences CRUD
+- [x] Suggestions (theo preferences, loại đã swipe/blocked), age filter
+- [x] Swipe LEFT/RIGHT/SUPER, auto-match khi cùng RIGHT/SUPER
+- [x] Match tạo đúng dating_match + conversation + system message
+- [x] Notification DATING_MATCH cho cả 2 user
+- [x] Matches có pagination, Unmatch
+- [x] Block check xuyên suốt
+
+### 8.6. Ghi chú / quyết định thiết kế
+- **Chưa lọc `max_distance_km`**: DB chưa có tọa độ (chỉ có `users.location` dạng text). Giá trị vẫn được lưu để dùng sau.
+- **Chưa dùng `recommendation_caches`** cho suggestions (tài liệu ghi là "tối ưu"): cache sẽ trả về cả người vừa swipe → sai kết quả; query hiện tại đã lọc trong SQL nên đủ nhanh. Có thể bổ sung sau kèm invalidate khi swipe.
+- Conversation DIRECT: **dùng lại** conversation đã có giữa 2 user (VD đã là bạn bè) thay vì tạo trùng — nhất quán với `createDirect()` của Phase 5.
+- Unmatch **giữ nguyên conversation** (có thể là cuộc trò chuyện có từ trước).
+- Bảng `swipe_interactions` / `dating_matches` chưa có unique constraint → code đã kiểm tra trước khi tạo; nên bổ sung migration unique index `(swiper_id, swiped_id)` và `(user_id_1, user_id_2)` chống race condition.
+
+---
+
+## ⚙️ PHASE 9: SETTINGS & ADVANCED ✅ HOÀN THÀNH (2026-10-29)
+
+> Tài liệu: [09_SETTINGS_VA_ADVANCED.md](../backend_docs/09_SETTINGS_VA_ADVANCED.md)
+
+### 9.1. Settings Hub, Sessions, Verification ✅
+- [x] `modules/account/helpers/device.helper.js` - `parseDeviceInfo()` User-Agent → `{ device, browser, os }` (sửa thứ tự so với tài liệu: iPhone chứa "Mac OS", Android chứa "Linux", Edge chứa "Chrome" nên phải kiểm tra theo thứ tự đúng)
+- [x] `modules/account/services/settings.service.js`
+  - `getSettings()` - gom account, privacy, notification settings, sessions, AI consent, dating, số người đã chặn (`Promise.all`)
+  - `getSessions()` - phiên còn hạn & chưa thu hồi, đánh dấu `is_current` (so khớp refresh token cookie với `token_hash` bằng bcrypt)
+  - `revokeSession()` - không cho thu hồi phiên hiện tại (dùng logout)
+  - `revokeAllOtherSessions()` - thu hồi mọi phiên trừ phiên hiện tại, trả `revoked_count`; **yêu cầu cookie refresh token** (nếu không có → 400, hướng dẫn dùng `/auth/logout-all`) để tránh vô tình đăng xuất chính mình
+  - `getVerificationStatus()` - email verified, `verified_at`, trust score (mặc định 100/HIGH)
+  - `resendVerification()` - dùng lại `AuthService.resendVerification` với email của tài khoản đang đăng nhập
+- [x] `controllers/settings.controller.js` (6), `routes/settings.routes.js`
+
+### 9.2. AI Data Consent ✅
+- [x] `modules/ai_data/services/aiConsent.service.js`
+  - Lưu consent dưới dạng event trong `ai_data.user_behavior_logs` (**Cách 2 của tài liệu → không cần migration**): `AI_DATA_CONSENT_GRANTED` / `AI_DATA_CONSENT_REVOKED`, bản ghi mới nhất quyết định trạng thái; mặc định = chưa đồng ý; không ghi log trùng khi trạng thái không đổi
+  - Thu hồi → xóa `recommendation_caches` + `recommendation_logs` của user (giữ behavior logs vì chứa lịch sử consent)
+- [x] `controllers/aiConsent.controller.js`, `routes/aiConsent.routes.js` (validate `is_consented` boolean strict)
+
+| Method | Endpoint | Auth? | Mô tả |
+|---|---|---|---|
+| GET | `/api/v1/settings` | ✅ | Trang cài đặt tổng hợp |
+| GET | `/api/v1/settings/sessions` | ✅ | Danh sách phiên đăng nhập |
+| DELETE | `/api/v1/settings/sessions/:tokenId` | ✅ | Thu hồi 1 phiên |
+| DELETE | `/api/v1/settings/sessions` | ✅ | Thu hồi tất cả phiên khác |
+| GET | `/api/v1/settings/verification` | ✅ | Trạng thái xác thực + trust score |
+| POST | `/api/v1/settings/verification/resend` | ✅ | Gửi lại email xác thực |
+| GET | `/api/v1/settings/ai-consent` | ✅ | Trạng thái consent |
+| PUT | `/api/v1/settings/ai-consent` | ✅ | Cập nhật consent `{ is_consented }` |
+
+> Đổi mật khẩu & riêng tư đã có từ Phase 2 (`PUT /auth/change-password`, `PUT /account/me/privacy`); notification settings ở `/notifications/settings` — Settings Hub gom chung để frontend hiển thị.
+
+### 9.3. Stress Test ✅ (đã chuẩn bị, chưa chạy)
+- [x] `server/tests/stress/` - `config.yml` (profile tải đầy đủ: warm up → ramp → sustained → spike + ngưỡng p95 < 500ms, p99 < 1000ms, lỗi < 1%), `auth`, `feed`, `message`, `search`, `dating` `.stress.yml`, `users.csv` (4 tài khoản mock, mật khẩu `password123`)
+- [x] Scripts trong `server/package.json`: `test:stress:auth|feed|message|search|dating|all|quick` (dùng `npx artillery` / `npx autocannon`, không thêm dependency)
+- Điều chỉnh so với tài liệu cho **khớp API thực tế**: feed và message dùng **cursor** (`meta.next_cursor`) thay vì `page`; đăng nhập bằng tài khoản mock thật; `config.yml` của tài liệu không có `scenarios` nên được dùng như profile tải (`--config`); capture dùng `strict: false` + `ifTrue` để không vỡ khi không có dữ liệu
+- Chạy: `npm start` (DB + mock data sẵn sàng) → `npm run test:stress:feed` ...; full load: `npx artillery run --config tests/stress/config.yml tests/stress/feed.stress.yml`
+- ⚠️ Auth stress có scenario đăng ký (weight 10) sẽ gửi email thật → nên dùng SMTP giả khi chạy
+
+### 9.4. Checklist Phase 9
+- [x] Settings hub, sessions (xem / thu hồi 1 / thu hồi tất cả), verification status + resend
+- [x] AI data consent (get/update, cleanup khi thu hồi)
+- [x] Bộ stress test Artillery + scripts
+- [ ] **Chạy stress test thực tế & ghi lại số liệu** (cần DB + server chạy)
+
+---
+
+## 🧪 KIỂM TRA ĐÃ THỰC HIỆN (Phase 7-9, 2026-10-29)
+- [x] `node --check` toàn bộ file JS mới/sửa (notification, dating, account, ai_data, sockets, index.js): **đạt**
+- [x] Load 4 router mới, liệt kê route: notification 9, dating 11, settings 6, ai-consent 2 = **28 route**, không lỗi load model/association
+- [x] Unit check: `getBirthDateRange(20, 30)`, `calculateAge`, `parseDeviceInfo` (iPhone/Safari, Windows/Edge) cho kết quả đúng
+- [ ] **Chưa test API end-to-end với DB** - Docker/PostgreSQL không chạy trong phiên làm việc (`docker compose up -d` → `npm run db:migrate` → `npm run mock:seed` → `npm start` rồi test Postman). Test dating cần tạo dating profile cho ≥ 2 user mock (có `gender` + `date_of_birth`).
+
+### Lưu ý khi test
+- Cookie `refreshToken` có `sameSite: strict`; Settings sessions cần gửi cookie này (Postman/ fetch `credentials: 'include'`) mới đánh dấu được `is_current`.
+- Ngày sinh/giới tính của user mock quyết định kết quả suggestions (preferences mặc định 18-35, ANY).
+
+---
+
 ## 📂 CẤU TRÚC THƯ MỤC SAU KHI HOÀN THÀNH
 
 ```
@@ -612,7 +798,9 @@ server/
 ├── sockets/
 │   ├── index.js                      ✅ (verify JWT + room user:<id> + register handlers)
 │   ├── message.socket.js             🆕 ✅ (join, send, typing, mark_read)
-│   └── call.socket.js                🆕 ✅ (answer, decline, end, WebRTC signaling)
+│   ├── call.socket.js                🆕 ✅ (answer, decline, end, WebRTC signaling)
+│   └── notification.socket.js        🆕 ✅ (mark read realtime)
+├── tests/stress/                     🆕 ✅ (Artillery: auth, feed, message, search, dating)
 ├── utils/
 │   ├── ApiResponse.js                ✅
 │   ├── ApiError.js                   ✅
@@ -627,19 +815,23 @@ server/
 │   │   ├── config/                   (có sẵn)
 │   │   ├── models/                   ✅ (5 files + index)
 │   │   ├── helpers/
-│   │   │   └── token.helper.js       ✅
+│   │   │   ├── token.helper.js       ✅
+│   │   │   └── device.helper.js      🆕 ✅ (parseDeviceInfo)
 │   │   ├── validators/
 │   │   │   ├── auth.validator.js     ✅
 │   │   │   └── account.validator.js  ✅
 │   │   ├── services/
 │   │   │   ├── auth.service.js       ✅
-│   │   │   └── account.service.js    ✅
+│   │   │   ├── account.service.js    ✅
+│   │   │   └── settings.service.js   🆕 ✅
 │   │   ├── controllers/
 │   │   │   ├── auth.controller.js    ✅
-│   │   │   └── account.controller.js ✅
+│   │   │   ├── account.controller.js ✅
+│   │   │   └── settings.controller.js 🆕 ✅
 │   │   └── routes/
 │   │       ├── auth.routes.js        ✅
-│   │       └── account.routes.js     ✅
+│   │       ├── account.routes.js     ✅
+│   │       └── settings.routes.js    🆕 ✅
 │   ├── auth/
 │   │   ├── config/                   (có sẵn)
 │   │   └── models/                   ✅ (2 files + index)
@@ -674,17 +866,29 @@ server/
 │   │   └── routes/search.routes.js          🆕 ✅
 │   ├── dating/
 │   │   ├── config/                   (có sẵn)
-│   │   └── models/                   ✅ (5 files + index)
+│   │   ├── models/                   ✅ (5 files + index)
+│   │   ├── helpers/dating.helper.js         🆕 ✅
+│   │   ├── validators/dating.validator.js   🆕 ✅
+│   │   ├── services/                 🆕 ✅ (datingProfile, swipe, match)
+│   │   ├── controllers/              🆕 ✅ (datingProfile, swipe, match)
+│   │   └── routes/dating.routes.js   🆕 ✅
 │   ├── notification/
 │   │   ├── config/                   (có sẵn)
 │   │   ├── models/                   ✅ (4 files + index)
-│   │   └── services/notification.service.js 🆕 ✅ (bản tối thiểu)
+│   │   ├── helpers/notification.helper.js   🆕 ✅
+│   │   ├── validators/notification.validator.js 🆕 ✅
+│   │   ├── services/notification.service.js 🆕 ✅ (đầy đủ Phase 7)
+│   │   ├── controllers/notification.controller.js 🆕 ✅
+│   │   └── routes/notification.routes.js    🆕 ✅
 │   ├── advertisement/
 │   │   ├── config/                   (có sẵn)
 │   │   └── models/                   ✅ (4 files + index)
 │   └── ai_data/
 │       ├── config/                   (có sẵn)
-│       └── models/                   ✅ (14 files + index)
+│       ├── models/                   ✅ (14 files + index)
+│       ├── services/aiConsent.service.js    🆕 ✅
+│       ├── controllers/aiConsent.controller.js 🆕 ✅
+│       └── routes/aiConsent.routes.js       🆕 ✅
 ```
 
 ---
@@ -702,23 +906,12 @@ server/
 - [ ] Migration thêm cột `cleared_at` vào `conversation_members` (nếu DB đã có bảng cũ)
 - [ ] Tạo GIN/btree index cho search performance (posts.content, users.full_name, accounts.username)
 
-### Phase 7: Notification System 🔔
-- [~] Notification Service (tạo & phân phối) - **đã có bản tối thiểu** (create + emit socket), cần thêm check settings, delivery log
-- [ ] Danh sách thông báo (pagination)
-- [~] Realtime notification (Socket.IO) - socket đã verify JWT + room `user:<id>`, event `notification:new`
-- [ ] Cài đặt thông báo
-
-### Phase 8: Dating System 💕
-- [ ] Dating Profile (CRUD)
-- [ ] Preferences & Gợi ý matching
-- [ ] Swipe & Auto-match
-- [ ] Dating conversation
-
-### Phase 9: Settings & Advanced ⚙️
-- [ ] Cài đặt tài khoản
-- [ ] Quản lý phiên đăng nhập
-- [ ] AI Data consent
-- [ ] Stress Test
+### Phase 7, 8, 9 ✅ đã hoàn thành (xem các mục Phase 7/8/9 phía trên)
+- [ ] Test API end-to-end khi DB chạy (Postman collection) cho notification / dating / settings
+- [ ] Chạy stress test thực tế và ghi lại số liệu (p95/p99, throughput, error rate)
+- [ ] Migration unique index cho `swipe_interactions(swiper_id, swiped_id)`, `dating_matches(user_id_1, user_id_2)`
+- [ ] Dating: lọc theo khoảng cách (cần thêm toạ độ), cache gợi ý có invalidate
+- [ ] Push notification thật (FCM/APNs) + email notification (hiện chỉ lưu device token & IN_APP realtime)
 
 ---
 
@@ -726,10 +919,10 @@ server/
 
 | Hạng mục | Số lượng |
 |---|---|
-| Files tạo mới | ~75 files (Phase 1-2) + 23 files (Phase 3-4) + 15 files (Phase 5-6) |
+| Files tạo mới | ~75 files (Phase 1-2) + 23 files (Phase 3-4) + 15 files (Phase 5-6) + 24 files (Phase 7-9) |
 | Sequelize Models | 54 models (9 schemas) |
-| API Endpoints | 79 endpoints (11 auth + 7 account + 13 friend + 14 post + 4 comment + 6 story + 2 hashtag + 15 conversation/call + 7 search) |
-| Socket Events | 12 events (7 message + 5 call) |
+| API Endpoints | 107 endpoints (79 cũ + 9 notification + 11 dating + 6 settings + 2 ai-consent) |
+| Socket Events | 15 client→server (7 message + 5 call + 3 notification) + 4 server→client của notification (`notification:new`, `new_notification`, `notification_read`, `unread_count`) |
 | Middlewares | 3 (auth, validate, upload) |
 | Utility files | 8 files (+ fileStorage) |
-| Packages cài thêm | 4 (bcryptjs, jsonwebtoken, nodemailer, cookie-parser) - Phase 3-6 không cài thêm |
+| Packages cài thêm | 4 (bcryptjs, jsonwebtoken, nodemailer, cookie-parser) - Phase 3-9 không cài thêm (stress test dùng `npx artillery`) |

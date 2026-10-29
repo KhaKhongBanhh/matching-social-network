@@ -45,6 +45,10 @@ const hashtagRoutes = require('./modules/content/routes/hashtag.routes');
 const conversationRoutes = require('./modules/conversation/routes/conversation.routes');
 const callRoutes = require('./modules/conversation/routes/call.routes');
 const searchRoutes = require('./modules/search/routes/search.routes');
+const notificationRoutes = require('./modules/notification/routes/notification.routes');
+const datingRoutes = require('./modules/dating/routes/dating.routes');
+const settingsRoutes = require('./modules/account/routes/settings.routes');
+const aiConsentRoutes = require('./modules/ai_data/routes/aiConsent.routes');
 
 app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/account', accountRoutes);
@@ -56,6 +60,11 @@ app.use('/api/v1/hashtags', hashtagRoutes);
 app.use('/api/v1/conversations', conversationRoutes);
 app.use('/api/v1/calls', callRoutes);
 app.use('/api/v1/search', searchRoutes);
+app.use('/api/v1/notifications', notificationRoutes);
+app.use('/api/v1/dating', datingRoutes);
+// ai-consent phải mount trước /settings để không bị settings router chặn
+app.use('/api/v1/settings/ai-consent', aiConsentRoutes);
+app.use('/api/v1/settings', settingsRoutes);
 
 // ===== HEALTH CHECK =====
 app.get('/api/health', (req, res) => {

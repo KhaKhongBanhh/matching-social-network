@@ -1,0 +1,82 @@
+config:
+  target: "http://localhost:3000"
+  phases:
+    - duration: 120
+      arrivalRate: 20
+      name: "Feed pagination test"
+  payload:
+    path: "./users.csv"
+    fields:
+      - email
+      - password
+    skipHeader: true
+  defaults:
+    headers:
+      Content-Type: "application/json"
+
+scenarios:
+  # News feed dùng cursor-based pagination: cursor = meta.next_cursor của trang trước
+  - name: "Browse feed with cursor pagination"
+    weight: 70
+    flow:
+      - post:
+          url: "/api/v1/auth/login"
+          json:
+            email: "{{ email }}"
+            password: "{{ password }}"
+          capture:
+            - json: "$.data.access_token"
+              as: "accessToken"
+      - get:
+          url: "/api/v1/posts/feed?limit=10"
+          headers:
+            Authorization: "Bearer {{ accessToken }}"
+          capture:
+            - json: "$.meta.next_cursor"
+              as: "cursor"
+              strict: false
+      - get:
+          url: "/api/v1/posts/feed?limit=10&cursor={{ cursor }}"
+          ifTrue: "cursor"
+          headers:
+            Authorization: "Bearer {{ accessToken }}"
+          capture:
+            - json: "$.meta.next_cursor"
+              as: "cursor2"
+              strict: false
+      - get:
+          url: "/api/v1/posts/feed?limit=10&cursor={{ cursor2 }}"
+          ifTrue: "cursor2"
+          headers:
+            Authorization: "Bearer {{ accessToken }}"
+
+  - name: "View post detail + comments"
+    weight: 30
+    flow:
+      - post:
+          url: "/api/v1/auth/login"
+          json:
+            email: "{{ email }}"
+            password: "{{ password }}"
+          capture:
+            - json: "$.data.access_token"
+              as: "accessToken"
+      - get:
+          url: "/api/v1/posts/feed?limit=5"
+          headers:
+            Authorization: "Bearer {{ accessToken }}"
+          capture:
+            - json: "$.data[0].post_id"
+              as: "postId"
+              strict: false
+      - get:
+          url: "/api/v1/posts/{{ postId }}"
+          ifTrue: "postId"
+          headers:
+            Authorization: "Bearer {{ accessToken }}"
+      - get:
+          url: "/api/v1/posts/{{ postId }}/comments?page=1&limit=20"
+          ifTrue: "postId"
+          headers:
+            Authorization: "Bearer {{ accessToken }}"
+

@@ -1,0 +1,65 @@
+config:
+  target: "http://localhost:3000"
+  phases:
+    - duration: 60
+      arrivalRate: 30
+      name: "Search load test"
+  payload:
+    path: "./users.csv"
+    fields:
+      - email
+      - password
+    skipHeader: true
+  defaults:
+    headers:
+      Content-Type: "application/json"
+
+scenarios:
+  - name: "Search users"
+    weight: 40
+    flow:
+      - post:
+          url: "/api/v1/auth/login"
+          json:
+            email: "{{ email }}"
+            password: "{{ password }}"
+          capture:
+            - json: "$.data.access_token"
+              as: "accessToken"
+      - get:
+          url: "/api/v1/search/users?q=nguyen&page=1&limit=20"
+          headers:
+            Authorization: "Bearer {{ accessToken }}"
+
+  - name: "Search posts"
+    weight: 30
+    flow:
+      - post:
+          url: "/api/v1/auth/login"
+          json:
+            email: "{{ email }}"
+            password: "{{ password }}"
+          capture:
+            - json: "$.data.access_token"
+              as: "accessToken"
+      - get:
+          url: "/api/v1/search/posts?q=hello&page=1&limit=10"
+          headers:
+            Authorization: "Bearer {{ accessToken }}"
+
+  - name: "Search hashtags"
+    weight: 30
+    flow:
+      - post:
+          url: "/api/v1/auth/login"
+          json:
+            email: "{{ email }}"
+            password: "{{ password }}"
+          capture:
+            - json: "$.data.access_token"
+              as: "accessToken"
+      - get:
+          url: "/api/v1/search/hashtags?q=social&limit=10"
+          headers:
+            Authorization: "Bearer {{ accessToken }}"
+

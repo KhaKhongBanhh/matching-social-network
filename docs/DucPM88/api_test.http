@@ -1,0 +1,248 @@
+### ==============================================================================
+### MATCHING SOCIAL NETWORK - API TEST COLLECTION
+### Dùng với Extension "REST Client" trong VS Code (hoặc copy sang Postman / Thunder Client)
+### Hướng dẫn:
+### 1. Chạy server trước: npm run start (tại thư mục server)
+### 2. Gửi request Health check hoặc Login bên dưới
+### 3. Copy token nhận được từ login gán vào biến @token ở dưới
+### ==============================================================================
+
+@baseUrl = http://localhost:3000
+@token = YOUR_ACCESS_TOKEN_HERE
+
+### ------------------------------------------------------------------------------
+### 1. SYSTEM HEALTH CHECK
+### ------------------------------------------------------------------------------
+
+# @name healthCheck
+GET {{baseUrl}}/api/health
+Accept: application/json
+
+### ------------------------------------------------------------------------------
+### 2. AUTHENTICATION (Đăng nhập / Đăng ký / Token)
+### ------------------------------------------------------------------------------
+
+### Đăng nhập với tài khoản Mock User
+# Mật khẩu mặc định cho toàn bộ mock account: password123
+# @name loginUser
+POST {{baseUrl}}/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "email": "nguyenvannam@gmail.com",
+  "password": "password123"
+}
+
+### Đăng nhập với tài khoản Admin
+# @name loginAdmin
+POST {{baseUrl}}/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@matchingsn.vn",
+  "password": "password123"
+}
+
+### Đăng ký tài khoản mới
+# @name registerUser
+POST {{baseUrl}}/api/v1/auth/register
+Content-Type: application/json
+
+{
+  "username": "testuser_999",
+  "email": "testuser_999@gmail.com",
+  "password": "Password123!",
+  "confirm_password": "Password123!",
+  "full_name": "Nguyen Test User"
+}
+
+### Quên mật khẩu (Gửi mã OTP về email)
+# @name forgotPassword
+POST {{baseUrl}}/api/v1/auth/forgot-password
+Content-Type: application/json
+
+{
+  "email": "nguyenvannam@gmail.com"
+}
+
+### Đăng xuất (Cần Bearer Token)
+# @name logout
+POST {{baseUrl}}/api/v1/auth/logout
+Authorization: Bearer {{token}}
+
+### ------------------------------------------------------------------------------
+### 3. ACCOUNT & PROFILE (Cần Bearer Token)
+### ------------------------------------------------------------------------------
+
+### Lấy thông tin cá nhân (Profile của tôi)
+# @name getMyProfile
+GET {{baseUrl}}/api/v1/account/me
+Authorization: Bearer {{token}}
+
+### Cập nhật thông tin cơ bản
+# @name updateProfile
+PUT {{baseUrl}}/api/v1/account/me
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "full_name": "Nguyễn Văn Nam (Updated)",
+  "bio": "Lập trình viên Fullstack & Đam mê du lịch",
+  "location": "TP. Hồ Chí Minh"
+}
+
+### Cập nhật thông tin mở rộng (Sở thích, công việc)
+# @name updateExtraProfile
+PUT {{baseUrl}}/api/v1/account/me/profile
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "phone_number": "0901234567",
+  "relationship_status": "SINGLE",
+  "education": "Đại học Khoa Học Tự Nhiên",
+  "work": "Software Engineer",
+  "interests": ["Coding", "Coffee", "Guitar", "Badminton"]
+}
+
+### Xem trang cá nhân người dùng khác (usr-002: Trần Thị Hoa)
+# @name getOtherUserProfile
+GET {{baseUrl}}/api/v1/account/users/usr-002
+Authorization: Bearer {{token}}
+
+### ------------------------------------------------------------------------------
+### 4. POSTS & FEED (Bài viết & Tương tác)
+### ------------------------------------------------------------------------------
+
+### Lấy Newfeed bài viết (trang 1, 10 bài)
+# @name getFeed
+GET {{baseUrl}}/api/v1/posts/feed?page=1&limit=10
+Authorization: Bearer {{token}}
+
+### Tạo bài viết mới dạng chữ
+# @name createPost
+POST {{baseUrl}}/api/v1/posts
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "content": "Chào cả nhà! Hôm nay thời tiết thật đẹp 🌞 #hello #goodday",
+  "visibility": "PUBLIC"
+}
+
+### Xem chi tiết 1 bài viết (post-001)
+# @name getPostDetail
+GET {{baseUrl}}/api/v1/posts/post-001
+Authorization: Bearer {{token}}
+
+### Thả cảm xúc bài viết (LIKE, LOVE, HAHA, WOW, SAD, ANGRY)
+# @name toggleReaction
+POST {{baseUrl}}/api/v1/posts/post-001/reactions
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "type": "LOVE"
+}
+
+### Lấy danh sách cảm xúc của bài viết
+# @name getPostReactions
+GET {{baseUrl}}/api/v1/posts/post-001/reactions?page=1&limit=20
+Authorization: Bearer {{token}}
+
+### Viết bình luận vào bài viết
+# @name addComment
+POST {{baseUrl}}/api/v1/posts/post-001/comments
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "content": "Bài viết hay quá bạn ơi!"
+}
+
+### Lấy danh sách bình luận của bài viết
+# @name getComments
+GET {{baseUrl}}/api/v1/posts/post-001/comments?page=1&limit=10
+Authorization: Bearer {{token}}
+
+### Lưu bài viết vào danh sách đã lưu
+# @name toggleSavePost
+POST {{baseUrl}}/api/v1/posts/post-001/save
+Authorization: Bearer {{token}}
+
+### Lấy danh sách bài viết đã lưu
+# @name getSavedPosts
+GET {{baseUrl}}/api/v1/posts/saved
+Authorization: Bearer {{token}}
+
+### ------------------------------------------------------------------------------
+### 5. FRIENDS (Bạn bè & Lời mời kết bạn)
+### ------------------------------------------------------------------------------
+
+### Lấy danh sách bạn bè của tôi
+# @name getMyFriends
+GET {{baseUrl}}/api/v1/friends?page=1&limit=20
+Authorization: Bearer {{token}}
+
+### Kiểm tra trạng thái quan hệ với usr-002
+# @name getFriendshipStatus
+GET {{baseUrl}}/api/v1/friends/status/usr-002
+Authorization: Bearer {{token}}
+
+### Lấy danh sách lời mời kết bạn đã nhận
+# @name getReceivedFriendRequests
+GET {{baseUrl}}/api/v1/friends/requests/received?page=1&limit=10
+Authorization: Bearer {{token}}
+
+### Gửi lời mời kết bạn tới người dùng (ví dụ: usr-004)
+# @name sendFriendRequest
+POST {{baseUrl}}/api/v1/friends/requests
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "receiver_id": "usr-004"
+}
+
+### ------------------------------------------------------------------------------
+### 6. CONVERSATIONS & CHAT (Tin nhắn)
+### ------------------------------------------------------------------------------
+
+### Lấy danh sách cuộc trò chuyện
+# @name getConversations
+GET {{baseUrl}}/api/v1/conversations?page=1&limit=15
+Authorization: Bearer {{token}}
+
+### Lấy tin nhắn trong cuộc trò chuyện (conv-001)
+# @name getMessages
+GET {{baseUrl}}/api/v1/conversations/conv-001/messages?limit=20
+Authorization: Bearer {{token}}
+
+### Đánh dấu đã đọc tin nhắn
+# @name markAsRead
+POST {{baseUrl}}/api/v1/conversations/conv-001/read
+Authorization: Bearer {{token}}
+
+### ------------------------------------------------------------------------------
+### 7. SEARCH (Tìm kiếm)
+### ------------------------------------------------------------------------------
+
+### Tìm kiếm người dùng theo tên
+# @name searchUsers
+GET {{baseUrl}}/api/v1/search/users?q=Hoa&page=1&limit=10
+Authorization: Bearer {{token}}
+
+### Tìm kiếm bài viết theo từ khóa
+# @name searchPosts
+GET {{baseUrl}}/api/v1/search/posts?q=travel&page=1&limit=10
+Authorization: Bearer {{token}}
+
+### Tìm kiếm hashtag
+# @name searchHashtags
+GET {{baseUrl}}/api/v1/search/hashtags?q=hello
+Authorization: Bearer {{token}}
+
+### Lịch sử tìm kiếm
+# @name getSearchHistory
+GET {{baseUrl}}/api/v1/search/history
+Authorization: Bearer {{token}}

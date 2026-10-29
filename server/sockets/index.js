@@ -1,4 +1,4 @@
-const { Server } = require('socket.io');
+﻿const { Server } = require('socket.io');
 const jwt = require('jsonwebtoken');
 
 let io;
@@ -48,6 +48,10 @@ const initSocket = (server) => {
   const callSocket = require('./call.socket');
   messageSocket(io);
   callSocket(io);
+
+  // Đăng ký socket handlers cho notification (Phase 7)
+  const notificationSocket = require('./notification.socket');
+  notificationSocket(io);
 
   return io;
 };
