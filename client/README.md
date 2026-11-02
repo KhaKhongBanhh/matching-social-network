@@ -1,6 +1,7 @@
 # Frontend — Matching Social Network
 
-Mốc đầu tiên: `codex/frontend-setup`, tạo từ `DucPM88` tại commit `fd49bb7`.
+Mốc nền: `codex/frontend-setup`, tạo từ `DucPM88` tại commit `fd49bb7`, đã commit
+tại `f1a0667`. Mốc hiện tại: **`codex/frontend-auth`** từ commit setup này.
 Giữ React + Vite + JavaScript, bổ sung React Router và CSS thuần. **Gần** là tên
 giao diện tạm, có thể đổi ở Brand, nội dung trang và metadata.
 
@@ -9,13 +10,17 @@ giao diện tạm, có thể đổi ở Brand, nội dung trang và metadata.
 - Trang tổng quan, sidebar/header/footer, responsive desktop/mobile.
 - Điều hướng bằng URL, trang 404, title theo trang, skip link và focus nội dung.
 - Trang khung: bảng tin, bạn bè, tin nhắn, hẹn hò, cá nhân, tìm kiếm, thông báo.
-- Layout riêng cho `/login`, `/register`: **chưa có form, phiên đăng nhập hoặc
-  protected routes**; trang thông báo rõ tính năng đang chuẩn bị.
-- API client dùng fetch: cookie, token getter, query, JSON/FormData, timeout,
-  hủy request và lỗi HTTP/network/validation. Không tự retry/refresh.
+- `/login`: form đăng nhập thật, kiểm tra lỗi, hiện/ẩn mật khẩu, loading và chống
+  submit trùng; `/register` vẫn là trang thông báo đang chuẩn bị.
+- AuthProvider/session store: giữ token trong bộ nhớ, khôi phục phiên qua cookie,
+  một refresh cho các request cùng hết hạn, đăng xuất và bảo vệ trang riêng tư.
+- `/profile` hiển thị thông tin thật từ `/account/me`, chưa có chỉnh sửa hồ sơ.
+- API transport dùng fetch: cookie, token getter, query, JSON/FormData, timeout,
+  hủy request và lỗi HTTP/network/validation. Session layer xử lý refresh và retry
+  tối đa một lần cho GET/HEAD protected; không tự replay thao tác ghi.
 - `/dev/connection` gọi health endpoint thật, có idle/loading/success/error;
   chỉ đăng ký route/link trong development mode, không ghi dữ liệu.
-- Proxy `/api`, `/uploads`, env mẫu và 7 unit tests lớp gọi API.
+- Proxy `/api`, `/uploads`, env mẫu, 30 unit tests và script kiểm thử auth tích hợp.
 
 Không dùng mock feed, user giả hoặc giả lập đăng nhập thành công. Backend,
 migrations và phần AI không bị chỉnh sửa bởi thay đổi frontend này.
@@ -91,8 +96,9 @@ ConnectionPage
   → React hiển thị kết quả
 ```
 
-Frontend vẫn mở khi backend tắt, nút kiểm tra sẽ báo lỗi. Trang dev không gọi
-protected API, không kiểm tra phiên đăng nhập và không ghi DB.
+Trang tổng quan vẫn mở khi backend tắt. Các trang riêng tư/login sẽ hiển thị lỗi
+kiểm tra phiên và nút thử lại; lỗi mạng không bị coi là bằng chứng đã hết phiên.
+Trang dev chỉ gọi health, không ghi DB.
 
 ## Cấu trúc và luồng giao diện
 
@@ -107,22 +113,24 @@ src/
 ├── layouts/
 │   ├── AppLayout.jsx             Sidebar/header/Outlet/footer
 │   └── AuthLayout.jsx            Bố cục tính năng tài khoản
-├── components/ui/                Brand, Icon, Button dùng chung
+├── components/ui/                Brand, Icon, Button, Avatar dùng chung
 ├── features/
 │   ├── home/                     Tổng quan, trang khung, 404
-│   ├── auth/                     Trang tài khoản đang chuẩn bị
+│   ├── auth/                     Form login, session store, provider, route guard
+│   ├── profile/                  Thông tin cá nhân chỉ đọc từ /account/me
 │   └── development/              Trang và service health check
 ├── services/
 │   ├── apiClient.js              Transport độc lập, có unit tests
-│   └── api.js                    Client dùng chung và base URL từ env
+│   └── api.js                    Auth session singleton + client dùng chung
 ├── index.css                     Reset, font, màu chung
 └── App.css                       Layout và style responsive
 ```
 
 Bấm Bảng tin → NavLink đổi URL thành `/feed` → AppRoutes chọn page → AppLayout
 giữ sidebar/header → Outlet thay nội dung. Không reload toàn website; back/forward
-và reload URL trực tiếp hoạt động trong dev server. Hiện các trang là khung public,
-không có dữ liệu riêng tư.
+và reload URL trực tiếp hoạt động trong dev server. Tổng quan, đăng ký và 404 là
+public; các trang nghiệp vụ đi qua RequireAuth. Trừ profile có dữ liệu thật, các
+trang nghiệp vụ vẫn là khung chờ phát triển.
 
 ## Gọi API cho feature tiếp theo
 
@@ -131,25 +139,16 @@ Mỗi feature có service riêng; tránh rải fetch trong component. Ví dụ p
 ```javascript
 import { api } from '../../services/api.js'
 
-const response = await api.request('/v1/auth/login', {
-  method: 'POST',
-  body: { email, password },
-  signal,
-})
-// Giữ nguyên envelope { success, message, data, meta? }.
-// Backend trả token tại response.data.access_token.
+const response = await api.request('/v1/posts/feed', { auth: true, signal })
+// Giữ nguyên envelope { success, message, data, meta? } cho phân trang.
 ```
 
-Feature auth cần thiết lập session store/context rồi tạo client bằng
-`createApiClient({ getAccessToken: () => session.accessToken })`. Token getter
-được đọc lại mỗi request. Protected request dùng
-`request('/v1/account/me', { auth: true })`. Client mặc định trong api.js chưa
-gắn session, nên protected request với nó sẽ báo AUTH_REQUIRED trước khi gửi.
-
-Cookie refresh gửi bằng `credentials: 'include'`; cookie HttpOnly do backend quản
-lý, không đọc bằng JavaScript. Phục hồi phiên khi reload, auto-refresh, logout và
-protected routes thuộc mốc auth tiếp theo. Chưa lưu token vào storage hoặc tự
-chuyển trang khi 401; auth sẽ quyết định hành vi đó.
+`api` đã gắn authSession singleton. Component dùng `useAuth()` để login/logout và
+đọc user; không gọi thẳng login/refresh API qua client public, vì như vậy sẽ bỏ qua
+việc đồng bộ session. Cookie refresh gửi bằng credentials: include, backend quản
+lý HttpOnly. Token/user không lưu vào localStorage/sessionStorage. Chỉ có một cờ
+signed-out không chứa bí mật trong sessionStorage để chặn khôi phục sau logout
+offline. Chi tiết concurrency và giới hạn ở [FRONTEND_AUTH.md](docs/FRONTEND_AUTH.md).
 
 ApiError có `status`, `message`, `errors`, `code`; UI dùng errors cho lỗi field.
 Giữ nguyên meta cho phân trang. FormData không tự gán Content-Type để browser
@@ -165,10 +164,10 @@ npm.cmd test
 npm.cmd run build
 ```
 
-7 tests dùng Node test runner, không cài test framework. Bao phủ query/meta,
-cookie/token, JSON/errors, upload, timeout/cancellation, network/HTML và endpoint
-bất hợp lệ. Kiểm tra giao diện desktop/mobile, click điều hướng và health thật
-bằng trình duyệt.
+30 tests dùng Node test runner: 7 transport và 23 auth/concurrency/validation.
+Kiểm thử thật: chạy `npm.cmd run demo:auth`, rồi `npm.cmd run test:auth:integration`
+với backend đang bật. Hướng dẫn tài khoản demo local, các thao tác và kết quả trong
+[FRONTEND_AUTH.md](docs/FRONTEND_AUTH.md).
 
 Build ra `client/dist`. Proxy Vite chỉ dành cho development. Khi deploy cần cấu
 hình web server chuyển `/api`, `/uploads` đến backend và fallback route giao diện
@@ -176,26 +175,27 @@ như `/feed` về index.html; không fallback HTML cho API. Chưa cấu hình ho
 
 ## Git workflow
 
-Branch setup dựa trên Đức, không đổi main. Review riêng phần frontend:
+Branch auth kế thừa setup và backend Đức, không đổi main. Review riêng mốc auth:
 
 ```powershell
-git diff DucPM88 -- client
+git diff codex/frontend-setup -- client
 git status --short
 ```
 
-Khi quyết định commit/push, chỉ stage frontend:
+Khi cần commit/push thủ công, chỉ stage frontend:
 
 ```powershell
 git add client
 git diff --cached --stat
-git commit -m "feat(frontend): scaffold layout routing and API client"
-git push -u origin codex/frontend-setup
+git commit -m "feat(frontend): add login session recovery and logout"
+git push -u origin codex/frontend-auth
 ```
 
 Không `git add .` vì `ml/` và CSV là công việc AI chưa commit. Các lệnh commit/push
-trên là hướng dẫn, chưa được chạy. Nếu Đức chưa merge backend vào main, PR vào main
-sẽ mang theo các commit backend. Thống nhất base với nhóm hoặc đợi backend merge
-trước. Sau khi setup tích hợp mới tạo nhánh auth từ nhánh chung đã cập nhật.
+trên là hướng dẫn, không tự push. Nếu Đức chưa merge backend vào main, PR vào main
+sẽ mang theo các commit backend. PR auth dựa trên frontend-setup chỉ chứa phần auth;
+thống nhất base với nhóm trước khi merge.
 
-Mốc tiếp theo: login → lấy `/account/me` → hiển thị user → refresh phiên → logout,
-sau đó nối feed. Đăng ký/xác thực email cần cấu hình mail của backend sẵn sàng.
+Luồng login → `/account/me` → reload/refresh → logout đã triển khai. Mốc sau là
+nối feed hoặc đăng ký/xác thực email tùy ưu tiên nhóm; gửi email cần cấu hình mail
+backend sẵn sàng. Chưa làm đăng ký, quên mật khẩu, OAuth, admin UI hoặc feed thật.

@@ -8,6 +8,8 @@
     "build": "vite build",
     "lint": "eslint .",
     "test": "node --test tests/*.test.js",
+    "demo:auth": "node scripts/authDemo.cjs",
+    "test:auth:integration": "node scripts/authIntegration.cjs",
     "preview": "vite preview"
   },
   "dependencies": {

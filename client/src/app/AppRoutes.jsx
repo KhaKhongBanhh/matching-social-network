@@ -4,6 +4,9 @@ import AuthLayout from '../layouts/AuthLayout.jsx'
 import HomePage from '../features/home/HomePage.jsx'
 import FeaturePreviewPage from '../features/home/FeaturePreviewPage.jsx'
 import AuthPreviewPage from '../features/auth/AuthPreviewPage.jsx'
+import LoginPage from '../features/auth/LoginPage.jsx'
+import RequireAuth from '../features/auth/RequireAuth.jsx'
+import MyProfilePage from '../features/profile/MyProfilePage.jsx'
 import ConnectionPage from '../features/development/ConnectionPage.jsx'
 import NotFoundPage from '../features/home/NotFoundPage.jsx'
 import RouteFocus from './RouteFocus.jsx'
@@ -15,14 +18,17 @@ export default function AppRoutes() {
     <Routes>
       <Route element={<AppLayout />}>
         <Route index element={<HomePage />} />
-        {Object.entries(featurePages).map(([path, page]) => (
-          <Route key={path} path={path} element={<FeaturePreviewPage {...page} />} />
-        ))}
+        <Route element={<RequireAuth />}>
+          {Object.entries(featurePages).filter(([path]) => path !== 'profile').map(([path, page]) => (
+            <Route key={path} path={path} element={<FeaturePreviewPage {...page} />} />
+          ))}
+          <Route path="profile" element={<MyProfilePage />} />
+        </Route>
         {import.meta.env.DEV && <Route path="dev/connection" element={<ConnectionPage />} />}
         <Route path="*" element={<NotFoundPage />} />
       </Route>
       <Route element={<AuthLayout />}>
-        <Route path="login" element={<AuthPreviewPage mode="login" />} />
+        <Route path="login" element={<LoginPage />} />
         <Route path="register" element={<AuthPreviewPage mode="register" />} />
       </Route>
     </Routes>

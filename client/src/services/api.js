@@ -1,8 +1,22 @@
-import { createApiClient } from './apiClient.js'
+import { createAuthSession } from '../features/auth/session.js'
 
-export const api = createApiClient({
+export const authSession = createAuthSession({
   baseUrl: import.meta.env.VITE_API_BASE_URL || '/api',
+  signedOut: {
+    get: () => {
+      try { return sessionStorage.getItem('gan:signed-out') === '1' }
+      catch { return false }
+    },
+    set: value => {
+      try {
+        if (value) sessionStorage.setItem('gan:signed-out', '1')
+        else sessionStorage.removeItem('gan:signed-out')
+      } catch { /* Session still works in memory when browser storage is disabled. */ }
+    },
+  },
+  runCookieTask: work => navigator.locks
+    ? navigator.locks.request('gan:auth-cookie', work)
+    : work(),
 })
 
-// The auth feature will supply an in-memory token getter via createApiClient.
-// No token is persisted or refresh request made in this setup milestone.
+export const api = { request: authSession.request }

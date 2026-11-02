@@ -2,6 +2,7 @@ import { Link, NavLink, Outlet } from 'react-router-dom'
 import Brand from '../components/ui/Brand.jsx'
 import Icon from '../components/ui/Icon.jsx'
 import { navigation } from '../app/navigation.js'
+import UserMenu from '../features/auth/UserMenu.jsx'
 
 export default function AppLayout() {
   return <div className="app-shell">
@@ -29,7 +30,7 @@ export default function AppLayout() {
           <Link to="/search" className="icon-button" aria-label="Tìm kiếm"><Icon name="search" /></Link>
           <Link to="/notifications" className="icon-button" aria-label="Thông báo"><Icon name="bell" /></Link>
           <span className="topbar-divider" />
-          <Link className="button button--small button--primary" to="/login">Đăng nhập <Icon name="arrow" size={17} /></Link>
+          <UserMenu />
         </div>
       </header>
       <main id="main-content" className="main-content" tabIndex={-1}><Outlet /></main>
