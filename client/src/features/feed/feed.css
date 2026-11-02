@@ -1,0 +1,100 @@
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.feed-intro { align-items: center; }
+.feed-subtitle { font-size: 13px; color: var(--muted); margin-top: 9px; }
+.feed-layout { display: grid; grid-template-columns: minmax(0, 1fr) 235px; gap: 26px; align-items: start; }
+.feed-timeline { min-width: 0; }
+.post-composer, .post-card { background: #fff; border: 1px solid var(--line); border-radius: 13px; }
+.post-composer { padding: 24px; }
+.composer-heading { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+.composer-heading .avatar { width: 44px; height: 44px; }
+.composer-heading h2 { font-size: 15px; font-weight: 650; }
+.composer-heading p { font-size: 11px; margin-top: 4px; color: #858b7c; }
+.post-composer textarea { width: 100%; min-height: 110px; max-height: 450px; resize: vertical; padding: 13px 15px; border: 1px solid #e6e9df; border-radius: 8px; font: inherit; font-size: 14px; line-height: 1.8; background: #fafbf8; color: var(--ink); }
+.post-composer textarea::placeholder { color: #8a9081; }
+.post-composer textarea:focus { outline: 2px solid #a2b68a60; outline-offset: 1px; border-color: #90a373; }
+.composer-options { display: flex; align-items: center; gap: 8px; margin: 13px 0 18px; }
+.composer-options label { display: flex; align-items: center; gap: 6px; color: #7a826e; font-size: 11px; }
+.composer-options select { font-family: inherit; font-size: 11px; padding: 6px 8px; background: #fff; border: 1px solid var(--line); border-radius: 5px; color: #4e5e40; max-width: 150px; }
+.composer-options > span { margin-left: auto; color: #8a9181; font-size: 10px; }
+.composer-options > .over-limit { color: #aa3e26; }
+.composer-actions { border-top: 1px solid #eef0e9; padding-top: 17px; display: flex; justify-content: space-between; align-items: center; gap: 15px; }
+.composer-actions > div { display: flex; flex-direction: column; gap: 7px; }
+.composer-actions .button { min-height: 39px; padding: 9px 13px; font-size: 12px; gap: 9px; }
+.composer-actions .button--secondary { color: #697957; border-color: transparent; padding-left: 0; }
+.composer-actions .button--secondary:hover { background: #f5f7f0; }
+.composer-image-hint { color: #8a9080; font-size: 9px; }
+.composer-previews { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; margin-bottom: 18px; }
+.composer-preview { position: relative; aspect-ratio: 1; min-width: 0; background: #f1f3ec; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.composer-preview img { width: 100%; height: 100%; object-fit: cover; font-size: 11px; }
+.composer-preview button { position: absolute; right: 4px; top: 4px; width: 28px; height: 28px; display: grid; place-items: center; border: none; border-radius: 50%; background: #fff; color: #545e49; box-shadow: 0 1px 8px #0001; }
+.composer-preview > span { position: absolute; left: 6px; bottom: 6px; font-size: 10px; color: #fff; background: #303b2bbd; padding: 2px 5px; border-radius: 4px; }
+.feed-notice { display: flex; align-items: center; gap: 8px; padding: 12px 15px; background: #eaf2e2; color: #566e40; border-radius: 8px; font-size: 12px; margin-top: 15px; }
+.feed-list-heading { display: flex; align-items: center; justify-content: space-between; margin: 27px 0 16px; gap: 15px; }
+.feed-list-heading h2 { font-size: 14px; font-weight: 650; }
+.feed-list-heading > span { color: #8b9182; font-size: 10px; }
+.post-list { display: grid; gap: 19px; }
+.post-header { padding: 21px 23px 0; display: flex; align-items: center; gap: 11px; }
+.post-header .avatar { width: 40px; height: 40px; }
+.post-header h3 { font-size: 13px; font-weight: 650; overflow-wrap: anywhere; }
+.post-byline { margin-top: 6px; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; color: #878e7d; font-size: 10px; }
+.post-byline > span:last-child { display: inline-flex; align-items: center; gap: 4px; }
+.post-content { padding: 19px 23px 21px; }
+.post-content p { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.9; }
+.post-content .text-link { margin-top: 7px; background: none; border: none; padding: 4px 0; font-weight: 600; }
+.post-media-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; margin-top: 15px; }
+.post-content + .post-media-grid { margin-top: 0; }
+.post-media-grid.single-media { grid-template-columns: minmax(0, 1fr); }
+.post-media-grid > a { display: block; min-width: 0; aspect-ratio: 1; background: #f3f5ee; overflow: hidden; }
+.post-media-grid img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.single-media > a { aspect-ratio: auto; }
+.single-media img { max-height: 600px; object-fit: contain; }
+.post-media-grid video { width: 100%; max-height: 500px; background: #252922; }
+.post-media-missing { display: flex; flex-direction: column; gap: 10px; justify-content: center; align-items: center; padding: 30px 12px; background: #f2f4ec; color: #828b73; font-size: 11px; }
+.post-statistics { margin: 0 23px; padding: 15px 0 13px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; font-size: 10px; color: #818977; border-bottom: 1px solid #ebeee5; }
+.post-statistics > span:first-child { display: inline-flex; align-items: center; gap: 6px; }
+.post-statistics svg { color: #b97a61; }
+.post-actions { padding: 9px 17px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.like-button { display: inline-flex; align-items: center; gap: 8px; border: 0; background: transparent; padding: 11px; min-height: 42px; border-radius: 6px; color: #6c7960; font-size: 12px; font-weight: 550; }
+.like-button:hover { background: #f3f6ed; }
+.like-button.is-liked { color: #b15133; background: #fbf0e8; }
+.like-button.is-liked svg { fill: #f7d6c2; }
+.post-action-note { font-size: 10px; color: #929887; }
+.feed-error { margin: 15px 0; padding: 17px; border: 1px solid #ecd4c8; border-radius: 8px; color: #9b5139; background: #fff5ef; font-size: 12px; overflow-wrap: anywhere; }
+.feed-error h2 { font-size: 15px; margin-bottom: 8px; }
+.feed-error .button { margin-top: 10px; font-size: 11px; min-height: 35px; padding: 7px 12px; }
+.post-error { margin: 0 20px 18px; }
+.feed-loading, .feed-empty { padding: 38px 23px; text-align: center; background: #fff; border: 1px solid var(--line); border-radius: 12px; }
+.feed-loading { color: #7c896a; display: flex; align-items: center; justify-content: center; gap: 14px; font-size: 13px; }
+.feed-empty .empty-icon { width: 70px; height: 70px; }
+.feed-empty h2 { font-size: 19px; margin: 22px 0 12px; }
+.feed-empty p { font-size: 13px; color: var(--muted); max-width: 390px; margin-inline: auto; }
+.feed-pagination { margin-top: 24px; text-align: center; }
+.feed-end { font-size: 11px; color: #8b9380; text-align: center; padding: 30px 0 5px; }
+.feed-aside { display: grid; gap: 20px; }
+.feed-profile-note { text-align: center; padding: 27px 22px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.feed-profile-note > .avatar { width: 55px; height: 55px; font-size: 18px; }
+.feed-profile-note h2 { font-size: 15px; font-weight: 650; margin: 14px 0 10px; overflow-wrap: anywhere; }
+.feed-profile-note p { color: #838b77; font-size: 12px; margin-bottom: 20px; }
+.feed-profile-note .text-link { font-size: 11px; }
+.feed-kindness { padding: 25px; border-radius: 12px; background: #e8eddf; color: #6c7b58; }
+.feed-kindness h2 { font-size: 21px; font-weight: 550; letter-spacing: -.7px; margin: 17px 0 13px; color: #4c603e; }
+.feed-kindness p { font-size: 12px; }
+.feed-kindness > span { font-size: 8px; letter-spacing: 1px; display: block; margin-top: 27px; }
+@media (max-width: 1180px) { .feed-layout { grid-template-columns: minmax(0, 1fr); } .feed-aside { display: none; } }
+@media (max-width: 760px) {
+  .feed-intro { flex-wrap: wrap; }
+  .feed-intro > .button { min-height: 37px; font-size: 11px; padding: 8px 12px; }
+  .feed-subtitle { font-size: 12px; }
+  .post-composer { padding: 19px 17px; }
+  .composer-options { flex-wrap: wrap; gap: 7px; }
+  .composer-options label { font-size: 10px; }
+  .composer-options > span { font-size: 9px; }
+  .composer-previews { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .post-header { padding: 18px 17px 0; }
+  .post-content { padding: 17px; }
+  .post-statistics { margin-inline: 17px; }
+  .post-actions { padding: 8px 12px; }
+  .post-action-note { display: none; }
+  .composer-image-hint { font-size: 8px; }
+  .composer-actions .button { font-size: 11px; }
+}

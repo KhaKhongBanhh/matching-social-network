@@ -1,7 +1,7 @@
 # Frontend — Matching Social Network
 
 Mốc nền: `codex/frontend-setup`, tạo từ `DucPM88` tại commit `fd49bb7`, đã commit
-tại `f1a0667`. Mốc hiện tại: **`codex/frontend-auth`** từ commit setup này.
+tại `f1a0667`. Auth ở `913c3a0`; mốc hiện tại: **`codex/frontend-feed`**.
 Giữ React + Vite + JavaScript, bổ sung React Router và CSS thuần. **Gần** là tên
 giao diện tạm, có thể đổi ở Brand, nội dung trang và metadata.
 
@@ -9,7 +9,9 @@ giao diện tạm, có thể đổi ở Brand, nội dung trang và metadata.
 
 - Trang tổng quan, sidebar/header/footer, responsive desktop/mobile.
 - Điều hướng bằng URL, trang 404, title theo trang, skip link và focus nội dung.
-- Trang khung: bảng tin, bạn bè, tin nhắn, hẹn hò, cá nhân, tìm kiếm, thông báo.
+- Trang khung: bạn bè, tin nhắn, hẹn hò, tìm kiếm, thông báo.
+- `/feed`: bảng tin thật, phân trang cursor, đăng chữ/ảnh với ba quyền xem,
+  preview/gỡ ảnh, validation và LIKE/bỏ LIKE từ API; loading/rỗng/lỗi/thử lại.
 - `/login`: form đăng nhập thật, kiểm tra lỗi, hiện/ẩn mật khẩu, loading và chống
   submit trùng; `/register` vẫn là trang thông báo đang chuẩn bị.
 - AuthProvider/session store: giữ token trong bộ nhớ, khôi phục phiên qua cookie,
@@ -20,7 +22,7 @@ giao diện tạm, có thể đổi ở Brand, nội dung trang và metadata.
   tối đa một lần cho GET/HEAD protected; không tự replay thao tác ghi.
 - `/dev/connection` gọi health endpoint thật, có idle/loading/success/error;
   chỉ đăng ký route/link trong development mode, không ghi dữ liệu.
-- Proxy `/api`, `/uploads`, env mẫu, 30 unit tests và script kiểm thử auth tích hợp.
+- Proxy `/api`, `/uploads`, env mẫu, 52 unit tests và script kiểm thử auth/feed tích hợp.
 
 Không dùng mock feed, user giả hoặc giả lập đăng nhập thành công. Backend,
 migrations và phần AI không bị chỉnh sửa bởi thay đổi frontend này.
@@ -117,11 +119,13 @@ src/
 ├── features/
 │   ├── home/                     Tổng quan, trang khung, 404
 │   ├── auth/                     Form login, session store, provider, route guard
+│   ├── feed/                     FeedPage, composer/card, service/store/draft/validation
 │   ├── profile/                  Thông tin cá nhân chỉ đọc từ /account/me
 │   └── development/              Trang và service health check
 ├── services/
 │   ├── apiClient.js              Transport độc lập, có unit tests
-│   └── api.js                    Auth session singleton + client dùng chung
+│   ├── api.js                    Auth session singleton + client dùng chung
+│   └── mediaUrl.js               Resolve URL media dùng chung với avatar
 ├── index.css                     Reset, font, màu chung
 └── App.css                       Layout và style responsive
 ```
@@ -129,12 +133,12 @@ src/
 Bấm Bảng tin → NavLink đổi URL thành `/feed` → AppRoutes chọn page → AppLayout
 giữ sidebar/header → Outlet thay nội dung. Không reload toàn website; back/forward
 và reload URL trực tiếp hoạt động trong dev server. Tổng quan, đăng ký và 404 là
-public; các trang nghiệp vụ đi qua RequireAuth. Trừ profile có dữ liệu thật, các
+public; các trang nghiệp vụ đi qua RequireAuth. Trừ feed/profile có dữ liệu thật, các
 trang nghiệp vụ vẫn là khung chờ phát triển.
 
 ## Gọi API cho feature tiếp theo
 
-Mỗi feature có service riêng; tránh rải fetch trong component. Ví dụ public request:
+Mỗi feature có service riêng; tránh rải fetch trong component. Ví dụ protected request:
 
 ```javascript
 import { api } from '../../services/api.js'
@@ -164,10 +168,16 @@ npm.cmd test
 npm.cmd run build
 ```
 
-30 tests dùng Node test runner: 7 transport và 23 auth/concurrency/validation.
+52 tests dùng Node test runner: 7 transport, 23 auth và 22 feed/draft/media.
 Kiểm thử thật: chạy `npm.cmd run demo:auth`, rồi `npm.cmd run test:auth:integration`
 với backend đang bật. Hướng dẫn tài khoản demo local, các thao tác và kết quả trong
 [FRONTEND_AUTH.md](docs/FRONTEND_AUTH.md).
+
+Với backend/DB/Vite đang bật, chạy `npm.cmd run test:feed:integration` để kiểm tra
+chữ/ảnh, privacy non-friend, cursor và LIKE bằng hai tài khoản tạm; script tự dọn
+đúng dữ liệu của lần chạy. Luồng feed, giới hạn và kết quả browser trong
+[FRONTEND_FEED.md](docs/FRONTEND_FEED.md). Trạng thái chung và Next Steps trong
+[PROJECT_STATUS.md](../PROJECT_STATUS.md).
 
 Build ra `client/dist`. Proxy Vite chỉ dành cho development. Khi deploy cần cấu
 hình web server chuyển `/api`, `/uploads` đến backend và fallback route giao diện
@@ -175,27 +185,27 @@ như `/feed` về index.html; không fallback HTML cho API. Chưa cấu hình ho
 
 ## Git workflow
 
-Branch auth kế thừa setup và backend Đức, không đổi main. Review riêng mốc auth:
+Branch feed kế thừa auth, setup và backend Đức, không đổi main. Review riêng mốc feed:
 
 ```powershell
-git diff codex/frontend-setup -- client
+git diff codex/frontend-auth -- client PROJECT_STATUS.md AGENTS.md
 git status --short
 ```
 
-Khi cần commit/push thủ công, chỉ stage frontend:
+Khi cần commit/push thủ công, chỉ stage frontend và tài liệu trạng thái:
 
 ```powershell
-git add client
+git add client PROJECT_STATUS.md AGENTS.md
 git diff --cached --stat
-git commit -m "feat(frontend): add login session recovery and logout"
-git push -u origin codex/frontend-auth
+git commit -m "feat(frontend): add feed posts and likes"
+git push -u origin codex/frontend-feed
 ```
 
 Không `git add .` vì `ml/` và CSV là công việc AI chưa commit. Các lệnh commit/push
 trên là hướng dẫn, không tự push. Nếu Đức chưa merge backend vào main, PR vào main
-sẽ mang theo các commit backend. PR auth dựa trên frontend-setup chỉ chứa phần auth;
+sẽ mang theo các commit backend. PR feed dựa trên frontend-auth chỉ chứa phần feed;
 thống nhất base với nhóm trước khi merge.
 
-Luồng login → `/account/me` → reload/refresh → logout đã triển khai. Mốc sau là
-nối feed hoặc đăng ký/xác thực email tùy ưu tiên nhóm; gửi email cần cấu hình mail
-backend sẵn sàng. Chưa làm đăng ký, quên mật khẩu, OAuth, admin UI hoặc feed thật.
+Luồng login → `/account/me` → feed → đăng bài/LIKE → reload → logout đã triển khai.
+Mốc tiếp theo đề xuất là bình luận bài viết, sau khi được duyệt. Chưa làm đăng ký,
+quên mật khẩu, OAuth, admin UI, chỉnh hồ sơ hoặc sửa/xóa/chia sẻ bài trên giao diện.
