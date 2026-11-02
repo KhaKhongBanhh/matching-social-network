@@ -21,8 +21,9 @@ chi tiết trong [FRONTEND_AUTH.md](FRONTEND_AUTH.md).
 - Có ảnh lỗi/avatar fallback và Đọc tiếp cho bài dài. Đọc được video đã có trên
   backend qua controls native; composer mốc này chỉ upload ảnh.
 
-Số bình luận/chia sẻ được đọc từ API; chưa có thao tác comment/share/save/edit/delete.
-Chưa làm realtime hoặc các loại reaction khác LIKE.
+Mốc feed này chỉ đọc số bình luận/chia sẻ. Bình luận và trả lời đã được bổ sung
+ở mốc kế tiếp: [FRONTEND_COMMENTS.md](FRONTEND_COMMENTS.md). Chưa có thao tác
+share/save/edit/delete bài, realtime hoặc các loại reaction khác LIKE.
 
 ## Cấu trúc và luồng dữ liệu
 
@@ -113,6 +114,5 @@ Không có tài khoản/bài của HTTP integration còn lại sau lần chạy 
 
 ## Điểm tiếp tục
 
-Đề xuất mốc kế tiếp: xem/gửi bình luận với API thật, giữ quy tắc không replay
-mutation, xử lý 404/quyền xem và cập nhật số đếm từ server. Chỉ triển khai sau khi
-người dùng duyệt phạm vi. Sau mỗi mốc, cập nhật `PROJECT_STATUS.md`.
+Bình luận/trả lời đã được triển khai ở nhánh `codex/frontend-comments`; xem tài liệu
+mốc đó và `PROJECT_STATUS.md` cho trạng thái hiện tại cùng việc tiếp theo.

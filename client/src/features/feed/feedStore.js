@@ -23,6 +23,10 @@ export function createFeedStore(service, pageSize = 10) {
   const publish = changes => { if (active) { state = { ...state, ...changes }; listeners.forEach(fn => fn()) } }
   const newController = () => { const controller = new AbortController(); controllers.add(controller); return controller }
   const updatePost = (id, changes) => publish({ posts: state.posts.map(post => post.post_id === id ? { ...post, ...changes } : post) })
+  const removeUnavailablePost = id => {
+    read?.removed.add(id)
+    publish({ posts: state.posts.filter(post => post.post_id !== id), notice: 'Một bài viết không còn tồn tại hoặc bạn không còn quyền xem.' })
+  }
 
   function load(mode) {
     if (!active) return Promise.resolve()
@@ -30,7 +34,7 @@ export function createFeedStore(service, pageSize = 10) {
     if (mode === 'more' && (read || !state.hasNext)) return read?.promise || Promise.resolve()
     if (mode === 'refresh' && read?.mode === mode) return read.promise
     read?.controller.abort()
-    const job = { mode, controller: newController(), created: [] }
+    const job = { mode, controller: newController(), created: [], commentCounts: new Map(), removed: new Set() }
     const cursor = mode === 'more' ? state.cursor : null
     read = job
     publish(mode === 'more' ? { loadingMore: true, moreError: null } : { status: 'loading', loadingMore: false, error: null, moreError: null })
@@ -38,7 +42,10 @@ export function createFeedStore(service, pageSize = 10) {
       try {
         const page = await service.getFeed({ cursor, limit: pageSize, signal: job.controller.signal })
         if (!active || read !== job || job.controller.signal.aborted) return
-        publish({ posts: mode === 'more' ? mergePosts(state.posts, page.posts) : mergePosts(job.created, page.posts),
+        const posts = (mode === 'more' ? mergePosts(state.posts, page.posts) : mergePosts(job.created, page.posts))
+          .filter(post => !job.removed.has(post.post_id))
+          .map(post => job.commentCounts.has(post.post_id) ? { ...post, comments_count: job.commentCounts.get(post.post_id) } : post)
+        publish({ posts,
           cursor: page.cursor, hasNext: page.hasNext, status: 'ready', loadingMore: false,
           ...(mode === 'refresh' ? { postErrors: {}, uncertainPosts: {} } : {}) })
       } catch (error) {
@@ -82,12 +89,12 @@ export function createFeedStore(service, pageSize = 10) {
       try {
         const result = reconcile ? await service.getPost(id, { signal: controller.signal }) : await service.toggleLike(id, { signal: controller.signal })
         if (!active || controller.signal.aborted) return
-        updatePost(id, reconcile ? result : { my_reaction: result.my_reaction, reactions_count: result.reactions_count })
+        updatePost(id, { my_reaction: result.my_reaction, reactions_count: result.reactions_count })
         publish({ uncertainPosts: { ...state.uncertainPosts, [id]: false } })
       } catch (error) {
         if (!active || controller.signal.aborted || error.name === 'AbortError') return
         if (error.status === 404) {
-          publish({ posts: state.posts.filter(post => post.post_id !== id), notice: 'Một bài viết không còn tồn tại hoặc bạn không còn quyền xem.' })
+          removeUnavailablePost(id)
         } else {
           publish({ postErrors: { ...state.postErrors, [id]: error },
             uncertainPosts: { ...state.uncertainPosts, [id]: reconcile || uncertainWrite(error) } })
@@ -108,6 +115,12 @@ export function createFeedStore(service, pageSize = 10) {
     start: () => { active = true; return load('refresh') },
     refresh: () => load('refresh'), loadMore: () => load('more'), createPost,
     toggleLike: id => mutatePost(id), reconcilePost: id => mutatePost(id, true),
+    setCommentCount: (id, count) => {
+      if (!active || !Number.isSafeInteger(count) || count < 0) return
+      read?.commentCounts.set(id, count)
+      updatePost(id, { comments_count: count })
+    },
+    removeUnavailablePost,
     dispose: () => { active = false; read = null; controllers.forEach(controller => controller.abort()); controllers.clear() },
   }
 }

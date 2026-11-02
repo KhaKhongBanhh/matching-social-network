@@ -1,8 +1,16 @@
 import { authSession, api } from '../../services/api.js'
 import { createDraftRegistry } from './draftStore.js'
 import { createPostService } from './postService.js'
+import { createCommentService } from '../comments/commentService.js'
+import { createCommentDrafts } from '../comments/commentDrafts.js'
 
 export const postService = createPostService(api)
 export const feedDrafts = createDraftRegistry()
-const unsubscribe = authSession.subscribe(() => feedDrafts.observeSession(authSession.getSnapshot()))
+export const commentService = createCommentService(api, postService)
+export const commentDrafts = createCommentDrafts()
+const unsubscribe = authSession.subscribe(() => {
+  const session = authSession.getSnapshot()
+  feedDrafts.observeSession(session)
+  commentDrafts.observeSession(session)
+})
 if (import.meta.hot) import.meta.hot.dispose(unsubscribe)

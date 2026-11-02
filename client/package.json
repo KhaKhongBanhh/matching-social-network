@@ -11,6 +11,7 @@
     "demo:auth": "node scripts/authDemo.cjs",
     "test:auth:integration": "node scripts/authIntegration.cjs",
     "test:feed:integration": "node scripts/feedIntegration.cjs",
+    "test:comments:integration": "node scripts/commentsIntegration.cjs",
     "preview": "vite preview"
   },
   "dependencies": {

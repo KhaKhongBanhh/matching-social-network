@@ -4,6 +4,7 @@ import Icon from '../../components/ui/Icon.jsx'
 import Button from '../../components/ui/Button.jsx'
 import { resolveMediaUrl } from '../../services/mediaUrl.js'
 import { VISIBILITIES } from './postValidation.js'
+import CommentsSection from '../comments/CommentsSection.jsx'
 
 function MediaItem({ media, author, index }) {
   const [failed, setFailed] = useState(false)
@@ -13,7 +14,7 @@ function MediaItem({ media, author, index }) {
   return <a href={url} target="_blank" rel="noopener noreferrer" aria-label={`Mở ảnh ${index + 1} của ${author}`}><img src={url} loading="lazy" alt={`Ảnh ${index + 1} trong bài viết của ${author}`} onError={() => setFailed(true)} /></a>
 }
 
-export default function PostCard({ post, busy, error, uncertain, onLike, onReconcile }) {
+export default function PostCard({ post, busy, error, uncertain, onLike, onReconcile, user, feedStore }) {
   const name = post.author?.full_name || 'Người dùng'
   const [expanded, setExpanded] = useState(false)
   const content = post.content || ''
@@ -29,5 +30,6 @@ export default function PostCard({ post, busy, error, uncertain, onLike, onRecon
     <div className="post-statistics"><span><Icon name="heart" size={15} />{post.reactions_count?.total || 0} cảm xúc</span><span>{post.comments_count || 0} bình luận · {post.shares_count || 0} chia sẻ</span></div>
     <div className="post-actions"><button type="button" className={`like-button${liked ? ' is-liked' : ''}`} aria-pressed={liked} disabled={busy || uncertain} onClick={onLike}><Icon name="thumb" size={18} />{busy ? 'Đang cập nhật…' : liked ? 'Đã thích' : 'Thích'}</button><span className="post-action-note">Một chút quan tâm, thêm một kết nối.</span></div>
     {error && <div className="feed-error post-error" role="alert"><p>{error.message}</p>{uncertain && <><p>Chưa rõ thao tác đã được lưu hay chưa. Hãy đọc lại trạng thái trước khi thích tiếp.</p><Button variant="secondary" disabled={busy} onClick={onReconcile}>Kiểm tra trạng thái</Button></>}</div>}
+    <CommentsSection postId={post.post_id} count={post.comments_count || 0} user={user} feedStore={feedStore} />
   </article>
 }

@@ -1,6 +1,6 @@
 # PROJECT STATUS — Matching Social Network
 
-Cập nhật: **2026-11-02**. Mốc gần nhất: **frontend feed — đọc bảng tin, đăng bài và LIKE**.
+Cập nhật: **2026-11-02**. Mốc gần nhất: **frontend comments — xem/gửi bình luận và trả lời**.
 Đây là trạng thái workspace local, không phải xác nhận code đã được đẩy lên GitHub.
 
 ## 1. Mục tiêu & Tech Stack
@@ -40,6 +40,15 @@ Các mục dưới đây đã được kiểm tra trong quá trình phát triể
   ghi không rõ do lỗi mạng thì yêu cầu đọc lại trạng thái trước lần toggle kế tiếp.
 - **Tách dữ liệu theo tài khoản:** feed cache theo user; draft chỉ nằm trong RAM,
   giữ qua lỗi phiên tạm thời và xóa khi logout/phiên kết thúc/đăng nhập lại.
+- **Bình luận:** mở/thu gọn dưới bài, tải theo yêu cầu, phân trang bình luận gốc và
+  trả lời riêng; avatar/tên/nội dung/thời gian; mới nhất trước cho bình luận gốc,
+  cũ nhất trước cho trả lời.
+- **Gửi và trả lời:** chọn/hủy đích trả lời, tối đa hai cấp, nội dung 1–2.000 ký tự
+  Unicode sau trim, chống gửi trùng; chỉ xóa draft khi server xác nhận. Draft riêng
+  theo user + bài; lỗi mạng giữ nội dung và không tự gửi lại POST.
+- **Đồng bộ comment/feed:** lấy tổng bình luận từ bài (gồm replies), nút thử lại
+  khi đồng bộ lỗi; bài mất quyền/đã xóa được bỏ và không xuất hiện lại từ request
+  feed cũ. Request cũ bị hủy khi rời trang/đổi tài khoản.
 
 Backend của nhóm đã có các module account/auth, friend, content, conversation,
 search, notification, dating, advertisement và ai_data. Báo cáo của nhóm ở
@@ -49,9 +58,11 @@ của các module khác hoặc triển khai đầy đủ giao diện cho chúng.
 
 ## 3. Trạng thái hiện tại
 
-**Vừa hoàn thành:** thay trang khung `/feed` bằng bảng tin nối API thật, composer
-ảnh/chữ, cursor pagination và LIKE; bổ sung service, store, validation, unit tests
-và script integration. Chi tiết ở `client/docs/FRONTEND_FEED.md`.
+**Vừa hoàn thành:** panel bình luận/trả lời trong `/feed`, phân trang riêng theo
+page, form chọn đích trả lời, draft theo tài khoản/bài, đồng bộ tổng từ server,
+xử lý lỗi và request chồng nhau. Thêm 19 tests và script integration DB/API thật.
+Chi tiết ở `client/docs/FRONTEND_COMMENTS.md`; mốc feed trước ở
+`client/docs/FRONTEND_FEED.md`.
 
 Luồng chính:
 
@@ -63,29 +74,36 @@ Luồng chính:
 Đăng bài → validate → FormData → POST /posts → bài thật đứng đầu feed
 Thích → POST /posts/:id/reactions → cập nhật my_reaction và số đếm từ server
 Xem thêm → GET /posts/feed?cursor=... → nối trang, loại ID trùng
+Bình luận → GET /posts/:id/comments?page=... → danh sách gốc
+Trả lời → GET /comments/:id/replies?page=... → hội thoại hai cấp
+Gửi → POST /posts/:id/comments → giữ comment thật, tải lại trang 1 + tổng bài
 ```
 
-### Kết quả kiểm tra mốc feed
+### Kết quả kiểm tra
 
 | Kiểm tra | Kết quả |
 | --- | --- |
-| `npm.cmd test` trong client | **52/52 pass:** 7 transport, 23 auth, 22 feed/media/draft |
+| `npm.cmd test` trong client | **71/71 pass:** 7 transport, 23 auth, 22 feed/media/draft, 19 comments/feed races |
 | `npm.cmd run lint` | Pass |
 | `npm.cmd run build` | Pass |
 | `npm.cmd run test:feed:integration` | Pass qua Vite proxy và backend/DB thật: text/ảnh/ảnh-only, ba quyền xem, cursor không trùng, LIKE/unlike, đọc lại, 404 |
+| `npm.cmd run test:comments:integration` | Pass: hai user, root/reply phân trang, reply-to-reply, Unicode 2.000, tổng gồm replies, quyền xem/gửi và deleted 404 |
 | Dọn dữ liệu integration | Đã xóa tài khoản/bài/media chỉ của lần chạy và kiểm tra không còn user/post tạm |
-| Chrome | Form rỗng, đăng bài chữ, thích/bỏ thích, reload giữ bài/trạng thái; mobile 390px không tràn ngang |
+| Chrome mốc feed | Form rỗng, đăng bài chữ, thích/bỏ thích, reload giữ bài/trạng thái; mobile 390px không tràn ngang |
+| Chrome mốc comments | Chặn rỗng, gửi comment + hai replies, đọc lại từ trang mới còn tổng 3; draft giữ khi thu gọn/mở lại, mobile 390px không tràn ngang; viewport đã reset |
 | Chọn file qua Chrome automation | Chưa kiểm tra trọn luồng UI vì extension chưa cho truy cập file URL; multipart upload và file ảnh đã kiểm tra thành công bằng HTTP integration |
 
-Một bài chữ demo được giữ trong DB local dưới tài khoản `frontend.auth@example.test`
-để xem giao diện. Script integration dùng tài khoản tạm riêng, không dùng tài khoản
-demo này và không reset DB. Fixture ảnh nhỏ ở `client/tests/fixtures/feed-sample.png`.
+Một bài chữ demo cùng một comment và hai replies được giữ trong DB local dưới tài
+khoản `frontend.auth@example.test` để xem giao diện. Script integration dùng tài khoản
+tạm riêng, không dùng tài khoản demo này và không reset DB. Fixture ảnh nhỏ ở
+`client/tests/fixtures/feed-sample.png`.
 
 ### Git và phạm vi
 
-- Nhánh hiện tại: **`codex/frontend-feed`**, kế thừa auth `913c3a0` và setup `f1a0667`.
+- Nhánh hiện tại: **`codex/frontend-comments`**, kế thừa feed `1908776`, auth
+  `913c3a0` và setup `f1a0667`.
 - Backend nền của Đức: `DucPM88` tại `fd49bb7`. `main` local vẫn tại `7dfa885`.
-- Mốc feed được lưu bằng commit local; xem hash chính xác bằng `git log -1`.
+- Mốc comments được lưu bằng commit local; xem hash chính xác bằng `git log -1`.
   **Chưa push và chưa merge vào main.** Chưa kiểm tra remote mới trong lượt này.
 - Không chỉnh backend/migrations. `ml/` và `docs/Speed Dating Data.csv` vẫn là
   công việc AI chưa commit, không đưa vào commit frontend.
@@ -94,13 +112,18 @@ demo này và không reset DB. Fixture ảnh nhỏ ở `client/tests/fixtures/fe
 
 ### Phần còn thiếu và giới hạn
 
-- Bình luận/chia sẻ chỉ hiển thị số đếm; chưa có UI thao tác. Chưa sửa/xóa bài,
-  lưu bài, upload video, reaction khác LIKE hoặc realtime feed.
+- Chưa sửa/xóa/thích bình luận. Chia sẻ bài chỉ hiển thị số đếm; chưa sửa/xóa bài,
+  lưu bài, upload video, reaction khác LIKE hoặc realtime feed/comments.
+- Comment API dùng offset: có thể lệch trang khi người khác thêm/xóa đồng thời;
+  đã dedup, reset trang khi chính mình gửi và có nút làm mới. Reply vừa gửi ngoài
+  trang đã tải được hiển thị riêng đến khi phân trang tải tới. Số đếm có thể gồm
+  bình luận backend lọc khỏi danh sách do quan hệ chặn.
 - Register hiện là trang chờ; chưa nối xác thực email, quên mật khẩu, OAuth.
 - Bạn bè, tin nhắn, hẹn hò, tìm kiếm và thông báo hiện là trang khung.
 - Draft mất khi reload/đóng tab; không lưu vào localStorage hoặc server.
-- Backend chưa có idempotency key cho tạo bài: khi mất response, kiểm tra feed
-  trước khi tự gửi lại để tránh bài trùng. Frontend không tự replay thao tác ghi.
+- Backend chưa có idempotency key cho tạo bài/bình luận: khi mất response, kiểm
+  tra feed/hội thoại trước khi tự gửi lại để tránh trùng. Frontend không tự replay
+  thao tác ghi.
 - Quyền bài PRIVATE/FRIENDS được backend kiểm soát trên feed/chi tiết/reaction;
   file `/uploads` hiện được serve tĩnh công khai. Không coi URL ảnh là tài nguyên
   đã được bảo vệ riêng tư; cần nhóm backend xử lý trước khi dùng ảnh nhạy cảm.
@@ -124,14 +147,16 @@ matching-social-network/
 │   │   │   ├── feed/                 FeedPage, PostComposer, PostCard
 │   │   │   │                         feedStore, draftStore, feedRuntime
 │   │   │   │                         postService, postValidation, feed.css
+│   │   │   ├── comments/             CommentsSection, service/store/drafts/validation
+│   │   │   │                         comments.css
 │   │   │   ├── profile/              MyProfilePage chỉ đọc
 │   │   │   ├── home/                 Tổng quan, trang khung, 404
 │   │   │   └── development/          Health check API
 │   │   ├── services/                 apiClient, api, mediaUrl
 │   │   └── App.jsx, App.css, index.css, main.jsx
-│   ├── scripts/                      authDemo, authIntegration, feedIntegration
-│   ├── tests/                        apiClient/session/feed tests, fixtures/
-│   ├── docs/                         FRONTEND_AUTH.md, FRONTEND_FEED.md
+│   ├── scripts/                      authDemo, auth/feed/commentsIntegration
+│   ├── tests/                        apiClient/session/feed/comments tests, fixtures/
+│   ├── docs/                         FRONTEND_AUTH/FEED/COMMENTS.md
 │   └── README.md, .env.example, vite.config.js
 ├── server/
 │   ├── index.js                      Express, static uploads, routes, Socket.IO
@@ -154,16 +179,15 @@ matching-social-network/
 
 ## 5. Các bước tiếp theo (Next Steps)
 
-1. **Mốc frontend tiếp theo đề xuất: bình luận bài viết.** Đọc contract comment
-   backend, lên phạm vi xem/gửi bình luận và phân trang; dùng lại auth/API/feed
-   store conventions. Chặn submit trùng, cập nhật số đếm theo server, xử lý mất
-   quyền/404, lỗi mạng và kiểm tra desktop/mobile. Tạo nhánh `codex/frontend-comments`
-   khi người dùng duyệt triển khai; không tự gộp thêm toàn bộ tính năng content.
+1. **Mốc frontend tiếp theo đề xuất: quản lý bình luận.** Sửa/xóa bình luận của
+   chính mình và thích/bỏ thích bình luận, UI theo quyền backend, xác nhận xóa,
+   cập nhật số đếm và kiểm tra request chồng nhau. Lên phạm vi để người dùng duyệt
+   trước khi tạo nhánh tính năng mới từ mốc comments.
 2. Bổ sung sửa/xóa bài của chính mình; tiếp đó sửa hồ sơ, UI bạn bè, chat và dating
    theo ưu tiên được duyệt. Thống nhất contract/quyền ảnh với backend.
 3. Người dùng có thể kiểm tra thủ công chọn/preview/gỡ ảnh tại `/feed` với fixture
    PNG. Muốn tự động upload qua Chrome extension cần quyền file URL của extension.
-4. Khi muốn đưa code lên nhóm: review diff của nhánh feed so với frontend-auth,
+4. Khi muốn đưa code lên nhóm: review diff của nhánh comments so với frontend-feed,
    xác định base PR với nhóm vì chuỗi nhánh đang kế thừa backend Đức; chỉ push/merge
    khi được yêu cầu. Không stage `ml/` hoặc CSV cùng frontend.
 
