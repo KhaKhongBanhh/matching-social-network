@@ -6,7 +6,9 @@ chung ở [PROJECT_STATUS.md](../../PROJECT_STATUS.md).
 
 ## Chức năng
 
-- Bấm **Bình luận** dưới bài để mở/thu gọn. Chỉ gọi API khi mở lần đầu.
+- Nút **Bình luận** nằm cùng hàng với **Thích**, hai nút chia đều chiều rộng trên
+  desktop/mobile. Bấm để mở/thu gọn panel bên dưới; nhãn giữ ngắn, trạng thái mở
+  được biểu thị bằng màu nền và `aria-expanded`. Chỉ gọi API khi mở lần đầu.
 - Bình luận gốc hiển thị mới nhất trước; **Xem thêm bình luận** tải trang tiếp.
 - **Xem trả lời** tải riêng từng hội thoại, trả lời cũ nhất trước và có tải thêm.
 - **Trả lời** chọn người được trả lời, đưa focus về form và hiển thị mục tiêu.
@@ -109,6 +111,11 @@ Chrome đã kiểm tra form rỗng, tạo một comment + hai replies, mở tran
 lại được nội dung/tổng 3, chọn trả lời một reply vẫn hiển thị hai cấp, giữ draft
 qua thu gọn/mở lại. Mobile viewport 390px không tràn ngang; đã reset viewport.
 Ba nội dung demo được giữ trên bài demo local để người dùng xem giao diện.
+
+Bản sửa bố cục sau mốc comments: lint/build pass, in-app browser xác nhận Thích và
+Bình luận cùng hàng, rộng bằng nhau trên desktop/mobile 390px, không tràn ngang;
+mở/thu gọn vẫn hoạt động. Chỉ thay đổi composition JSX/CSS, không chạy lại HTTP
+integration hoặc bộ 71 unit tests cho bản sửa này.
 
 ## Điểm tiếp tục
 

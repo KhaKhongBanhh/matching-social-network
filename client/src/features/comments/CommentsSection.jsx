@@ -60,7 +60,7 @@ function CommentForm({ draft, store, state, user, input }) {
   </form>
 }
 
-export default function CommentsSection({ postId, count, user, feedStore }) {
+export default function CommentsSection({ postId, count, user, feedStore, children, actionError }) {
   const [store] = useState(() => createCommentStore(commentService, postId, {
     onCount: feedStore.setCommentCount, onUnavailable: feedStore.removeUnavailablePost,
   }))
@@ -73,8 +73,13 @@ export default function CommentsSection({ postId, count, user, feedStore }) {
     draft.set({ replyTo: { parentId: comment.parent_comment_id || comment.comment_id, name: comment.author?.full_name || 'Người dùng' } })
     input.current?.focus()
   }
-  return <div className="comments-section">
-    <button type="button" className="comments-toggle" aria-expanded={state.open} aria-controls={id} disabled={state.sending} onClick={store.toggle}><Icon name="message" size={18} />{state.open ? 'Thu gọn bình luận' : 'Bình luận'}<span>{count}</span><Icon name="chevron" size={14} /></button>
+  return <>
+    <div className="post-actions">
+      {children}
+      <button type="button" className="comments-toggle" aria-expanded={state.open} aria-controls={id} title={state.open ? 'Thu gọn bình luận' : 'Xem bình luận'} disabled={state.sending} onClick={store.toggle}><Icon name="message" size={18} />Bình luận<span>{count}</span></button>
+    </div>
+    {actionError}
+    <div className="comments-section">
     <section id={id} hidden={!state.open} className="comments-panel" aria-label="Bình luận bài viết">
       <div className="comments-heading"><h3>Cùng trò chuyện</h3><button type="button" disabled={state.sending || state.roots.status === 'loading'} onClick={store.refresh}>Làm mới bình luận</button></div>
       <p className="comments-order">Bình luận mới nhất trước · Trả lời theo thứ tự hội thoại</p>
@@ -95,5 +100,6 @@ export default function CommentsSection({ postId, count, user, feedStore }) {
       {state.countError && <div className="comments-count-error" role="status"><p>Chưa đồng bộ được tổng số bình luận. Bạn có thể thử cập nhật lại số đếm.</p><button type="button" disabled={state.syncingCount || state.sending} onClick={store.syncCount}>Cập nhật số bình luận</button></div>}
       <CommentForm draft={draft} store={store} state={state} user={user} input={input} />
     </section>
-  </div>
+    </div>
+  </>
 }

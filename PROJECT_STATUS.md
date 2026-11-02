@@ -1,6 +1,6 @@
 # PROJECT STATUS — Matching Social Network
 
-Cập nhật: **2026-11-02**. Mốc gần nhất: **frontend comments — xem/gửi bình luận và trả lời**.
+Cập nhật: **2026-11-02**. Thay đổi gần nhất: **đặt Thích và Bình luận cùng hàng**.
 Đây là trạng thái workspace local, không phải xác nhận code đã được đẩy lên GitHub.
 
 ## 1. Mục tiêu & Tech Stack
@@ -42,7 +42,8 @@ Các mục dưới đây đã được kiểm tra trong quá trình phát triể
   giữ qua lỗi phiên tạm thời và xóa khi logout/phiên kết thúc/đăng nhập lại.
 - **Bình luận:** mở/thu gọn dưới bài, tải theo yêu cầu, phân trang bình luận gốc và
   trả lời riêng; avatar/tên/nội dung/thời gian; mới nhất trước cho bình luận gốc,
-  cũ nhất trước cho trả lời.
+  cũ nhất trước cho trả lời. Nút Thích và Bình luận nằm cạnh nhau trong cùng hàng
+  thao tác trên desktop/mobile; panel bình luận mở bên dưới hàng này.
 - **Gửi và trả lời:** chọn/hủy đích trả lời, tối đa hai cấp, nội dung 1–2.000 ký tự
   Unicode sau trim, chống gửi trùng; chỉ xóa draft khi server xác nhận. Draft riêng
   theo user + bài; lỗi mạng giữ nội dung và không tự gửi lại POST.
@@ -58,7 +59,12 @@ của các module khác hoặc triển khai đầy đủ giao diện cho chúng.
 
 ## 3. Trạng thái hiện tại
 
-**Vừa hoàn thành:** panel bình luận/trả lời trong `/feed`, phân trang riêng theo
+**Vừa chỉnh sửa:** đưa nút Bình luận lên cùng hàng với Thích, hai nút có chiều rộng
+bằng nhau; bỏ dòng Bình luận riêng và câu ghi chú trong hàng thao tác. Panel vẫn
+mở bên dưới, nút có trạng thái mở/thu gọn cho trình đọc màn hình. Đã kiểm tra lint,
+build, mở/thu gọn và căn hàng trên desktop/mobile 390px, không tràn ngang.
+
+**Mốc tính năng gần nhất:** panel bình luận/trả lời trong `/feed`, phân trang riêng theo
 page, form chọn đích trả lời, draft theo tài khoản/bài, đồng bộ tổng từ server,
 xử lý lỗi và request chồng nhau. Thêm 19 tests và script integration DB/API thật.
 Chi tiết ở `client/docs/FRONTEND_COMMENTS.md`; mốc feed trước ở
@@ -91,6 +97,7 @@ Gửi → POST /posts/:id/comments → giữ comment thật, tải lại trang 1
 | Dọn dữ liệu integration | Đã xóa tài khoản/bài/media chỉ của lần chạy và kiểm tra không còn user/post tạm |
 | Chrome mốc feed | Form rỗng, đăng bài chữ, thích/bỏ thích, reload giữ bài/trạng thái; mobile 390px không tràn ngang |
 | Chrome mốc comments | Chặn rỗng, gửi comment + hai replies, đọc lại từ trang mới còn tổng 3; draft giữ khi thu gọn/mở lại, mobile 390px không tràn ngang; viewport đã reset |
+| Sửa bố cục hàng thao tác | Lint/build pass; in-app browser xác nhận hai nút cùng tâm theo trục dọc, rộng bằng nhau trên desktop/mobile 390px; mở/thu gọn đúng và không tràn ngang. Không chạy lại integration/71 unit tests vì thay đổi chỉ ở bố cục JSX/CSS |
 | Chọn file qua Chrome automation | Chưa kiểm tra trọn luồng UI vì extension chưa cho truy cập file URL; multipart upload và file ảnh đã kiểm tra thành công bằng HTTP integration |
 
 Một bài chữ demo cùng một comment và hai replies được giữ trong DB local dưới tài
@@ -103,7 +110,8 @@ tạm riêng, không dùng tài khoản demo này và không reset DB. Fixture �
 - Nhánh hiện tại: **`codex/frontend-comments`**, kế thừa feed `1908776`, auth
   `913c3a0` và setup `f1a0667`.
 - Backend nền của Đức: `DucPM88` tại `fd49bb7`. `main` local vẫn tại `7dfa885`.
-- Mốc comments được lưu bằng commit local; xem hash chính xác bằng `git log -1`.
+- Mốc comments `927f529` và bản sửa bố cục được lưu bằng commit local; xem hash
+  mới nhất bằng `git log -1`.
   **Chưa push và chưa merge vào main.** Chưa kiểm tra remote mới trong lượt này.
 - Không chỉnh backend/migrations. `ml/` và `docs/Speed Dating Data.csv` vẫn là
   công việc AI chưa commit, không đưa vào commit frontend.

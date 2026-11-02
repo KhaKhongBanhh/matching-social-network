@@ -1,9 +1,8 @@
-.comments-section { border-top: 1px solid #ebeee5; margin: 0 23px; }
-.comments-toggle { display: flex; align-items: center; gap: 9px; border: 0; background: transparent; color: #62734f; font: inherit; font-size: 12px; padding: 13px 0; min-height: 44px; width: 100%; text-align: left; }
+.comments-section { margin: 0 23px; }
+.comments-toggle { display: flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 6px; background: transparent; color: #62734f; font: inherit; font-size: 12px; font-weight: 550; padding: 11px; min-height: 44px; }
 .comments-toggle > span { font-size: 10px; border-radius: 20px; background: #edf1e6; padding: 2px 7px; }
-.comments-toggle > svg:last-child { margin-left: auto; transition: transform .15s; }
-.comments-toggle[aria-expanded="true"] > svg:last-child { transform: rotate(180deg); }
-.comments-panel { padding: 8px 0 21px; }
+.comments-toggle:hover, .comments-toggle[aria-expanded="true"] { background: #f3f6ed; }
+.comments-panel { border-top: 1px solid #ebeee5; padding: 20px 0 21px; }
 .comments-panel[hidden], .comment-replies[hidden] { display: none; }
 .comments-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .comments-heading h3 { font-size: 13px; font-weight: 650; }
@@ -46,4 +45,3 @@
   .comment-item, .comment-form { gap: 8px; }
   .comments-heading { align-items: start; }
 }
-@media (prefers-reduced-motion: reduce) { .comments-toggle > svg:last-child { transition: none; } }

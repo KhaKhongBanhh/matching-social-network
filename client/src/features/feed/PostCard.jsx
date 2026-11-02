@@ -28,8 +28,9 @@ export default function PostCard({ post, busy, error, uncertain, onLike, onRecon
     {content && <div className="post-content"><p>{longContent && !expanded ? `${content.slice(0, 650)}…` : content}</p>{longContent && <button type="button" className="text-link" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{expanded ? 'Thu gọn' : 'Đọc tiếp'}</button>}</div>}
     {post.media?.length > 0 && <div className={`post-media-grid${post.media.length === 1 ? ' single-media' : ''}`}>{post.media.map((media, index) => <MediaItem key={media.media_id || index} media={media} author={name} index={index} />)}</div>}
     <div className="post-statistics"><span><Icon name="heart" size={15} />{post.reactions_count?.total || 0} cảm xúc</span><span>{post.comments_count || 0} bình luận · {post.shares_count || 0} chia sẻ</span></div>
-    <div className="post-actions"><button type="button" className={`like-button${liked ? ' is-liked' : ''}`} aria-pressed={liked} disabled={busy || uncertain} onClick={onLike}><Icon name="thumb" size={18} />{busy ? 'Đang cập nhật…' : liked ? 'Đã thích' : 'Thích'}</button><span className="post-action-note">Một chút quan tâm, thêm một kết nối.</span></div>
-    {error && <div className="feed-error post-error" role="alert"><p>{error.message}</p>{uncertain && <><p>Chưa rõ thao tác đã được lưu hay chưa. Hãy đọc lại trạng thái trước khi thích tiếp.</p><Button variant="secondary" disabled={busy} onClick={onReconcile}>Kiểm tra trạng thái</Button></>}</div>}
-    <CommentsSection postId={post.post_id} count={post.comments_count || 0} user={user} feedStore={feedStore} />
+    <CommentsSection postId={post.post_id} count={post.comments_count || 0} user={user} feedStore={feedStore}
+      actionError={error && <div className="feed-error post-error" role="alert"><p>{error.message}</p>{uncertain && <><p>Chưa rõ thao tác đã được lưu hay chưa. Hãy đọc lại trạng thái trước khi thích tiếp.</p><Button variant="secondary" disabled={busy} onClick={onReconcile}>Kiểm tra trạng thái</Button></>}</div>}>
+      <button type="button" className={`like-button${liked ? ' is-liked' : ''}`} aria-pressed={liked} disabled={busy || uncertain} onClick={onLike}><Icon name="thumb" size={18} />{busy ? 'Đang cập nhật…' : liked ? 'Đã thích' : 'Thích'}</button>
+    </CommentsSection>
   </article>
 }

@@ -54,11 +54,11 @@
 .post-statistics > span:first-child { display: inline-flex; align-items: center; gap: 6px; }
 .post-statistics svg { color: #b97a61; }
 .post-actions { padding: 9px 17px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.post-actions > button { flex: 1; min-width: 0; justify-content: center; }
 .like-button { display: inline-flex; align-items: center; gap: 8px; border: 0; background: transparent; padding: 11px; min-height: 42px; border-radius: 6px; color: #6c7960; font-size: 12px; font-weight: 550; }
 .like-button:hover { background: #f3f6ed; }
 .like-button.is-liked { color: #b15133; background: #fbf0e8; }
 .like-button.is-liked svg { fill: #f7d6c2; }
-.post-action-note { font-size: 10px; color: #929887; }
 .feed-error { margin: 15px 0; padding: 17px; border: 1px solid #ecd4c8; border-radius: 8px; color: #9b5139; background: #fff5ef; font-size: 12px; overflow-wrap: anywhere; }
 .feed-error h2 { font-size: 15px; margin-bottom: 8px; }
 .feed-error .button { margin-top: 10px; font-size: 11px; min-height: 35px; padding: 7px 12px; }
@@ -94,7 +94,6 @@
   .post-content { padding: 17px; }
   .post-statistics { margin-inline: 17px; }
   .post-actions { padding: 8px 12px; }
-  .post-action-note { display: none; }
   .composer-image-hint { font-size: 8px; }
   .composer-actions .button { font-size: 11px; }
 }
