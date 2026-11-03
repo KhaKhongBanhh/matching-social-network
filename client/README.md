@@ -2,7 +2,7 @@
 
 Mốc nền: `codex/frontend-setup`, tạo từ `DucPM88` tại commit `fd49bb7`, đã commit
 tại `f1a0667`. Auth ở `913c3a0`, feed ở `1908776`, comments ở `927f529`;
-mốc hiện tại: **`codex/frontend-post-detail`**, kế thừa profile-posts `27bc32c` và user-profile `f15392a`.
+mốc hiện tại: **`codex/frontend-notifications`**, kế thừa post-detail `0a52542`, profile-posts `27bc32c` và user-profile `f15392a`.
 Giữ React + Vite + JavaScript, bổ sung React Router và CSS thuần. **Gần** là tên
 giao diện tạm, có thể đổi ở Brand, nội dung trang và metadata.
 
@@ -13,7 +13,9 @@ giao diện tạm, có thể đổi ở Brand, nội dung trang và metadata.
 
 - Trang tổng quan, sidebar/header/footer, responsive desktop/mobile.
 - Điều hướng bằng URL, trang 404, title theo trang, skip link và focus nội dung.
-- Trang khung: tin nhắn, hẹn hò, tìm kiếm tổng hợp, thông báo.
+- Trang khung: tin nhắn, hẹn hò, tìm kiếm tổng hợp.
+- `/notifications`: Tất cả/Chưa đọc, tải thêm, đánh dấu một/tất cả, badge chuông,
+  điều hướng tới bài/hồ sơ/lời mời; dùng chung store theo tài khoản, chưa realtime.
 - `/friends`: bạn bè/nhận/gửi/tìm người, lọc/sắp xếp/phân trang, gửi/accept/reject/
   cancel/unfriend confirm; GET preflight, giữ cờ khi ghi chưa rõ, tách theo tài khoản.
 - `/users/:userId`: hồ sơ chỉ đọc theo quyền, mở từ Bạn bè/tìm người/bài viết/bình
@@ -205,7 +207,7 @@ npm.cmd test
 npm.cmd run build
 ```
 
-178 tests dùng Node test runner: 3 profile-posts, 3 post-detail, 7 transport, 23 auth, 22 feed/draft/media,
+186 tests dùng Node test runner: 8 notifications, 3 profile-posts, 3 post-detail, 7 transport, 23 auth, 22 feed/draft/media,
 19 comments/feed races, 11 comment actions, 13 post actions, 15 profile/session sync,
 12 profile media, 15 profile details, 18 friends, 17 user profile. Server có 5 tests ảnh qua
 `npm.cmd run test:profile-media:unit`, 4 validator qua `npm.cmd run test:profile-details:unit`.
@@ -249,26 +251,30 @@ Build ra `client/dist`. Proxy Vite chỉ dành cho development. Khi deploy cần
 hình web server chuyển `/api`, `/uploads` đến backend và fallback route giao diện
 như `/feed` về index.html; không fallback HTML cho API. Chưa cấu hình hosting.
 
+Chạy `npm.cmd run test:notifications:integration` để kiểm tra quyền recipient,
+count/phân trang và mark-one/all với fixture local tự dọn. Hướng dẫn và giới hạn
+browser: [FRONTEND_NOTIFICATIONS.md](docs/FRONTEND_NOTIFICATIONS.md).
+
 ## Git workflow
 
-Branch user-profile kế thừa friends và chuỗi frontend/backend Đức. Review task mới:
+Branch notifications kế thừa post-detail và chuỗi frontend/backend Đức. Review task mới:
 
 ```powershell
-git diff 6c6dda4 -- client server PROJECT_STATUS.md docs/backend_docs/USER_PROFILE_VIEW_API.md
+git diff 0a52542 -- client PROJECT_STATUS.md
 git status --short
 ```
 
-Task này có backend transaction fix: stage đúng các file trong diff, kiểm tra trước khi commit/push.
+Task này chỉ sửa frontend/kiểm thử/tài liệu: stage đúng các file trong diff, kiểm tra trước khi commit/push.
 Ví dụ lệnh kiểm tra và push khi đã được nhóm thống nhất:
 
 ```powershell
 git diff --cached --stat
-git push -u origin codex/frontend-user-profile
+git push -u origin codex/frontend-notifications
 ```
 
 Không `git add .` vì `ml/` và CSV là công việc AI chưa commit. Các lệnh commit/push
 trên là hướng dẫn, không tự push. Nếu Đức chưa merge backend vào main, PR vào main
-sẽ mang theo các commit backend. PR user-profile dựa trên frontend-friends chứa task mới;
+sẽ mang theo các commit backend. PR notifications dựa trên frontend-post-detail chứa task mới;
 thống nhất base với nhóm trước khi merge.
 
 Luồng login → `/account/me` → feed → đăng bài/LIKE/comment/reply → reload → logout đã triển khai.

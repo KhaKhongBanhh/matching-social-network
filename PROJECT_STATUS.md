@@ -1,6 +1,6 @@
 # PROJECT STATUS — Matching Social Network
 
-Cập nhật: **2026-11-04**. Đã triển khai **bài viết trên hồ sơ và trang chi tiết**; unit/integration pass, browser lượt này bị tắt.
+Cập nhật: **2026-11-04**. Đã triển khai **Thông báo**; unit/integration pass, browser lượt này vẫn bị tắt.
 Đây là trạng thái workspace local, không phải xác nhận code đã được đẩy lên GitHub.
 
 ## 1. Mục tiêu & Tech Stack
@@ -20,6 +20,11 @@ kết bạn, nhắn tin và tìm người phù hợp. Tên giao diện tạm là
 ## 2. Chức năng đã hoàn thành (Done)
 
 Các mục dưới đây đã được kiểm tra trong quá trình phát triển frontend local:
+
+- **Thông báo (code/API đã kiểm thử, UI browser còn chờ):** danh sách Tất cả/
+  Chưa đọc, phân trang, trạng thái rỗng/lỗi/thử lại, mark-one/all, badge chuông
+  chung store theo tài khoản và điều hướng nội bộ. 186 unit tests, lint/build,
+  integration local pass; chưa realtime/push/cài đặt/xóa thông báo.
 
 - **Nền frontend:** layout desktop/mobile, sidebar/header/footer, routing theo URL,
   trang 404, title/focus khi chuyển trang, các component Brand/Icon/Button/Avatar.
@@ -127,7 +132,20 @@ của các module khác hoặc triển khai đầy đủ giao diện cho chúng.
 
 ## 3. Trạng thái hiện tại
 
-**Mốc hiện tại — post-detail:** nhánh `codex/frontend-post-detail` từ `27bc32c`
+**Mốc hiện tại — notifications:** branch `codex/frontend-notifications` từ
+`0a52542`. Trang `/notifications?tab=all|unread`, phân trang 12 mục, đánh dấu một/
+tất cả, badge chuông chung store theo tài khoản và điều hướng nội bộ tới Bạn bè,
+hồ sơ/bài viết. Có loading/rỗng/error/retry, dedup, abort request cũ, giữ trạng thái
+chưa rõ sau lỗi ghi đến khi đọc lại. Không replay PUT, không tự trừ số đếm.
+**186 tests frontend** (8 mới), lint/build và notifications integration API/DB
+thật pass: hai tài khoản, quyền recipient, pagination/count/unread, mark-one/all/
+concurrent, frontend store và quyền bài đích. Đã dọn đúng fixture. Không sửa
+backend/schema/dependencies. Browser vẫn bị tắt trong Work settings; chưa nghiệm
+thu UI desktop/mobile cho task này và hai task trước. Chi tiết
+`client/docs/FRONTEND_NOTIFICATIONS.md`. Lưu commit local riêng, chưa push/merge.
+
+
+**Mốc trước — post-detail:** nhánh `codex/frontend-post-detail` từ `27bc32c`
 (task profile-posts). Route `/posts/:postId`, link thời gian từ feed/timeline,
 login-return an toàn, quay về nguồn hợp lệ, bình luận tự mở, LIKE/sửa/xóa qua
 controller dùng chung, refresh/404 bỏ dữ liệu cũ. Thêm PostDetailPage,
@@ -311,9 +329,10 @@ Logout → xác nhận account/sid cookie → thu hồi row hiện tại → com
 
 | Kiểm tra | Kết quả |
 | --- | --- |
-| `npm.cmd test` trong client | **178/178 pass:** 3 profile-posts + 3 post-detail mới; 7 transport, 23 auth, 22 feed/media/draft, 19 comments/feed races, 11 comment actions, 13 post actions, 15 profile/session sync, 12 profile-media/session/author, 15 profile-details, 18 friends, 17 user profile (route/DTO/permissions/mutation/races) |
+| `npm.cmd test` trong client | **186/186 pass:** 8 notifications mới; 3 profile-posts + 3 post-detail mới; 7 transport, 23 auth, 22 feed/media/draft, 19 comments/feed races, 11 comment actions, 13 post actions, 15 profile/session sync, 12 profile-media/session/author, 15 profile-details, 18 friends, 17 user profile (route/DTO/permissions/mutation/races) |
 | `npm.cmd run lint` | Pass |
 | `npm.cmd run build` | Pass |
+| `npm.cmd run test:notifications:integration` 2026-11-04 | Pass guest/recipient isolation/filter/count/pagination/destination, mark-one/all/repeated/concurrent, frontend store và quyền bài đích; cleanup đúng hai user, notifications và bài fixture |
 | `npm.cmd run test:user-profile:integration` 2026-11-04 | Pass HTTP/DB thật: guest, PUBLIC/FRIENDS/PRIVATE/self, field null/omitted, no-store/no sensitive fields, block hai chiều/inactive/missing; 3 vòng mỗi read/accept, read/unfriend, read/block; frontend store/service kiểm tra quyền sau ghi. Cleanup scoped |
 | Browser user-profile 2026-11-04 | Pass login quay lại đúng URL, reload, self redirect, link từ Bạn bè/Tìm người/bài/bình luận, avatar/cover tải được, đủ năm thao tác quan hệ, quyền hiện/ẩn và 404 chung khi block. Desktop 1280×900/mobile 390×844, Giữ lại/focus và không tràn ngang. Logout, reset viewport và dọn fixture |
 | `npm.cmd run test:friends:integration` 2026-11-04 | Pass HTTP/DB thật: lifecycle/search/pagination/guest/sender/receiver/outsider; FRIENDS-only post trước/sau accept/unfriend; 3 vòng mỗi 6 nhóm races, inactive/blocked, forced send/accept rollback + notify chỉ sau commit; frontend service/store. Cleanup scoped ba user/run |
@@ -353,7 +372,7 @@ nội dung/quyền/media/LIKE/comments của hai bài có sẵn.
 
 ### Git và phạm vi
 
-- Nhánh hiện tại: **`codex/frontend-post-detail`**, kế thừa `27bc32c`, `f15392a`, `6c6dda4`, `d8bd388`, `440ce88`, `8131c4d`, `d926689`, `e63f20d`, `2390d49` và comments/bố cục
+- Nhánh hiện tại: **`codex/frontend-notifications`**, kế thừa `0a52542`, `27bc32c`, `f15392a`, `6c6dda4`, `d8bd388`, `440ce88`, `8131c4d`, `d926689`, `e63f20d`, `2390d49` và comments/bố cục
   `bab30d8`, feed `1908776`, auth
   `913c3a0` và setup `f1a0667`.
 - Backend nền của Đức: `DucPM88` tại `fd49bb7`. `main` local vẫn tại `7dfa885`.
@@ -364,8 +383,8 @@ nội dung/quyền/media/LIKE/comments của hai bài có sẵn.
   Friends backend `3738335`, frontend `6c6dda4`; user-profile backend `5dd8274`,
   frontend là commit `feat(frontend): view member profiles and manage relationships`.
   **Chưa push và chưa merge vào main.** Chưa kiểm tra remote mới trong lượt này.
-- Task hiện tại thêm trang hồ sơ thành viên, liên kết điều hướng, thao tác quan hệ
-  dùng chung, API đọc quyền, kiểm thử và tài liệu; không sửa migrations/dependencies.
+- Task hiện tại thêm trang Thông báo, badge chuông và store theo tài khoản,
+  kiểm thử/tài liệu; không sửa backend/migrations/dependencies.
   `ml/` và `docs/Speed Dating Data.csv` vẫn là
   công việc AI chưa commit, không đưa vào commit frontend.
 - AI đã có code/artifacts/report Phase 1 và Phase 2 trong workspace. Chưa chạy lại
@@ -407,7 +426,8 @@ nội dung/quyền/media/LIKE/comments của hai bài có sẵn.
   hoặc cleanup duplicate legacy, writer trực tiếp ngoài service không được bảo vệ.
 - Hồ sơ thành viên đã có danh sách bài viết phân trang. Quyền lấy tại thời điểm API đọc;
   thay đổi từ tab/thiết bị khác cần làm mới. URL ảnh `/uploads` đã biết vẫn công khai.
-- Tin nhắn, hẹn hò, tìm kiếm tổng hợp và thông báo hiện là trang khung.
+- Tin nhắn, hẹn hò và tìm kiếm tổng hợp hiện là trang khung. Thông báo đã nối API;
+  chưa realtime/push/cài đặt/xóa, chưa nghiệm thu browser ở mốc này.
 - Draft mất khi reload/đóng tab; không lưu vào localStorage hoặc server.
 - Backend chưa có idempotency key cho tạo bài/bình luận: khi mất response, kiểm
   tra feed/hội thoại trước khi tự gửi lại để tránh trùng. Frontend không tự replay
@@ -453,6 +473,7 @@ matching-social-network/
 │   │   │   │                         userProfileService/Store
 │   │   │   ├── friends/              FriendsPage, friends.css, friendsService/Store/Memory/Runtime
 │   │   │   │                         RelationshipControls, relationshipStore
+│   │   │   ├── notifications/        Provider/Bell/Page, context, service/store, notifications.css
 │   │   │   ├── home/                 Tổng quan, trang khung, 404
 │   │   │   └── development/          Health check API
 │   │   ├── services/                 apiClient, api, mediaUrl, currentAuthor, userProfilePath, postPath
@@ -492,9 +513,9 @@ matching-social-network/
 1. **Review bản sửa auth với nhóm backend:** đọc `AUTH_REFRESH_TOKEN_FIX.md`, xác
    nhận rollout cookie cũ cần re-login, strict replay và access JWT TTL. Bản sửa đã
    pass local; chưa push/merge/deploy. Không có migration/reset token cần chạy.
-2. Khi browser được bật lại, nghiệm thu desktop/mobile hai task theo checklist
-   `FRONTEND_PROFILE_POSTS_AND_DETAIL.md`. Task tiếp theo có thể là Thông báo,
-   tận dụng đường dẫn bài viết và hồ sơ đã có; cần lên plan để người dùng duyệt.
+2. Khi browser được bật lại, nghiệm thu desktop/mobile theo checklist
+   `FRONTEND_PROFILE_POSTS_AND_DETAIL.md` và `FRONTEND_NOTIFICATIONS.md`: timeline,
+   chi tiết bài và thông báo. Sau đó lên plan task mới để người dùng duyệt.
 3. Có thể kiểm tra lại `/feed` bằng hai bài demo có sẵn; tạo bài mới cho sửa/xóa.
    Fixture PNG ở `client/tests/fixtures/feed-sample.png`; không sửa dữ liệu có sẵn
    để làm fixture. Lỗi mạng/race đã kiểm tra ở unit/integration, chưa cắt mạng thật ở browser.

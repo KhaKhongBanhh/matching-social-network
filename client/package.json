@@ -18,6 +18,7 @@
     "test:profile-details:integration": "node scripts/profileDetailsIntegration.cjs",
     "test:friends:integration": "node scripts/friendsIntegration.cjs",
     "test:user-profile:integration": "node scripts/userProfileIntegration.cjs",
+    "test:notifications:integration": "node scripts/notificationsIntegration.cjs",
     "preview": "vite preview"
   },
   "dependencies": {
