@@ -126,6 +126,7 @@ class AccountService {
     await profile.update(updateData);
 
     return {
+      user_id: profile.user_id,
       phone_number: profile.phone_number,
       relationship_status: profile.relationship_status,
       education: profile.education,

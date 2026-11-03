@@ -33,26 +33,26 @@ const updateUserValidator = [
  * Validation rules cho cập nhật profile mở rộng
  */
 const updateProfileValidator = [
-  body('phone_number')
-    .optional()
-    .trim()
-    .matches(/^[0-9+\-\s()]+$/).withMessage('Số điện thoại không hợp lệ'),
-  body('relationship_status')
-    .optional()
-    .trim()
+  body().isObject({ strict: true }).withMessage('Thông tin hồ sơ phải là object'),
+  optionalText('phone_number')
+    .isLength({ max: 20 }).withMessage('Số điện thoại tối đa 20 ký tự').bail()
+    .matches(/^(?=.*[0-9])[0-9+\-\s()]+$/).withMessage('Số điện thoại không hợp lệ'),
+  optionalText('relationship_status')
     .isLength({ max: 50 }).withMessage('Trạng thái mối quan hệ tối đa 50 ký tự'),
-  body('education')
-    .optional()
-    .trim(),
-  body('work')
-    .optional()
-    .trim(),
+  optionalText('education')
+    .isLength({ max: 500 }).withMessage('Học vấn tối đa 500 ký tự'),
+  optionalText('work')
+    .isLength({ max: 500 }).withMessage('Công việc tối đa 500 ký tự'),
   body('interests')
     .optional()
-    .isArray().withMessage('Sở thích phải là mảng'),
-  body('interests.*')
-    .optional()
-    .isString().withMessage('Mỗi sở thích phải là chuỗi'),
+    .isArray({ max: 10 }).withMessage('Sở thích phải là mảng tối đa 10 mục').bail()
+    .custom(items => items.every(item => typeof item === 'string'))
+    .withMessage('Mỗi sở thích phải là chuỗi').bail()
+    .customSanitizer(items => items.map(item => item.normalize('NFC').trim().replace(/\s+/gu, ' ')))
+    .custom(items => items.every(item => Array.from(item).length >= 1 && Array.from(item).length <= 40))
+    .withMessage('Mỗi sở thích phải từ 1–40 ký tự').bail()
+    .custom(items => new Set(items.map(item => item.toLowerCase())).size === items.length)
+    .withMessage('Sở thích không được trùng nhau'),
 ];
 
 /**

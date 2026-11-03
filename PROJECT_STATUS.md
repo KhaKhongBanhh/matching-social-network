@@ -1,6 +1,6 @@
 # PROJECT STATUS — Matching Social Network
 
-Cập nhật: **2026-11-03**. Đã hoàn thành local **đổi/gỡ avatar và ảnh bìa**, gồm backend, frontend và kiểm thử desktop/mobile.
+Cập nhật: **2026-11-03**. Đang triển khai **hồ sơ mở rộng/sở thích**; validation backend đã pass unit và HTTP/DB integration, frontend đang làm.
 Đây là trạng thái workspace local, không phải xác nhận code đã được đẩy lên GitHub.
 
 ## 1. Mục tiêu & Tech Stack
@@ -101,7 +101,14 @@ của các module khác hoặc triển khai đầy đủ giao diện cho chúng.
 
 ## 3. Trạng thái hiện tại
 
-**Vừa hoàn thành — profile media:** branch `codex/frontend-profile-media` từ
+**Task đang làm — profile details:** branch `codex/frontend-profile-details` từ
+`440ce88`. Backend thống nhất type/trim/null clear, phone 20 ký tự, relationship
+50, education/work 500, interests tối đa 10×40, NFC/whitespace và chống trùng.
+PUT response có user_id; không đổi ownership/privacy/basic/media hoặc schema.
+Đã pass 4 validator tests và integration API/DB thật; fixture hai user được dọn.
+Chi tiết `docs/backend_docs/PROFILE_DETAILS_API.md`. Chưa hoàn thành UI/browser.
+
+**Mốc trước — profile media:** branch `codex/frontend-profile-media` từ
 `8131c4d`, backend ở `722efeb`, frontend lưu commit riêng. Đổi/gỡ avatar và cover,
 preview/Lưu/Hủy, xác nhận gỡ, draft/error/reconcile và session sync đã hoàn thành.
 Controller dùng API của AuthProvider đang hiển thị; chỉ patch đúng field xác nhận,
