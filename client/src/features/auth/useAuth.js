@@ -7,5 +7,6 @@ export function useAuth() {
   const state = useSyncExternalStore(session.subscribe, session.getSnapshot)
   return { ...state, login: session.login, logout: session.logout,
     updateUserMedia: session.updateUserMedia, reloadUser: session.reloadUser,
+    updateProfile: session.updateProfile, reloadProfile: session.reloadProfile,
     retry: () => session.restore({ retry: true }), dismissNotice: session.dismissNotice }
 }

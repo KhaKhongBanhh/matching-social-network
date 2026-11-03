@@ -2,7 +2,7 @@ import { uncertainWrite } from '../feed/feedStore.js'
 import { profileFieldErrors } from './profileValidation.js'
 
 /** Per mounted view. The draft carries unresolved-write state across unmounts. */
-export function createProfileStore(service, draft) {
+export function createProfileStore(service, draft, fieldErrors = profileFieldErrors) {
   let state = { busy: false, error: null, fieldErrors: {}, notice: null }
   let active = true
   let job = null
@@ -29,7 +29,7 @@ export function createProfileStore(service, draft) {
       } catch (error) {
         if (kind === 'save' && error.name !== 'AbortError' && !uncertainWrite(error)) draft.set({ needsCheck: false })
         if (active && !current.controller.signal.aborted && error.name !== 'AbortError') {
-          publish({ error, fieldErrors: profileFieldErrors(error) })
+          publish({ error, fieldErrors: fieldErrors(error) })
         }
         throw error
       } finally {

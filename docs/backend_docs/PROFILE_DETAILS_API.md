@@ -29,3 +29,5 @@ thiết bị cùng sửa một field dùng giá trị commit cuối, chưa có E
 trim/null/empty/Unicode boundaries/type/count/duplicates, partial và invalid atomicity,
 ownership/role/privacy/basic/media isolation. Phone không xuất hiện trong endpoint
 xem profile người khác. Cleanup chỉ tài khoản/user/profile của lần chạy.
+Luồng frontend, kiểm thử session/browser và giới hạn:
+[FRONTEND_PROFILE_DETAILS.md](../../client/docs/FRONTEND_PROFILE_DETAILS.md).

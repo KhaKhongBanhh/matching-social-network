@@ -1,6 +1,6 @@
 # PROJECT STATUS — Matching Social Network
 
-Cập nhật: **2026-11-03**. Đang triển khai **hồ sơ mở rộng/sở thích**; validation backend đã pass unit và HTTP/DB integration, frontend đang làm.
+Cập nhật: **2026-11-03**. Đã hoàn thành local **hồ sơ mở rộng và sở thích**, gồm validation backend, frontend và kiểm thử desktop/mobile.
 Đây là trạng thái workspace local, không phải xác nhận code đã được đẩy lên GitHub.
 
 ## 1. Mục tiêu & Tech Stack
@@ -54,6 +54,14 @@ Các mục dưới đây đã được kiểm tra trong quá trình phát triể
   user/slot. Đồng bộ session/header/composer và avatar/tên ở bài/bình luận của mình.
   Draft File trong RAM theo user/slot; lỗi giữ lựa chọn, ghi chưa rõ kết quả cần
   GET xác nhận, không tự replay PUT/DELETE. Dialog có focus, hỗ trợ desktop/mobile.
+- **Thông tin thêm và sở thích:** xem/sửa học vấn, công việc, tình trạng mối quan
+  hệ, số điện thoại tùy chọn; sở thích dạng thẻ với Thêm/Enter/gỡ, tối đa 10×40 ký
+  tự, chuẩn hóa NFC/whitespace và chống trùng không phân biệt hoa/thường. Lưu/Hủy,
+  lỗi cạnh field, clear text thành null/sở thích thành []; chỉ gửi field thay đổi,
+  không tự cắt dữ liệu legacy. Đồng bộ session.profile sau xác nhận đúng user;
+  revision riêng ngăn GET/refresh cũ ghi đè. Draft RAM gồm cả sở thích chưa thêm,
+  giữ qua navigation/lỗi tạm, hủy request cũ/không replay khi kết quả chưa rõ.
+  API xem profile người khác không trả phone; không đổi privacy settings hiện có.
 - **Bảng tin thật:** lấy bài từ backend, trạng thái loading/rỗng/lỗi/thử lại,
   làm mới, phân trang cursor và loại ID trùng khi tải thêm.
 - **Đăng bài:** chữ hoặc ảnh hoặc cả hai; quyền Công khai/Bạn bè/Chỉ mình tôi;
@@ -101,15 +109,23 @@ của các module khác hoặc triển khai đầy đủ giao diện cho chúng.
 
 ## 3. Trạng thái hiện tại
 
-**Task đang làm — profile details:** branch `codex/frontend-profile-details` từ
-`440ce88`. Backend thống nhất type/trim/null clear, phone 20 ký tự, relationship
-50, education/work 500, interests tối đa 10×40, NFC/whitespace và chống trùng.
-PUT response có user_id; không đổi ownership/privacy/basic/media hoặc schema.
-Đã pass 4 validator tests và integration API/DB thật; fixture hai user được dọn.
-Chi tiết `docs/backend_docs/PROFILE_DETAILS_API.md`. Chưa hoàn thành UI/browser.
+**Vừa hoàn thành — profile details:** branch `codex/frontend-profile-details` từ
+`440ce88`. Backend validation ở `b7c3fd8`, frontend lưu commit riêng. Phone 20 ký
+tự, relationship 50, education/work 500, interests tối đa 10×40, NFC/whitespace/
+chống trùng; PUT response có user_id. Form Thông tin thêm, tags, Lưu/Hủy/clear và
+session/draft/error/reconcile đã hoàn thành. Không migration/dependency mới.
+Đã pass **137 client tests**, lint/build, **15 backend tests** (4 details, 5 image,
+6 auth); details integration API/DB thật cùng auth/profile/profile-media regression.
+Browser desktop 1280×900 và mobile 390×844: prefill/focus, Hủy, lỗi phone/duplicate
+interest giữ form, thêm bằng Enter, draft/pending input qua route, Lưu/reload, clear
+bốn text + gỡ hết sở thích và reload; không tràn ngang. Đã reset viewport, đăng xuất
+và dọn đúng account/user/profile/token thử; dữ liệu demo có sẵn giữ nguyên. Lỗi
+mạng/timeout/race mô phỏng ở unit tests, chưa cắt mạng thật trong browser.
+Chi tiết `client/docs/FRONTEND_PROFILE_DETAILS.md` và
+`docs/backend_docs/PROFILE_DETAILS_API.md`. Chưa push/merge/deploy.
 
 **Mốc trước — profile media:** branch `codex/frontend-profile-media` từ
-`8131c4d`, backend ở `722efeb`, frontend lưu commit riêng. Đổi/gỡ avatar và cover,
+`8131c4d`, backend ở `722efeb`, frontend `440ce88`. Đổi/gỡ avatar và cover,
 preview/Lưu/Hủy, xác nhận gỡ, draft/error/reconcile và session sync đã hoàn thành.
 Controller dùng API của AuthProvider đang hiển thị; chỉ patch đúng field xác nhận,
 tránh response profile/GET cũ ghi đè ảnh mới hoặc publish sang phiên khác.
@@ -200,6 +216,9 @@ Hồ sơ chưa rõ kết quả → GET account/me → thay draft bằng bản đ
 Đổi ảnh → preview File → PUT account/me/avatar|cover multipart → WebP URL → patch session
 Gỡ ảnh → confirm → DELETE account/me/avatar|cover → null → chữ viết tắt/placeholder
 Ảnh chưa rõ kết quả → GET account/me → bỏ File đang chọn, xác nhận trước khi ghi tiếp
+Thông tin thêm → validate + diff → PUT account/me/profile → xác nhận user_id → patch session.profile
+Sở thích → normalize + Thêm/Enter/gỡ → array; gỡ hết gửi [], xóa text tùy chọn gửi null
+Details chưa rõ kết quả → GET account/me → xác nhận và thay draft bằng profile đã lưu
 Login → sid/jti v2 → lưu SHA-256 toàn token → commit → HttpOnly cookie
 Refresh → verify + khóa account/session → rotate digest tại row cũ → commit → cookie mới
 Replay token cũ → commit thu hồi phiên sid → 401 (phiên khác giữ nguyên)
@@ -210,11 +229,14 @@ Logout → xác nhận account/sid cookie → thu hồi row hiện tại → com
 
 | Kiểm tra | Kết quả |
 | --- | --- |
-| `npm.cmd test` trong client | **122/122 pass:** 7 transport, 23 auth, 22 feed/media/draft, 19 comments/feed races, 11 comment actions, 13 post actions, 15 profile/session sync, 12 profile-media/session/author tests |
+| `npm.cmd test` trong client | **137/137 pass:** 7 transport, 23 auth, 22 feed/media/draft, 19 comments/feed races, 11 comment actions, 13 post actions, 15 profile/session sync, 12 profile-media/session/author, 15 profile-details/draft/session tests |
 | `npm.cmd run lint` | Pass |
 | `npm.cmd run build` | Pass |
 | `server: npm.cmd run test:auth:unit` | **6/6 pass:** unique sid/jti, hash đầy đủ, strict claim/algorithm/type, legacy/tamper/expiry, TTL cấu hình |
 | `server: npm.cmd run test:profile-media:unit` | **5/5 pass:** decode/metadata/orientation/format, ảnh nhỏ, giới hạn/ảnh động/MIME giả, đường dẫn owned đúng user/slot |
+| `server: npm.cmd run test:profile-details:unit` | **4/4 pass:** optional/trim/null/omission, type/phone/Unicode limits, interests NFC/whitespace/duplicates/count/length, JSON object payload; chạy cùng 5 image + 6 auth = 15/15 pass |
+| `npm.cmd run test:profile-details:integration` | Pass API/DB thật: 5 fields/partial/null/empty/Unicode/type/array/count/duplicates/invalid atomicity; ownership/role/privacy/basic/media isolation; phone không trả cho user khác; frontend session sync/restore/clear/reload. Cleanup đúng hai user tạm |
+| Browser profile-details 2026-11-03 | Pass prefill/focus, no-op Save khóa, Hủy/bản cũ/focus, lỗi phone + duplicate giữ form, Enter thêm NFC interest, draft/pending input qua route, Lưu/reload. Desktop 1280×900 và mobile 390×844 không tràn ngang; clear bốn text + gỡ hết interests còn qua reload; reset viewport/logout/dọn fixture, dữ liệu demo giữ nguyên |
 | `npm.cmd run test:profile-media:integration` | Pass API/DB thật: upload/remove/WebP assets, invalid/oversized/MIME spoof/multiple/wrong field, ownership/foreign file, rollback PUT/DELETE, concurrent same/different slot và 3 upload/delete races, repeated DELETE, legacy clear; frontend session/basic-profile/restore không ghi đè media; cleanup scoped |
 | Browser profile-media 2026-11-03 | Pass chọn PNG/preview/upload avatar + cover, reload còn ảnh; header/profile và composer/post/comment cùng avatar; Hủy/Giữ lại/gỡ cả hai/fallback. Mobile 390×844 không tràn ngang, focus dialog đúng; đã reset viewport và dọn user/post/comment/token/file thử, khôi phục demo |
 | `npm.cmd run test:refresh:integration` | Pass HTTP/DB thật: login/rotate/replay/logout/isolation; legacy/invalid/expiry/inactive; 3 lần mỗi double-refresh, refresh/logout, refresh/logout-all; settings exact/bulk revoke; forced login/rotate/logout rollback; cleanup đúng hai user tạm |
@@ -244,17 +266,18 @@ nội dung/quyền/media/LIKE/comments của hai bài có sẵn.
 
 ### Git và phạm vi
 
-- Nhánh hiện tại: **`codex/frontend-profile-media`**, kế thừa `8131c4d`, `d926689`, `e63f20d`, `2390d49` và comments/bố cục
+- Nhánh hiện tại: **`codex/frontend-profile-details`**, kế thừa `440ce88`, `8131c4d`, `d926689`, `e63f20d`, `2390d49` và comments/bố cục
   `bab30d8`, feed `1908776`, auth
   `913c3a0` và setup `f1a0667`.
 - Backend nền của Đức: `DucPM88` tại `fd49bb7`. `main` local vẫn tại `7dfa885`.
 - Mốc comments `927f529`, bố cục `bab30d8`; backend comment-actions ở `b694ba4`,
   frontend ở `2390d49`; post-actions backend `4004f37`, frontend `e63f20d`;
   profile validation backend `abaf087`, frontend `d926689`; refresh-token-fix `8131c4d`.
-  Profile-media backend `722efeb`; xem frontend commit bằng `git log -1` sau commit task này.
+  Profile-media backend `722efeb`, frontend `440ce88`; profile-details backend `b7c3fd8`.
+  Xem frontend details commit bằng `git log -1` sau commit task này.
   **Chưa push và chưa merge vào main.** Chưa kiểm tra remote mới trong lượt này.
-- Task hiện tại thêm upload/gỡ avatar và cover ở backend/frontend, đồng bộ session/
-  own-author và kiểm thử/tài liệu; không sửa migrations. `ml/` và `docs/Speed Dating Data.csv` vẫn là
+- Task hiện tại thêm hồ sơ mở rộng/sở thích, validation backend, đồng bộ session/
+  profile và kiểm thử/tài liệu; không sửa migrations/dependencies. `ml/` và `docs/Speed Dating Data.csv` vẫn là
   công việc AI chưa commit, không đưa vào commit frontend.
 - AI đã có code/artifacts/report Phase 1 và Phase 2 trong workspace. Chưa chạy lại
   training/evaluation ở mốc frontend này; chưa tích hợp inference vào backend.
@@ -279,8 +302,10 @@ nội dung/quyền/media/LIKE/comments của hai bài có sẵn.
   ngay cùng refresh token. Logout thiếu/sai cookie không xác định được phiên hiện
   tại để revoke; logout-all cần access token hợp lệ vẫn có sẵn. Các client độc lập
   cần phối hợp refresh, không có replay grace window. Không đổi password/email flows.
-- Hồ sơ chưa có profile mở rộng/interests, version/ETag, autosave, lịch sử sửa hay
-  realtime giữa tab/thiết bị. Bài/comment của chính mình trong tab hiện tại dùng
+- Hồ sơ chưa có version/ETag, autosave, lịch sử sửa hay realtime giữa tab/thiết bị.
+  Profile thiếu row UserProfile bị khóa edit và API trả 404, chưa tự tạo/backfill.
+  Validation chỉ áp dụng field được gửi, không tự sửa dữ liệu legacy. Chưa có UI
+  đổi privacy settings; sở thích chưa nối AI matching. Bài/comment của mình dùng
   tên/avatar session; tab khác hoặc người khác có thể giữ DTO cũ đến khi đọc lại.
   Website yêu cầu URL đầy đủ HTTP(S), bare domain/FTP trả 400. Avatar/cover crop
   giữa tự động, chưa có kéo chỉnh vùng crop; nhiều thiết bị ghi dùng commit cuối.
@@ -295,8 +320,9 @@ nội dung/quyền/media/LIKE/comments của hai bài có sẵn.
   file `/uploads` hiện được serve tĩnh công khai. Không coi URL ảnh là tài nguyên
   đã được bảo vệ riêng tư; cần nhóm backend xử lý trước khi dùng ảnh nhạy cảm.
 - Chưa cấu hình production hosting/proxy/cookie/SMTP và chưa làm acceptance test
-  toàn hệ thống. `server` có `test:auth:unit` và `test:profile-media:unit`; lệnh
-  `npm test` mặc định vẫn là placeholder. Npm audit server còn 14 advisories ở
+  toàn hệ thống. `server` có `test:auth:unit`, `test:profile-media:unit` và
+  `test:profile-details:unit`; `npm test` mặc định vẫn là placeholder.
+  Npm audit server còn 14 advisories ở
   dependency có sẵn, không thuộc sharp; chưa thực hiện nâng cấp ngoài phạm vi task.
 
 ## 4. Cấu trúc thư mục hiện tại
@@ -324,13 +350,15 @@ matching-social-network/
 │   │   │   │                         profileService/Store/Drafts/Runtime/Validation
 │   │   │   │                         ProfileMediaPanel, profile-media.css
 │   │   │   │                         profileMediaValidation/Drafts/Store
+│   │   │   │                         ProfileDetailsPanel, profile-details.css
+│   │   │   │                         profileDetailsValidation/Drafts/Service (dùng chung profileStore)
 │   │   │   ├── home/                 Tổng quan, trang khung, 404
 │   │   │   └── development/          Health check API
 │   │   ├── services/                 apiClient, api, mediaUrl, currentAuthor
 │   │   └── App.jsx, App.css, index.css, main.jsx
-│   ├── scripts/                      authDemo, auth/feed/comments/profile/refreshToken/profileMediaIntegration
-│   ├── tests/                        apiClient/session/feed/comments/commentActions/postActions/profile/profileMedia tests, fixtures/
-│   ├── docs/                         FRONTEND_AUTH/FEED/COMMENTS/COMMENT_ACTIONS/POST_ACTIONS/PROFILE_EDIT/PROFILE_MEDIA.md
+│   ├── scripts/                      authDemo, auth/feed/comments/profile/refreshToken/profileMedia/profileDetailsIntegration
+│   ├── tests/                        apiClient/session/feed/comments/commentActions/postActions/profile/profileMedia/profileDetails tests, fixtures/
+│   ├── docs/                         FRONTEND_AUTH/FEED/COMMENTS/COMMENT_ACTIONS/POST_ACTIONS/PROFILE_EDIT/PROFILE_MEDIA/PROFILE_DETAILS.md
 │   └── README.md, .env.example, vite.config.js
 ├── server/
 │   ├── index.js                      Express, static uploads, routes, Socket.IO
@@ -343,7 +371,7 @@ matching-social-network/
 │   ├── middlewares/                 profileImageUpload.middleware.js và middleware khác
 │   ├── utils/                       fileStorage.js và utility khác
 │   ├── config/, sockets/
-│   ├── tests/                        token.helper.test.cjs, profileImage.test.cjs, kịch bản backend/stress
+│   ├── tests/                        token.helper.test.cjs, profileImage.test.cjs, profileDetails.test.cjs, kịch bản backend/stress
 │   └── uploads/                      File runtime, không phải source frontend
 ├── docs/
 │   ├── backend_docs/, backend_todo/, DucPM88/
@@ -361,15 +389,16 @@ matching-social-network/
 1. **Review bản sửa auth với nhóm backend:** đọc `AUTH_REFRESH_TOKEN_FIX.md`, xác
    nhận rollout cookie cũ cần re-login, strict replay và access JWT TTL. Bản sửa đã
    pass local; chưa push/merge/deploy. Không có migration/reset token cần chạy.
-2. Task frontend kế tiếp đề xuất: hồ sơ mở rộng/sở thích, sau khi đối chiếu API
-   backend và lên plan để người dùng duyệt. Task avatar/ảnh bìa đã hoàn thành;
-   xem luồng/giới hạn ở `client/docs/FRONTEND_PROFILE_MEDIA.md`.
+2. Task frontend kế tiếp đề xuất: bạn bè/lời mời kết bạn. Đối chiếu API, quyền/
+   trạng thái request và lên plan để người dùng duyệt. Hồ sơ mở rộng/sở thích đã
+   hoàn thành, xem luồng/giới hạn ở `client/docs/FRONTEND_PROFILE_DETAILS.md`.
 3. Có thể kiểm tra lại `/feed` bằng hai bài demo có sẵn; tạo bài mới cho sửa/xóa.
    Fixture PNG ở `client/tests/fixtures/feed-sample.png`; không sửa dữ liệu có sẵn
    để làm fixture. Lỗi mạng/race đã kiểm tra ở unit/integration, chưa cắt mạng thật ở browser.
 4. Trước production, review dependency advisories và cách phục vụ ảnh công khai/
    lưu trữ/dọn orphan với nhóm backend; chưa có thay đổi hosting hoặc nâng cấp tự động.
-5. Khi muốn đưa code lên nhóm: review diff profile-media so với `8131c4d` và
+5. Khi muốn đưa code lên nhóm: review diff profile-details so với `440ce88`,
+   profile-media so với `8131c4d` và
    refresh-token-fix so với `d926689`,
    xác định base PR với nhóm vì chuỗi nhánh đang kế thừa backend Đức; chỉ push/merge
    khi được yêu cầu. Không stage `ml/` hoặc CSV cùng frontend.

@@ -79,6 +79,20 @@ async function main() {
     const publicView = (await other.session.request(`/v1/account/users/${owner.userId}`, { auth: true })).data;
     assert.equal(publicView.profile.work, 'Owner work'); assert.equal(Object.hasOwn(publicView.profile, 'phone_number'), false);
     console.log('PASS: ownership/protected/basic/media/privacy fields preserved; phone is absent from other-user profile response.');
+    const { createProfileDetailsService } = await import('../src/features/profile/profileDetailsService.js');
+    const { detailValues } = await import('../src/features/profile/profileDetailsValidation.js');
+    await owner.session.reloadProfile();
+    const service = createProfileDetailsService(owner.session), baseline = detailValues(owner.session.getSnapshot().profile);
+    await service.save({ ...baseline, work: 'Đồng bộ ngay', education: 'Học vấn mới', interests: ['Đọc sách', 'Cà phê'] }, baseline);
+    assert.equal(owner.session.getSnapshot().profile.work, 'Đồng bộ ngay');
+    assert.equal(owner.session.getSnapshot().user.full_name, 'Details owner');
+    assert.equal(owner.session.getSnapshot().profile.privacy_level, 'PUBLIC');
+    await owner.session.restore({ retry: true });
+    assert.deepEqual(owner.session.getSnapshot().profile.interests, ['Đọc sách', 'Cà phê']);
+    const current = detailValues(owner.session.getSnapshot().profile);
+    await service.save({ ...current, education: '', interests: [] }, current);
+    assert.equal((await service.reload()).education, null); assert.deepEqual(owner.session.getSnapshot().profile.interests, []);
+    console.log('PASS: frontend service/session confirms details immediately, survives restore, clears fields and reloads without changing user/privacy.');
   } finally {
     try {
       for (const session of sessions) await session.logout();

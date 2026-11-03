@@ -15,6 +15,7 @@
     "test:comments:integration": "node scripts/commentsIntegration.cjs",
     "test:profile:integration": "node scripts/profileIntegration.cjs",
     "test:profile-media:integration": "node scripts/profileMediaIntegration.cjs",
+    "test:profile-details:integration": "node scripts/profileDetailsIntegration.cjs",
     "preview": "vite preview"
   },
   "dependencies": {

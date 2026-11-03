@@ -1,15 +1,18 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useAuth } from '../auth/useAuth.js'
 import Button from '../../components/ui/Button.jsx'
-import { profileDrafts, profileService, profileMediaDrafts } from './profileRuntime.js'
+import { profileDrafts, profileService, profileMediaDrafts, profileDetailsDrafts } from './profileRuntime.js'
 import { createProfileMediaStore } from './profileMediaStore.js'
 import ProfileMediaPanel from './ProfileMediaPanel.jsx'
 import { createProfileStore } from './profileStore.js'
 import { GENDERS, websiteUrl } from './profileValidation.js'
 import ProfileEditor from './ProfileEditor.jsx'
+import ProfileDetailsPanel from './ProfileDetailsPanel.jsx'
+import { createProfileDetailsService } from './profileDetailsService.js'
+import { detailFieldErrors } from './profileDetailsValidation.js'
 import './profile.css'
 
-function ProfileWorkspace({ account, user, profile, updateUserMedia, reloadUser }) {
+function ProfileWorkspace({ account, user, profile, updateUserMedia, reloadUser, updateProfile, reloadProfile }) {
   const [draft] = useState(() => profileDrafts.forUser(user))
   const [store] = useState(() => createProfileStore(profileService, draft))
   const values = useSyncExternalStore(draft.subscribe, draft.getSnapshot)
@@ -18,10 +21,16 @@ function ProfileWorkspace({ account, user, profile, updateUserMedia, reloadUser 
   const mediaStore = useMemo(() => createProfileMediaStore({ updateUserMedia, reloadUser }, mediaDraft), [updateUserMedia, reloadUser, mediaDraft])
   const mediaValues = useSyncExternalStore(mediaDraft.subscribe, mediaDraft.getSnapshot)
   const mediaState = useSyncExternalStore(mediaStore.subscribe, mediaStore.getSnapshot)
+  const [detailsDraft] = useState(() => profileDetailsDrafts.forUser(user.user_id, profile))
+  const detailsStore = useMemo(() => createProfileStore(createProfileDetailsService({ updateProfile, reloadProfile }), detailsDraft, detailFieldErrors), [updateProfile, reloadProfile, detailsDraft])
+  const detailsValues = useSyncExternalStore(detailsDraft.subscribe, detailsDraft.getSnapshot)
+  const detailsState = useSyncExternalStore(detailsStore.subscribe, detailsStore.getSnapshot)
   const editButton = useRef(null)
   const wasEditing = useRef(false)
   useEffect(() => { store.start(); return () => store.dispose() }, [store])
   useEffect(() => { mediaStore.start(); return () => mediaStore.dispose() }, [mediaStore])
+  useEffect(() => { detailsStore.start(); return () => detailsStore.dispose() }, [detailsStore])
+  useEffect(() => { detailsDraft.observeProfile(profile) }, [detailsDraft, profile])
   useEffect(() => { draft.observeUser(user) }, [draft, user])
   useEffect(() => {
     if (wasEditing.current && !values.editing) editButton.current?.focus()
@@ -29,10 +38,10 @@ function ProfileWorkspace({ account, user, profile, updateUserMedia, reloadUser 
   }, [values.editing])
   const website = websiteUrl(user.website)
   return <section className="profile-page">
-    <div className="profile-page-intro"><div><p className="eyebrow">KHÔNG GIAN CỦA BẠN</p><h1>Trang cá nhân</h1><p className="page-description">Là chính mình, theo cách của bạn.</p></div>{!values.editing && <Button ref={editButton} variant="secondary" disabled={state.busy || mediaState.busy} onClick={() => { store.clearError(); draft.begin(user) }}>Chỉnh sửa hồ sơ</Button>}</div>
+    <div className="profile-page-intro"><div><p className="eyebrow">KHÔNG GIAN CỦA BẠN</p><h1>Trang cá nhân</h1><p className="page-description">Là chính mình, theo cách của bạn.</p></div>{!values.editing && <Button ref={editButton} variant="secondary" disabled={state.busy || mediaState.busy || detailsValues.editing || detailsState.busy} onClick={() => { store.clearError(); draft.begin(user) }}>Chỉnh sửa hồ sơ</Button>}</div>
     {state.notice && <p className="profile-feedback" role="status">{state.notice}</p>}
     <div className="my-profile-card">
-      <ProfileMediaPanel user={user} username={account.username} draft={mediaDraft} values={mediaValues} store={mediaStore} state={mediaState} disabled={state.busy || values.editing} />
+      <ProfileMediaPanel user={user} username={account.username} draft={mediaDraft} values={mediaValues} store={mediaStore} state={mediaState} disabled={state.busy || values.editing || detailsValues.editing || detailsState.busy} />
       {values.editing ? <ProfileEditor draft={draft} values={values} state={state} store={store} onCancel={() => { draft.cancel(user); store.clearError() }} /> : <>
         {user.bio && <p className="profile-bio">{user.bio}</p>}
         {values.needsCheck && <div className="profile-feedback is-error" role="alert"><p>Thao tác lưu trước đó chưa được xác nhận. Hãy kiểm tra thông tin mới nhất.</p><Button variant="secondary" disabled={state.busy} onClick={() => { void store.reload().catch(() => {}) }}>Kiểm tra thông tin</Button></div>}
@@ -40,14 +49,13 @@ function ProfileWorkspace({ account, user, profile, updateUserMedia, reloadUser 
         <dl className="profile-fields"><div><dt>Ngày sinh</dt><dd>{user.date_of_birth ? user.date_of_birth.split('-').reverse().join('/') : 'Chưa cung cấp'}</dd></div><div><dt>Giới tính</dt><dd>{GENDERS[user.gender || ''] || 'Chưa cung cấp'}</dd></div><div><dt>Nơi sống</dt><dd>{user.location || 'Chưa cung cấp'}</dd></div><div><dt>Website</dt><dd>{website ? <a className="text-link" href={website} target="_blank" rel="noopener noreferrer">{user.website}</a> : user.website || 'Chưa cung cấp'}</dd></div></dl>
       </>}
     </div>
-    <div className="my-profile-card profile-account-card"><h2>Thông tin tài khoản</h2><dl className="profile-fields"><div><dt>Tên tài khoản</dt><dd>@{account.username}</dd></div><div><dt>Email</dt><dd>{account.email}</dd></div><div><dt>Xác thực email</dt><dd>{account.is_email_verified ? 'Đã xác thực' : 'Chưa xác thực'}</dd></div>{profile?.education && <div><dt>Học vấn</dt><dd>{profile.education}</dd></div>}</dl>
-      {profile?.interests?.length > 0 && <div className="profile-interests"><h3>Sở thích</h3><ul>{profile.interests.map(interest => <li key={interest}>{interest}</li>)}</ul></div>}
-    </div>
+    <ProfileDetailsPanel profile={profile} draft={detailsDraft} values={detailsValues} store={detailsStore} state={detailsState} disabled={values.editing || state.busy || mediaState.busy} />
+    <div className="my-profile-card profile-account-card"><h2>Thông tin tài khoản</h2><dl className="profile-fields"><div><dt>Tên tài khoản</dt><dd>@{account.username}</dd></div><div><dt>Email</dt><dd>{account.email}</dd></div><div><dt>Xác thực email</dt><dd>{account.is_email_verified ? 'Đã xác thực' : 'Chưa xác thực'}</dd></div></dl></div>
   </section>
 }
 
 export default function MyProfilePage() {
-  const { account, user, profile, updateUserMedia, reloadUser } = useAuth()
+  const { account, user, profile, updateUserMedia, reloadUser, updateProfile, reloadProfile } = useAuth()
   if (!user?.user_id) return <section><h1>Trang cá nhân</h1><p className="page-description">Tài khoản này chưa có hồ sơ người dùng để chỉnh sửa.</p></section>
-  return <ProfileWorkspace key={user.user_id} account={account} user={user} profile={profile} updateUserMedia={updateUserMedia} reloadUser={reloadUser} />
+  return <ProfileWorkspace key={user.user_id} account={account} user={user} profile={profile} updateUserMedia={updateUserMedia} reloadUser={reloadUser} updateProfile={updateProfile} reloadProfile={reloadProfile} />
 }
