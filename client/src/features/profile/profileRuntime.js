@@ -1,8 +1,14 @@
 import { authSession } from '../../services/api.js'
 import { createProfileDrafts } from './profileDrafts.js'
 import { createProfileService } from './profileService.js'
+import { createProfileMediaDrafts } from './profileMediaDrafts.js'
 
 export const profileDrafts = createProfileDrafts()
 export const profileService = createProfileService(authSession)
-const unsubscribe = authSession.subscribe(() => profileDrafts.observeSession(authSession.getSnapshot()))
+export const profileMediaDrafts = createProfileMediaDrafts()
+const unsubscribe = authSession.subscribe(() => {
+  const session = authSession.getSnapshot()
+  profileDrafts.observeSession(session)
+  profileMediaDrafts.observeSession(session)
+})
 if (import.meta.hot) import.meta.hot.dispose(unsubscribe)

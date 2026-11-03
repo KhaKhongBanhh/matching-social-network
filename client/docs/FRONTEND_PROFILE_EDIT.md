@@ -8,6 +8,7 @@ Backend validation riêng ở `abaf087`; chưa push hoặc merge.
 Vào `/profile` → **Chỉnh sửa hồ sơ**. Form điền sẵn sáu trường: họ tên, giới thiệu,
 nơi sống, website, ngày sinh, giới tính. Email/username chỉ đọc; avatar, ảnh bìa,
 học vấn/sở thích và privacy chưa có editor trong task này.
+Avatar/ảnh bìa đã được bổ sung ở mốc sau: [FRONTEND_PROFILE_MEDIA.md](FRONTEND_PROFILE_MEDIA.md).
 
 - Họ tên sau trim 2–100 Unicode code points, bio tối đa 500, nơi sống 255.
 - Website tối đa 255, HTTP(S) có protocol và không chứa credentials. Backend kiểm

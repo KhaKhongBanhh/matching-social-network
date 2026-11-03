@@ -1,33 +1,38 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useAuth } from '../auth/useAuth.js'
-import Avatar from '../../components/ui/Avatar.jsx'
 import Button from '../../components/ui/Button.jsx'
-import { profileDrafts, profileService } from './profileRuntime.js'
+import { profileDrafts, profileService, profileMediaDrafts } from './profileRuntime.js'
+import { createProfileMediaStore } from './profileMediaStore.js'
+import ProfileMediaPanel from './ProfileMediaPanel.jsx'
 import { createProfileStore } from './profileStore.js'
 import { GENDERS, websiteUrl } from './profileValidation.js'
 import ProfileEditor from './ProfileEditor.jsx'
 import './profile.css'
 
-function ProfileWorkspace({ account, user, profile }) {
+function ProfileWorkspace({ account, user, profile, updateUserMedia, reloadUser }) {
   const [draft] = useState(() => profileDrafts.forUser(user))
   const [store] = useState(() => createProfileStore(profileService, draft))
   const values = useSyncExternalStore(draft.subscribe, draft.getSnapshot)
   const state = useSyncExternalStore(store.subscribe, store.getSnapshot)
+  const [mediaDraft] = useState(() => profileMediaDrafts.forUser(user.user_id))
+  const mediaStore = useMemo(() => createProfileMediaStore({ updateUserMedia, reloadUser }, mediaDraft), [updateUserMedia, reloadUser, mediaDraft])
+  const mediaValues = useSyncExternalStore(mediaDraft.subscribe, mediaDraft.getSnapshot)
+  const mediaState = useSyncExternalStore(mediaStore.subscribe, mediaStore.getSnapshot)
   const editButton = useRef(null)
   const wasEditing = useRef(false)
   useEffect(() => { store.start(); return () => store.dispose() }, [store])
+  useEffect(() => { mediaStore.start(); return () => mediaStore.dispose() }, [mediaStore])
   useEffect(() => { draft.observeUser(user) }, [draft, user])
   useEffect(() => {
     if (wasEditing.current && !values.editing) editButton.current?.focus()
     wasEditing.current = values.editing
   }, [values.editing])
-  const name = user?.full_name || account.username
   const website = websiteUrl(user.website)
   return <section className="profile-page">
-    <div className="profile-page-intro"><div><p className="eyebrow">KHÔNG GIAN CỦA BẠN</p><h1>Trang cá nhân</h1><p className="page-description">Là chính mình, theo cách của bạn.</p></div>{!values.editing && <Button ref={editButton} variant="secondary" disabled={state.busy} onClick={() => { store.clearError(); draft.begin(user) }}>Chỉnh sửa hồ sơ</Button>}</div>
+    <div className="profile-page-intro"><div><p className="eyebrow">KHÔNG GIAN CỦA BẠN</p><h1>Trang cá nhân</h1><p className="page-description">Là chính mình, theo cách của bạn.</p></div>{!values.editing && <Button ref={editButton} variant="secondary" disabled={state.busy || mediaState.busy} onClick={() => { store.clearError(); draft.begin(user) }}>Chỉnh sửa hồ sơ</Button>}</div>
     {state.notice && <p className="profile-feedback" role="status">{state.notice}</p>}
     <div className="my-profile-card">
-      <div className="my-profile-heading"><Avatar url={user?.avatar_url} name={name} /><div><h2>{name}</h2><p>@{account.username}</p></div></div>
+      <ProfileMediaPanel user={user} username={account.username} draft={mediaDraft} values={mediaValues} store={mediaStore} state={mediaState} disabled={state.busy || values.editing} />
       {values.editing ? <ProfileEditor draft={draft} values={values} state={state} store={store} onCancel={() => { draft.cancel(user); store.clearError() }} /> : <>
         {user.bio && <p className="profile-bio">{user.bio}</p>}
         {values.needsCheck && <div className="profile-feedback is-error" role="alert"><p>Thao tác lưu trước đó chưa được xác nhận. Hãy kiểm tra thông tin mới nhất.</p><Button variant="secondary" disabled={state.busy} onClick={() => { void store.reload().catch(() => {}) }}>Kiểm tra thông tin</Button></div>}
@@ -42,7 +47,7 @@ function ProfileWorkspace({ account, user, profile }) {
 }
 
 export default function MyProfilePage() {
-  const { account, user, profile } = useAuth()
+  const { account, user, profile, updateUserMedia, reloadUser } = useAuth()
   if (!user?.user_id) return <section><h1>Trang cá nhân</h1><p className="page-description">Tài khoản này chưa có hồ sơ người dùng để chỉnh sửa.</p></section>
-  return <ProfileWorkspace key={user.user_id} account={account} user={user} profile={profile} />
+  return <ProfileWorkspace key={user.user_id} account={account} user={user} profile={profile} updateUserMedia={updateUserMedia} reloadUser={reloadUser} />
 }

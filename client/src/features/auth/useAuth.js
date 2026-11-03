@@ -6,5 +6,6 @@ export function useAuth() {
   if (!session) throw new Error('useAuth requires AuthProvider')
   const state = useSyncExternalStore(session.subscribe, session.getSnapshot)
   return { ...state, login: session.login, logout: session.logout,
+    updateUserMedia: session.updateUserMedia, reloadUser: session.reloadUser,
     retry: () => session.restore({ retry: true }), dismissNotice: session.dismissNotice }
 }

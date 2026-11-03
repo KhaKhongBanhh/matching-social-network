@@ -2,7 +2,7 @@
 
 Mốc nền: `codex/frontend-setup`, tạo từ `DucPM88` tại commit `fd49bb7`, đã commit
 tại `f1a0667`. Auth ở `913c3a0`, feed ở `1908776`, comments ở `927f529`;
-mốc hiện tại: **`codex/backend-refresh-token-fix`**, kế thừa profile-edit `d926689`.
+mốc hiện tại: **`codex/frontend-profile-media`**, kế thừa auth fix `8131c4d`.
 Giữ React + Vite + JavaScript, bổ sung React Router và CSS thuần. **Gần** là tên
 giao diện tạm, có thể đổi ở Brand, nội dung trang và metadata.
 
@@ -25,12 +25,14 @@ giao diện tạm, có thể đổi ở Brand, nội dung trang và metadata.
   một refresh cho các request cùng hết hạn, đăng xuất và bảo vệ trang riêng tư.
 - `/profile` xem/sửa sáu thông tin cơ bản, validation/Lưu/Hủy, giữ draft khi lỗi,
   gửi field thay đổi và đồng bộ tên ngay với session; email/username chỉ đọc.
+- Đổi/gỡ avatar và ảnh bìa: preview, Lưu/Hủy/confirm, JPEG/PNG/WebP 5 MiB, server
+  normalize WebP và trả URL; đồng bộ header/composer/own post-comment. Ảnh public.
 - API transport dùng fetch: cookie, token getter, query, JSON/FormData, timeout,
   hủy request và lỗi HTTP/network/validation. Session layer xử lý refresh và retry
   tối đa một lần cho GET/HEAD protected; không tự replay thao tác ghi.
 - `/dev/connection` gọi health endpoint thật, có idle/loading/success/error;
   chỉ đăng ký route/link trong development mode, không ghi dữ liệu.
-- Proxy `/api`, `/uploads`, env mẫu, 110 unit tests và script kiểm thử auth/feed/comments/profile tích hợp.
+- Proxy `/api`, `/uploads`, env mẫu, 122 unit tests và script auth/feed/comments/profile/media tích hợp.
 
 Không dùng mock feed hoặc giả lập đăng nhập thành công. Mốc comment-actions có
 bản sửa backend transaction/quyền và GET detail ở commit riêng `b694ba4`;
@@ -40,6 +42,8 @@ Mốc profile có validation clear/date/URL ở `abaf087`. Phát hiện refresh 
 này đã được sửa bằng token v2, hash toàn token và transaction; auth integration hiện
 pass toàn bộ. **Refresh cookie cũ cần đăng nhập lại một lần**; không đổi dữ liệu hồ sơ.
 Chi tiết [AUTH_REFRESH_TOKEN_FIX.md](../docs/backend_docs/AUTH_REFRESH_TOKEN_FIX.md).
+Media backend ở `722efeb`, thêm sharp và API upload/gỡ có row lock/cleanup;
+không có dependency frontend mới hoặc schema migration.
 
 ## Chạy local
 
@@ -135,12 +139,13 @@ src/
 │   ├── auth/                     Form login, session store, provider, route guard
 │   ├── feed/                     FeedPage, composer/card, service/store/draft/validation
 │   ├── comments/                 Panel, form, replies, service/store/drafts/validation
-│   ├── profile/                  Xem/sửa thông tin cá nhân, service/store/draft/validation
+│   ├── profile/                  Xem/sửa hồ sơ, avatar/cover, service/store/draft/validation
 │   └── development/              Trang và service health check
 ├── services/
 │   ├── apiClient.js              Transport độc lập, có unit tests
 │   ├── api.js                    Auth session singleton + client dùng chung
-│   └── mediaUrl.js               Resolve URL media dùng chung với avatar
+│   ├── mediaUrl.js               Resolve URL media dùng chung với avatar
+│   └── currentAuthor.js          Tên/avatar của chính mình từ session hiện tại
 ├── index.css                     Reset, font, màu chung
 └── App.css                       Layout và style responsive
 ```
@@ -183,8 +188,9 @@ npm.cmd test
 npm.cmd run build
 ```
 
-110 tests dùng Node test runner: 7 transport, 23 auth, 22 feed/draft/media,
-19 comments/feed races, 11 comment actions, 13 post actions và 15 profile/session sync.
+122 tests dùng Node test runner: 7 transport, 23 auth, 22 feed/draft/media,
+19 comments/feed races, 11 comment actions, 13 post actions, 15 profile/session sync,
+12 profile media. Server thêm 5 tests ảnh qua `npm.cmd run test:profile-media:unit`.
 Kiểm thử thật: chạy `npm.cmd run demo:auth`, rồi `npm.cmd run test:auth:integration`
 với backend đang bật. Hướng dẫn tài khoản demo local, các thao tác và kết quả trong
 [FRONTEND_AUTH.md](docs/FRONTEND_AUTH.md).
@@ -208,6 +214,8 @@ identity và session sync với user tạm riêng. Luồng và giới hạn ở
 Auth integration đã pass lại ca replay cookie sau logout (401). Chạy
 `npm.cmd run test:refresh:integration` cho replay/races/settings/rollback bằng hai
 user tạm riêng; server có `npm.cmd run test:auth:unit` với 6 tests mới.
+Chạy `npm.cmd run test:profile-media:integration` để kiểm tra avatar/cover/file cleanup/
+rollback/races/session sync. Hướng dẫn ở [FRONTEND_PROFILE_MEDIA.md](docs/FRONTEND_PROFILE_MEDIA.md).
 
 Build ra `client/dist`. Proxy Vite chỉ dành cho development. Khi deploy cần cấu
 hình web server chuyển `/api`, `/uploads` đến backend và fallback route giao diện
@@ -215,29 +223,29 @@ như `/feed` về index.html; không fallback HTML cho API. Chưa cấu hình ho
 
 ## Git workflow
 
-Branch refresh-token-fix kế thừa profile-edit và chuỗi frontend/backend Đức. Review task mới:
+Branch profile-media kế thừa refresh-token-fix và chuỗi frontend/backend Đức. Review task mới:
 
 ```powershell
-git diff d926689 -- client server PROJECT_STATUS.md docs/backend_docs/AUTH_REFRESH_TOKEN_FIX.md docs/backend_docs/AUTH_REFRESH_REVOKE_FINDING.md
+git diff 8131c4d -- client server PROJECT_STATUS.md docs/backend_docs/PROFILE_MEDIA_API.md
 git status --short
 ```
 
-Task này có backend auth: stage đúng các file trong diff, kiểm tra trước khi commit/push.
+Task này có backend ảnh: stage đúng các file trong diff, kiểm tra trước khi commit/push.
 Ví dụ lệnh kiểm tra và push khi đã được nhóm thống nhất:
 
 ```powershell
 git diff --cached --stat
-git push -u origin codex/backend-refresh-token-fix
+git push -u origin codex/frontend-profile-media
 ```
 
 Không `git add .` vì `ml/` và CSV là công việc AI chưa commit. Các lệnh commit/push
 trên là hướng dẫn, không tự push. Nếu Đức chưa merge backend vào main, PR vào main
-sẽ mang theo các commit backend. PR refresh-token-fix dựa trên frontend-profile-edit chứa task mới;
+sẽ mang theo các commit backend. PR profile-media dựa trên backend-refresh-token-fix chứa task mới;
 thống nhất base với nhóm trước khi merge.
 
 Luồng login → `/account/me` → feed → đăng bài/LIKE/comment/reply → reload → logout đã triển khai.
 Ưu tiên trước production: nhóm backend review bản sửa, strict replay policy và rollout
 đăng nhập lại cho cookie cũ; access JWT hiện có vẫn sống đến expiry. Task frontend
-tiếp theo đề xuất là avatar/ảnh bìa, hồ sơ mở rộng,
+tiếp theo đề xuất là chỉnh hồ sơ mở rộng/sở thích,
 bạn bè và chat theo phạm vi được duyệt. Chưa làm đăng ký/quên mật khẩu/OAuth,
 admin UI hoặc chia sẻ/lưu bài trên giao diện.

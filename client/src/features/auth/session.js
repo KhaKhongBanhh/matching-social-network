@@ -228,8 +228,32 @@ export function createAuthSession({
     }
     if (method !== 'GET' || revision === userRevision) {
       userRevision += 1
-      publish({ user: { ...snapshot.user, ...user } })
+      // Basic edits must not restore an old avatar/cover from a delayed PUT DTO.
+      const changes = method === 'GET' ? user : Object.fromEntries(['full_name', ...fields]
+        .filter(field => Object.hasOwn(body || {}, field)).map(field => [field, user[field]]))
+      publish({ user: { ...snapshot.user, ...changes } })
     }
+    return snapshot.user
+  }
+
+  async function updateUserMedia(kind, file, { signal } = {}) {
+    if (!['avatar', 'cover'].includes(kind) || (file !== null && !(file instanceof Blob))) {
+      throw new ApiError('Ảnh đã chọn không hợp lệ.', { status: 400 })
+    }
+    const epoch = generation, accountId = snapshot.account?.account_id, userId = snapshot.user?.user_id
+    if (!accountId || !userId || snapshot.status !== 'authenticated') throw new ApiError('Bạn cần đăng nhập để đổi ảnh.', { status: 401, code: 'AUTH_REQUIRED' })
+    let body
+    if (file !== null) { body = new FormData(); body.set(kind, file, file.name || 'profile-image') }
+    const payload = await request(`/v1/account/me/${kind}`, { method: file === null ? 'DELETE' : 'PUT', body, signal, auth: true })
+    assertCurrent(epoch); signal?.throwIfAborted()
+    if (snapshot.status !== 'authenticated' || snapshot.account?.account_id !== accountId || snapshot.user?.user_id !== userId) throw cancelled()
+    const field = `${kind}_url`, value = payload?.data?.[field]
+    const validUrl = typeof value === 'string' && new RegExp(`^/uploads/profiles/[a-f0-9]{64}/${kind}/[0-9]+-[a-f0-9]{16}\\.webp$`).test(value)
+    if (payload?.data?.user_id !== userId || (file === null ? value !== null : !validUrl)) {
+      throw new ApiError('Chưa xác nhận được ảnh đã lưu từ máy chủ.', { code: 'INVALID_RESPONSE' })
+    }
+    userRevision += 1
+    publish({ user: { ...snapshot.user, [field]: value } })
     return snapshot.user
   }
 
@@ -275,6 +299,7 @@ export function createAuthSession({
     restore, login, logout, request,
     updateUser: (changes, options) => currentUserRequest('PUT', changes, options),
     reloadUser: options => currentUserRequest('GET', undefined, options),
+    updateUserMedia,
     dismissNotice: () => publish({ notice: null }),
   }
 }

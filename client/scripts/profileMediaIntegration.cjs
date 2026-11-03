@@ -119,6 +119,19 @@ async function main() {
     await models.User.update({ avatar_url: `data:image/png;base64,${png.toString('base64')}` }, { where: { user_id: owner.userId } });
     assert.equal((await remove(owner.session, 'avatar')).avatar_url, null);
     console.log('PASS: concurrent replacements/slots and three upload/remove races retain exactly the referenced files; delete is repeatable; legacy base64 clears.');
+    await owner.session.reloadUser();
+    await owner.session.updateUserMedia('avatar', file());
+    assert.ok(owner.session.getSnapshot().user.avatar_url);
+    await owner.session.updateUserMedia('cover', file());
+    const media = owner.session.getSnapshot().user;
+    await owner.session.updateUser({ bio: 'Keep photo after basic edit' });
+    assert.equal(owner.session.getSnapshot().user.avatar_url, media.avatar_url);
+    assert.equal(owner.session.getSnapshot().user.cover_url, media.cover_url);
+    await owner.session.restore({ retry: true });
+    assert.equal(owner.session.getSnapshot().user.avatar_url, media.avatar_url);
+    await owner.session.updateUserMedia('avatar', null); await owner.session.updateUserMedia('cover', null);
+    assert.equal(owner.session.getSnapshot().user.avatar_url, null); assert.equal(owner.session.getSnapshot().user.cover_url, null);
+    console.log('PASS: frontend media session sync, basic-edit isolation, restoration and removal match real API state.');
   } finally {
     try {
       for (const session of sessions) await session.logout();

@@ -3,9 +3,11 @@ import Avatar from '../../components/ui/Avatar.jsx'
 import Button from '../../components/ui/Button.jsx'
 import Icon from '../../components/ui/Icon.jsx'
 import { commentLength, validateComment } from './commentValidation.js'
+import { currentAuthor } from '../../services/currentAuthor.js'
 
 export default function CommentItem({ comment, onReply, user, store, state, draft }) {
-  const name = comment.author?.full_name || 'Người dùng'
+  const author = currentAuthor(comment.author, comment.user_id, user)
+  const name = author.full_name || 'Người dùng'
   const date = new Date(comment.created_at)
   const validDate = Number.isFinite(date.getTime())
   const own = comment.user_id === user.user_id
@@ -61,7 +63,7 @@ export default function CommentItem({ comment, onReply, user, store, state, draf
   const run = work => { void work().catch(() => {}) }
 
   return <article className="comment-item" aria-label={`Bình luận của ${name}`}>
-    <Avatar name={name} url={comment.author?.avatar_url} />
+    <Avatar name={name} url={author.avatar_url} />
     <div className="comment-body">
       <div className="comment-bubble">
         <div className="comment-author-row"><h4>{name}</h4>{own && <details ref={menu} className="comment-menu">

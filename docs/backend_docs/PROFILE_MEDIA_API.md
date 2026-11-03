@@ -51,6 +51,7 @@ API is not a private-file delivery mechanism.
 - Added sharp only to backend with lockfile; no frontend dependency. npm audit
   reports 14 existing dependency advisories (including multer/proxy-addr/etc.; none
   attributed to sharp); no unrelated/breaking audit fixes applied in this task.
+- Frontend/session and browser acceptance: [FRONTEND_PROFILE_MEDIA.md](../../client/docs/FRONTEND_PROFILE_MEDIA.md).
 
 Main files: `profileImageUpload.middleware.js`, `profileImage.helper.js`,
 `profileMedia.service.js`, account controller/routes/service, `fileStorage.js`,
