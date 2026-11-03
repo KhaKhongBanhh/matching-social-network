@@ -5,6 +5,7 @@ const { demo, localBackend, serverRequire } = require('./authDemo.cjs');
 
 async function main() {
   const { sequelize, models } = localBackend();
+  const sessions = [];
   try {
     const account = await models.Account.findByPk(demo.accountId);
     assert.equal(account?.email, demo.email, 'Chạy npm.cmd run demo:auth trước.');
@@ -38,7 +39,10 @@ async function main() {
       return response;
     }
     const { createAuthSession } = await import('../src/features/auth/session.js');
-    const makeSession = () => createAuthSession({ baseUrl, fetchImpl: cookieFetch, signedOut });
+    const makeSession = () => {
+      const session = createAuthSession({ baseUrl, fetchImpl: cookieFetch, signedOut });
+      sessions.push(session); return session;
+    };
     const session = makeSession();
     assert.equal((await fetch(`${baseUrl}/v1/account/me`)).status, 401);
     await session.restore();
@@ -47,8 +51,9 @@ async function main() {
 
     await session.login({ email: demo.email, password: demo.password });
     assert.equal(session.getSnapshot().status, 'authenticated');
-    assert.equal(session.getSnapshot().user.full_name, demo.name);
-    assert.equal(session.getSnapshot().user.avatar_url, 'http://localhost:5173/brand.svg');
+    assert.equal(session.getSnapshot().user.user_id, user.user_id);
+    assert.equal(session.getSnapshot().user.full_name, user.full_name);
+    assert.equal(session.getSnapshot().user.avatar_url, user.avatar_url);
     assert.ok(cookie.startsWith('refreshToken='));
     console.log('PASS: login + /me return the real demo identity and avatar.');
 
@@ -79,7 +84,8 @@ async function main() {
     assert.equal(revoked.status, 401);
     console.log('PASS: logout clears cookie, revokes the server session, and reload stays signed out.');
   } finally {
-    await sequelize.close();
+    try { for (const session of sessions) await session.logout(); }
+    finally { await sequelize.close(); }
   }
 }
 

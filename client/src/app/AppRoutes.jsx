@@ -8,6 +8,7 @@ import LoginPage from '../features/auth/LoginPage.jsx'
 import RequireAuth from '../features/auth/RequireAuth.jsx'
 import MyProfilePage from '../features/profile/MyProfilePage.jsx'
 import FeedPage from '../features/feed/FeedPage.jsx'
+import FriendsPage from '../features/friends/FriendsPage.jsx'
 import ConnectionPage from '../features/development/ConnectionPage.jsx'
 import NotFoundPage from '../features/home/NotFoundPage.jsx'
 import RouteFocus from './RouteFocus.jsx'
@@ -20,11 +21,12 @@ export default function AppRoutes() {
       <Route element={<AppLayout />}>
         <Route index element={<HomePage />} />
         <Route element={<RequireAuth />}>
-          {Object.entries(featurePages).filter(([path]) => !['profile', 'feed'].includes(path)).map(([path, page]) => (
+          {Object.entries(featurePages).filter(([path]) => !['profile', 'feed', 'friends'].includes(path)).map(([path, page]) => (
             <Route key={path} path={path} element={<FeaturePreviewPage {...page} />} />
           ))}
           <Route path="profile" element={<MyProfilePage />} />
           <Route path="feed" element={<FeedPage />} />
+          <Route path="friends" element={<FriendsPage />} />
         </Route>
         {import.meta.env.DEV && <Route path="dev/connection" element={<ConnectionPage />} />}
         <Route path="*" element={<NotFoundPage />} />

@@ -44,3 +44,5 @@ Giới hạn: khóa theo User làm serialize cả các quan hệ khác cùng use
 contention khi scale. Không có DB unique constraint mới; writer trực tiếp ngoài
 service không được bảo vệ bởi cơ chế khóa này. Không tự gộp dữ liệu duplicate cũ.
 Offset pagination vẫn có thể lệch khi người khác thay đổi dữ liệu giữa hai trang.
+Luồng frontend, kiểm thử và file:
+[FRONTEND_FRIENDS.md](../../client/docs/FRONTEND_FRIENDS.md).

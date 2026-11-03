@@ -2,7 +2,7 @@
 
 Mốc nền: `codex/frontend-setup`, tạo từ `DucPM88` tại commit `fd49bb7`, đã commit
 tại `f1a0667`. Auth ở `913c3a0`, feed ở `1908776`, comments ở `927f529`;
-mốc hiện tại: **`codex/frontend-profile-details`**, kế thừa profile media `440ce88`.
+mốc hiện tại: **`codex/frontend-friends`**, kế thừa profile details `d8bd388`.
 Giữ React + Vite + JavaScript, bổ sung React Router và CSS thuần. **Gần** là tên
 giao diện tạm, có thể đổi ở Brand, nội dung trang và metadata.
 
@@ -10,7 +10,9 @@ giao diện tạm, có thể đổi ở Brand, nội dung trang và metadata.
 
 - Trang tổng quan, sidebar/header/footer, responsive desktop/mobile.
 - Điều hướng bằng URL, trang 404, title theo trang, skip link và focus nội dung.
-- Trang khung: bạn bè, tin nhắn, hẹn hò, tìm kiếm, thông báo.
+- Trang khung: tin nhắn, hẹn hò, tìm kiếm tổng hợp, thông báo.
+- `/friends`: bạn bè/nhận/gửi/tìm người, lọc/sắp xếp/phân trang, gửi/accept/reject/
+  cancel/unfriend confirm; GET preflight, giữ cờ khi ghi chưa rõ, tách theo tài khoản.
 - `/feed`: bảng tin thật, phân trang cursor, đăng chữ/ảnh với ba quyền xem,
   preview/gỡ ảnh, validation và LIKE/bỏ LIKE từ API; loading/rỗng/lỗi/thử lại.
 - Bình luận dưới bài: mở/thu gọn, tải thêm, gửi và trả lời hai cấp, validation
@@ -34,7 +36,7 @@ giao diện tạm, có thể đổi ở Brand, nội dung trang và metadata.
   tối đa một lần cho GET/HEAD protected; không tự replay thao tác ghi.
 - `/dev/connection` gọi health endpoint thật, có idle/loading/success/error;
   chỉ đăng ký route/link trong development mode, không ghi dữ liệu.
-- Proxy `/api`, `/uploads`, env mẫu, 137 unit tests và script auth/feed/comments/profile/media/details tích hợp.
+- Proxy `/api`, `/uploads`, env mẫu, 155 unit tests và script auth/feed/comments/profile/media/details/friends tích hợp.
 
 Không dùng mock feed hoặc giả lập đăng nhập thành công. Mốc comment-actions có
 bản sửa backend transaction/quyền và GET detail ở commit riêng `b694ba4`;
@@ -48,6 +50,8 @@ Media backend ở `722efeb`, thêm sharp và API upload/gỡ có row lock/cleanu
 không có dependency frontend mới hoặc schema migration.
 Details validation ở `b7c3fd8`: type/trim/null/Unicode limits và interests normalize/
 dedup, response có user_id. Không migration/dependency mới.
+Friends backend `3738335` dùng transaction/khóa user ổn định cho chuyển trạng thái,
+status reconciliation và block races; không migration/dependency mới.
 
 ## Chạy local
 
@@ -144,6 +148,7 @@ src/
 │   ├── feed/                     FeedPage, composer/card, service/store/draft/validation
 │   ├── comments/                 Panel, form, replies, service/store/drafts/validation
 │   ├── profile/                  Xem/sửa hồ sơ, avatar/cover, service/store/draft/validation
+│   ├── friends/                  Bốn tab Bạn bè, service/store/memory/runtime, confirm và CSS
 │   └── development/              Trang và service health check
 ├── services/
 │   ├── apiClient.js              Transport độc lập, có unit tests
@@ -157,7 +162,7 @@ src/
 Bấm Bảng tin → NavLink đổi URL thành `/feed` → AppRoutes chọn page → AppLayout
 giữ sidebar/header → Outlet thay nội dung. Không reload toàn website; back/forward
 và reload URL trực tiếp hoạt động trong dev server. Tổng quan, đăng ký và 404 là
-public; các trang nghiệp vụ đi qua RequireAuth. Trừ feed/profile có dữ liệu thật, các
+public; các trang nghiệp vụ đi qua RequireAuth. Trừ feed/profile/friends có dữ liệu thật, các
 trang nghiệp vụ vẫn là khung chờ phát triển.
 
 ## Gọi API cho feature tiếp theo
@@ -192,9 +197,9 @@ npm.cmd test
 npm.cmd run build
 ```
 
-137 tests dùng Node test runner: 7 transport, 23 auth, 22 feed/draft/media,
+155 tests dùng Node test runner: 7 transport, 23 auth, 22 feed/draft/media,
 19 comments/feed races, 11 comment actions, 13 post actions, 15 profile/session sync,
-12 profile media, 15 profile details. Server có 5 tests ảnh qua
+12 profile media, 15 profile details, 18 friends. Server có 5 tests ảnh qua
 `npm.cmd run test:profile-media:unit`, 4 validator qua `npm.cmd run test:profile-details:unit`.
 Kiểm thử thật: chạy `npm.cmd run demo:auth`, rồi `npm.cmd run test:auth:integration`
 với backend đang bật. Hướng dẫn tài khoản demo local, các thao tác và kết quả trong
@@ -224,6 +229,10 @@ rollback/races/session sync. Hướng dẫn ở [FRONTEND_PROFILE_MEDIA.md](docs
 Chạy `npm.cmd run test:profile-details:integration` cho thông tin thêm/sở thích,
 validation/partial/ownership/phone privacy và session sync/restore bằng user tạm riêng.
 Luồng và kết quả ở [FRONTEND_PROFILE_DETAILS.md](docs/FRONTEND_PROFILE_DETAILS.md).
+Chạy `npm.cmd run test:friends:integration` để kiểm tra lifecycle/quyền/races/
+rollback, FRIENDS-only posts và frontend service/store bằng ba user tạm riêng.
+Hướng dẫn ở [FRONTEND_FRIENDS.md](docs/FRONTEND_FRIENDS.md). Auth integration đọc
+tên/avatar demo hiện tại trong DB để không đòi reset hồ sơ đã chỉnh sửa.
 
 Build ra `client/dist`. Proxy Vite chỉ dành cho development. Khi deploy cần cấu
 hình web server chuyển `/api`, `/uploads` đến backend và fallback route giao diện
@@ -231,29 +240,30 @@ như `/feed` về index.html; không fallback HTML cho API. Chưa cấu hình ho
 
 ## Git workflow
 
-Branch profile-details kế thừa profile-media và chuỗi frontend/backend Đức. Review task mới:
+Branch friends kế thừa profile-details và chuỗi frontend/backend Đức. Review task mới:
 
 ```powershell
-git diff 440ce88 -- client server PROJECT_STATUS.md docs/backend_docs/PROFILE_DETAILS_API.md
+git diff d8bd388 -- client server PROJECT_STATUS.md docs/backend_docs/FRIEND_ACTIONS_FIX.md
 git status --short
 ```
 
-Task này có backend validation: stage đúng các file trong diff, kiểm tra trước khi commit/push.
+Task này có backend transaction fix: stage đúng các file trong diff, kiểm tra trước khi commit/push.
 Ví dụ lệnh kiểm tra và push khi đã được nhóm thống nhất:
 
 ```powershell
 git diff --cached --stat
-git push -u origin codex/frontend-profile-details
+git push -u origin codex/frontend-friends
 ```
 
 Không `git add .` vì `ml/` và CSV là công việc AI chưa commit. Các lệnh commit/push
 trên là hướng dẫn, không tự push. Nếu Đức chưa merge backend vào main, PR vào main
-sẽ mang theo các commit backend. PR profile-details dựa trên frontend-profile-media chứa task mới;
+sẽ mang theo các commit backend. PR friends dựa trên frontend-profile-details chứa task mới;
 thống nhất base với nhóm trước khi merge.
 
 Luồng login → `/account/me` → feed → đăng bài/LIKE/comment/reply → reload → logout đã triển khai.
 Ưu tiên trước production: nhóm backend review bản sửa, strict replay policy và rollout
 đăng nhập lại cho cookie cũ; access JWT hiện có vẫn sống đến expiry. Task frontend
-tiếp theo đề xuất là bạn bè/lời mời kết bạn, sau khi đối chiếu API và duyệt plan.
+tiếp theo đề xuất là xem hồ sơ người khác từ bạn bè/bảng tin, sau khi đối chiếu
+privacy API và duyệt plan.
 Chưa làm đăng ký/quên mật khẩu/OAuth,
 admin UI hoặc chia sẻ/lưu bài trên giao diện.

@@ -124,6 +124,10 @@ async function main() {
       await assert.rejects(send(), { status: 404 }); await assert.rejects(status(), { status: 404 });
       assert.equal((await a.api('search/users', { query: { q: marker } })).data.some(user => user.user_id === b.userId), false);
     } finally { await models.Account.update({ is_active: true }, { where: { account_id: b.accountId } }); }
+    const inactiveSenderRequest = await send();
+    await models.Account.update({ is_active: false }, { where: { account_id: a.accountId } });
+    try { await assert.rejects(act(b, inactiveSenderRequest.request_id, 'accept'), { status: 404 }); }
+    finally { await models.Account.update({ is_active: true }, { where: { account_id: a.accountId } }); }
     console.log('PASS: 3 send/double-block and unfriend/block races, unblock lifecycle and inactive targets hidden.');
 
     const Service = serverRequire('./modules/friend/services/friend.service');
@@ -146,6 +150,29 @@ async function main() {
       await Service.acceptRequest(pending.request_id, b.userId); assert.equal(notifications, 1);
     } finally { Notification.notify = notify; }
     console.log('PASS: forced send/accept rollback keeps request/friendship atomic; notifications invoked only after successful commit.');
+    await clearPair();
+    const { createFriendsService } = await import('../src/features/friends/friendsService.js');
+    const { createFriendsStore } = await import('../src/features/friends/friendsStore.js');
+    const { createFriendsMemory } = await import('../src/features/friends/friendsMemory.js');
+    const frontA = createFriendsService(a.session, a.userId), frontB = createFriendsService(b.session, b.userId);
+    const found = await frontA.list('search', { query: marker });
+    assert.ok(found.items.some(item => item.user.user_id === b.userId));
+    const sent = await frontA.mutate('send', b.userId, await frontA.status(b.userId));
+    assert.equal(sent.status, 'REQUEST_SENT');
+    assert.equal((await frontB.list('received')).items.some(item => item.user.user_id === a.userId), true);
+    await frontB.mutate('accept', a.userId, await frontB.status(a.userId));
+    assert.equal((await frontA.list('friends')).items[0].user.user_id, b.userId);
+    await frontA.mutate('unfriend', b.userId, await frontA.status(b.userId));
+    const memory = createFriendsMemory().forUser(a.userId), store = createFriendsStore(frontA, memory);
+    try {
+      await store.start(); await store.act('send', { user_id: b.userId, full_name: `${marker} Binh` }, { status: 'NONE' });
+      await store.selectTab('sent'); await store.refresh();
+      assert.equal(store.getSnapshot().views.sent.items.some(item => item.user.user_id === b.userId), true);
+      assert.deepEqual(memory.getSnapshot(), {});
+      await store.act('cancel', { user_id: b.userId, full_name: `${marker} Binh` }, store.getSnapshot().relations[b.userId]);
+      assert.equal((await frontA.status(b.userId)).status, 'NONE');
+    } finally { store.dispose(); }
+    console.log('PASS: frontend service/store execute real search/send/received/accept/friends/unfriend/cancel and publish confirmed state.');
   } finally {
     try {
       for (const session of sessions) await session.logout();
