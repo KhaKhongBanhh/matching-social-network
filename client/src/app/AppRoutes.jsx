@@ -10,6 +10,7 @@ import MyProfilePage from '../features/profile/MyProfilePage.jsx'
 import FeedPage from '../features/feed/FeedPage.jsx'
 import PostDetailPage from '../features/feed/PostDetailPage.jsx'
 import NotificationsPage from '../features/notifications/NotificationsPage.jsx'
+import SearchPage from '../features/search/SearchPage.jsx'
 import FriendsPage from '../features/friends/FriendsPage.jsx'
 import UserProfilePage from '../features/profile/UserProfilePage.jsx'
 import ConnectionPage from '../features/development/ConnectionPage.jsx'
@@ -24,12 +25,13 @@ export default function AppRoutes() {
       <Route element={<AppLayout />}>
         <Route index element={<HomePage />} />
         <Route element={<RequireAuth />}>
-          {Object.entries(featurePages).filter(([path]) => !['profile', 'feed', 'friends', 'notifications'].includes(path)).map(([path, page]) => (
+          {Object.entries(featurePages).filter(([path]) => !['profile', 'feed', 'friends', 'notifications', 'search'].includes(path)).map(([path, page]) => (
             <Route key={path} path={path} element={<FeaturePreviewPage {...page} />} />
           ))}
           <Route path="profile" element={<MyProfilePage />} />
           <Route path="feed" element={<FeedPage />} />
           <Route path="notifications" element={<NotificationsPage />} />
+          <Route path="search" element={<SearchPage />} />
           <Route path="posts/:postId" element={<PostDetailPage />} />
           <Route path="friends" element={<FriendsPage />} />
           <Route path="users/:userId" element={<UserProfilePage />} />

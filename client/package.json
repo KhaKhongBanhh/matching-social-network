@@ -19,6 +19,7 @@
     "test:friends:integration": "node scripts/friendsIntegration.cjs",
     "test:user-profile:integration": "node scripts/userProfileIntegration.cjs",
     "test:notifications:integration": "node scripts/notificationsIntegration.cjs",
+    "test:search:integration": "node scripts/searchIntegration.cjs",
     "preview": "vite preview"
   },
   "dependencies": {

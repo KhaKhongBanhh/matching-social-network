@@ -65,6 +65,20 @@ async function main() {
     }
     await assert.rejects(search(a, 'posts', 'x'.repeat(201)), { status: 400 });
     console.log('PASS: post PUBLIC/FRIENDS/PRIVATE/self/deleted, stable tied pagination, escaped wildcard, unfriend and both block directions.');
+    const { createSearchService, createSearchPostsService } = await import('../src/features/search/searchService.js');
+    const { createSearchPeopleStore } = await import('../src/features/search/searchPeopleStore.js');
+    const { createFeedStore } = await import('../src/features/feed/feedStore.js');
+    const peopleStore = createSearchPeopleStore(createSearchService(a.session, a.userId), marker);
+    const postStore = createFeedStore(createSearchPostsService(a.session, a.userId, marker), 1, { clearOnRefresh: true });
+    try {
+      await peopleStore.start(); assert.equal(peopleStore.getSnapshot().items.length, 2);
+      assert.ok(peopleStore.getSnapshot().items.every(p => !Object.hasOwn(p, 'bio')));
+      await postStore.start(); assert.equal(postStore.getSnapshot().hasNext, true);
+      await postStore.loadMore(); assert.equal(postStore.getSnapshot().posts.length, 2);
+      await postStore.toggleLike(created[0].post_id);
+      assert.equal(postStore.getSnapshot().posts.find(p => p.post_id === created[0].post_id).my_reaction, 'LIKE');
+    } finally { peopleStore.dispose(); postStore.dispose(); }
+    console.log('PASS: real frontend people/post service/store, pagination, identity whitelist and LIKE on a result.');
   } finally {
     try {
       for (const session of sessions) await session.logout();
