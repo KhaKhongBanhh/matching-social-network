@@ -63,7 +63,7 @@ class SearchService {
       attributes: ['user_id', 'full_name', 'avatar_url', 'bio'],
       limit,
       offset,
-      order: [['full_name', 'ASC']],
+      order: [['full_name', 'ASC'], ['user_id', 'ASC']],
       subQuery: false,
     });
 

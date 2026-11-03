@@ -1,6 +1,6 @@
 # PROJECT STATUS — Matching Social Network
 
-Cập nhật: **2026-11-03**. Đã hoàn thành local **hồ sơ mở rộng và sở thích**, gồm validation backend, frontend và kiểm thử desktop/mobile.
+Cập nhật: **2026-11-04**. Đang triển khai **trang Bạn bè**; đã sửa transaction backend và kiểm thử API/DB thật, frontend đang làm.
 Đây là trạng thái workspace local, không phải xác nhận code đã được đẩy lên GitHub.
 
 ## 1. Mục tiêu & Tech Stack
@@ -109,7 +109,16 @@ của các module khác hoặc triển khai đầy đủ giao diện cho chúng.
 
 ## 3. Trạng thái hiện tại
 
-**Vừa hoàn thành — profile details:** branch `codex/frontend-profile-details` từ
+**Task đang làm — friends:** branch `codex/frontend-friends` từ `d8bd388`.
+Tái hiện gửi đồng thời tạo 2 lời mời thay vì 1; đã sửa khóa User theo thứ tự ID
+chung cho send/accept/reject/cancel/unfriend/block/unblock và GET status. Đọc lại
+trạng thái/quyền/block trong transaction, notify sau commit, tie-break pagination.
+Integration HTTP/DB thật pass lifecycle/quyền/FRIENDS-only posts, 3 vòng mỗi 6 nhóm
+race, inactive/blocked và rollback cưỡng bức. Đã dọn đúng ba user fixture. Không
+migration/dependency mới. Chi tiết `docs/backend_docs/FRIEND_ACTIONS_FIX.md`.
+UI bốn tab, unit/browser tests và tài liệu frontend chưa hoàn thành.
+
+**Mốc trước — profile details:** branch `codex/frontend-profile-details` từ
 `440ce88`. Backend validation ở `b7c3fd8`, frontend lưu commit riêng. Phone 20 ký
 tự, relationship 50, education/work 500, interests tối đa 10×40, NFC/whitespace/
 chống trùng; PUT response có user_id. Form Thông tin thêm, tags, Lưu/Hủy/clear và
