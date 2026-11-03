@@ -1,31 +1,32 @@
 const { body } = require('express-validator');
 
+const emptyToNull = value => typeof value === 'string' && !value.trim() ? null : value;
+const optionalText = field => body(field).customSanitizer(emptyToNull).optional({ values: 'null' })
+  .isString().withMessage('Giá trị phải là chuỗi').bail().trim();
+
 /**
  * Validation rules cho cập nhật thông tin user
  */
 const updateUserValidator = [
   body('full_name')
     .optional()
+    .isString().withMessage('Họ tên phải là chuỗi').bail()
     .trim()
     .isLength({ min: 2, max: 100 }).withMessage('Họ tên phải từ 2-100 ký tự'),
-  body('bio')
-    .optional()
-    .trim()
+  optionalText('bio')
     .isLength({ max: 500 }).withMessage('Bio tối đa 500 ký tự'),
-  body('date_of_birth')
-    .optional()
-    .isISO8601().withMessage('Ngày sinh không hợp lệ (YYYY-MM-DD)'),
-  body('gender')
-    .optional()
+  optionalText('date_of_birth')
+    .matches(/^(?!0000)\d{4}-\d{2}-\d{2}$/).withMessage('Ngày sinh phải có dạng YYYY-MM-DD').bail()
+    .isISO8601({ strict: true }).withMessage('Ngày sinh không hợp lệ').bail()
+    .custom(value => value <= new Date().toISOString().slice(0, 10)).withMessage('Ngày sinh không được ở tương lai'),
+  optionalText('gender')
     .isIn(['MALE', 'FEMALE', 'OTHER']).withMessage('Giới tính không hợp lệ'),
-  body('location')
-    .optional()
-    .trim()
+  optionalText('location')
     .isLength({ max: 255 }).withMessage('Địa điểm tối đa 255 ký tự'),
-  body('website')
-    .optional()
-    .trim()
-    .isURL().withMessage('Website không hợp lệ'),
+  optionalText('website')
+    .isLength({ max: 255 }).withMessage('Website tối đa 255 ký tự').bail()
+    .isURL({ protocols: ['http', 'https'], require_protocol: true, disallow_auth: true })
+    .withMessage('Website phải là URL http:// hoặc https:// hợp lệ'),
 ];
 
 /**

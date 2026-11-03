@@ -1,6 +1,6 @@
 # PROJECT STATUS — Matching Social Network
 
-Cập nhật: **2026-11-03**. Mốc gần nhất: **sửa/xóa bài của chính chủ, đã kiểm thử frontend và backend local**.
+Cập nhật: **2026-11-03**. Đang làm **chỉnh sửa hồ sơ cơ bản**; backend validation đã kiểm thử, frontend đang triển khai.
 Đây là trạng thái workspace local, không phải xác nhận code đã được đẩy lên GitHub.
 
 ## 1. Mục tiêu & Tech Stack
@@ -78,6 +78,12 @@ của các module khác hoặc triển khai đầy đủ giao diện cho chúng.
 
 ## 3. Trạng thái hiện tại
 
+**Task đang làm — profile edit:** nhánh `codex/frontend-profile-edit` từ `e63f20d`.
+Backend PUT account/me đã cho clear trường tùy chọn bằng null/rỗng, kiểm tra type,
+ngày sinh thực/không tương lai và URL HTTP(S) tối đa 255 ký tự. Integration DB/API
+thật đã pass và dọn hai user tạm; chi tiết `docs/backend_docs/PROFILE_FIELDS_FIX.md`.
+Chưa hoàn thành/kiểm thử frontend. Không đổi avatar/cover/profile mở rộng/migrations.
+
 **Vừa hoàn thành — post actions:** menu sửa/xóa bài của chính chủ, editor
 content/visibility/media, confirm xóa, draft và đồng bộ feed. Đã pass 95 unit tests,
 lint/build, feed/comments integration với DB/API thật và in-app browser desktop/
@@ -149,7 +155,7 @@ nội dung/quyền/media/LIKE/comments của hai bài có sẵn.
 
 ### Git và phạm vi
 
-- Nhánh hiện tại: **`codex/frontend-post-actions`**, kế thừa `2390d49` và comments/bố cục
+- Nhánh hiện tại: **`codex/frontend-profile-edit`**, kế thừa `e63f20d`, `2390d49` và comments/bố cục
   `bab30d8`, feed `1908776`, auth
   `913c3a0` và setup `f1a0667`.
 - Backend nền của Đức: `DucPM88` tại `fd49bb7`. `main` local vẫn tại `7dfa885`.
@@ -240,9 +246,9 @@ matching-social-network/
 
 ## 5. Các bước tiếp theo (Next Steps)
 
-1. **Mốc tiếp theo đề xuất: chỉnh sửa hồ sơ cá nhân.** Đọc contract user/profile,
-   xác định field và quyền sửa, validation, avatar, xử lý lỗi/draft; lên plan cho
-   người dùng duyệt trước triển khai. Hiện `/profile` vẫn chỉ đọc.
+1. **Task đã duyệt: chỉnh sửa hồ sơ cơ bản.** Hoàn thiện form sáu trường, session
+   sync, draft/error handling, unit/API/browser desktop-mobile; cập nhật tài liệu
+   và commit frontend riêng. Avatar/cover và profile mở rộng để task sau.
 2. Sau đó UI bạn bè, chat và dating theo ưu tiên được duyệt. Thống nhất contract/
    quyền media với backend; không gộp AI chưa commit vào các task frontend.
 3. Có thể kiểm tra lại `/feed` bằng hai bài demo có sẵn; tạo bài mới cho sửa/xóa.
