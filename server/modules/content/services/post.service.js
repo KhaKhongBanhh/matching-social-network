@@ -156,9 +156,10 @@ class PostService {
    * @param {object} data - { content, visibility, remove_media_ids }
    */
   static async updatePost(postId, userId, data, files = []) {
+    // Fast permission check before writing uploads. All mutable state is read
+    // again under the post lock below, shared with comment writes/deletion.
     const post = await Post.findOne({
       where: { post_id: postId, is_deleted: false },
-      include: [{ model: PostMedia, as: 'media', attributes: ['media_id', 'url', 'order_index'] }],
     });
     if (!post) {
       throw ApiError.notFound('Bài viết không tồn tại');
@@ -167,29 +168,27 @@ class PostService {
       throw ApiError.forbidden('Bạn không có quyền sửa bài viết này');
     }
 
-    // Media cần xóa (chỉ lấy những media thuộc bài viết này)
     const requestedRemoveIds = parseIdList(data.remove_media_ids);
-    const mediaToRemove = post.media.filter((m) => requestedRemoveIds.includes(m.media_id));
-    const remainingMedia = post.media.filter((m) => !requestedRemoveIds.includes(m.media_id));
-
-    if (remainingMedia.length + files.length > MAX_POST_MEDIA) {
-      throw ApiError.badRequest(`Tối đa ${MAX_POST_MEDIA} hình ảnh/video cho mỗi bài viết`);
-    }
-
-    // Nội dung mới (nếu client gửi content)
-    const contentChanged = data.content !== undefined;
-    const newContent = contentChanged
-      ? (typeof data.content === 'string' && data.content.trim() ? data.content.trim() : null)
-      : post.content;
-
-    if (!newContent && remainingMedia.length + files.length === 0) {
-      throw ApiError.badRequest('Bài viết phải có nội dung hoặc ít nhất 1 hình ảnh/video');
-    }
-
     const savedFiles = await saveFiles(files, 'posts');
-
+    let mediaToRemove;
     try {
-      await sequelize.transaction(async (transaction) => {
+      mediaToRemove = await sequelize.transaction(async (transaction) => {
+        const post = await Post.findOne({ where: { post_id: postId, is_deleted: false },
+          transaction, lock: transaction.LOCK.UPDATE });
+        if (!post) throw ApiError.notFound('Bài viết không tồn tại');
+        if (post.user_id !== userId) throw ApiError.forbidden('Bạn không có quyền sửa bài viết này');
+        const media = await PostMedia.findAll({ where: { post_id: postId }, transaction });
+        const mediaToRemove = media.filter(m => requestedRemoveIds.includes(m.media_id));
+        const remainingMedia = media.filter(m => !requestedRemoveIds.includes(m.media_id));
+        if (remainingMedia.length + savedFiles.length > MAX_POST_MEDIA) {
+          throw ApiError.badRequest(`Tối đa ${MAX_POST_MEDIA} hình ảnh/video cho mỗi bài viết`);
+        }
+        const contentChanged = data.content !== undefined;
+        const newContent = contentChanged
+          ? (typeof data.content === 'string' && data.content.trim() ? data.content.trim() : null) : post.content;
+        if (!newContent && remainingMedia.length + savedFiles.length === 0) {
+          throw ApiError.badRequest('Bài viết phải có nội dung hoặc ít nhất 1 hình ảnh/video');
+        }
         // 1. Cập nhật content, visibility
         const updateData = {};
         if (contentChanged) updateData.content = newContent;
@@ -229,6 +228,7 @@ class PostService {
           await detachHashtags(postId, toRemove, transaction);
           await attachHashtags(postId, toAdd, transaction);
         }
+        return mediaToRemove;
       });
     } catch (error) {
       await deleteFiles(savedFiles.map((f) => f.url));
@@ -246,15 +246,13 @@ class PostService {
    * Không xóa reactions, comments, media (giữ lại data)
    */
   static async deletePost(postId, currentUser) {
-    const post = await Post.findOne({ where: { post_id: postId, is_deleted: false } });
-    if (!post) {
-      throw ApiError.notFound('Bài viết không tồn tại');
-    }
-    if (post.user_id !== currentUser.userId && currentUser.role !== 'ADMIN') {
-      throw ApiError.forbidden('Bạn không có quyền xóa bài viết này');
-    }
-
     await sequelize.transaction(async (transaction) => {
+      const post = await Post.findOne({ where: { post_id: postId, is_deleted: false },
+        transaction, lock: transaction.LOCK.UPDATE });
+      if (!post) throw ApiError.notFound('Bài viết không tồn tại');
+      if (post.user_id !== currentUser.userId && currentUser.role !== 'ADMIN') {
+        throw ApiError.forbidden('Bạn không có quyền xóa bài viết này');
+      }
       await post.update({ is_deleted: true }, { transaction });
 
       // Giảm post_count cho các hashtag liên quan

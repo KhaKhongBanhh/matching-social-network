@@ -1,6 +1,6 @@
 # PROJECT STATUS — Matching Social Network
 
-Cập nhật: **2026-11-03**. Mốc gần nhất: **sửa/xóa/thích bình luận, đã kiểm thử frontend và backend**.
+Cập nhật: **2026-11-03**. Đang làm: **sửa/xóa bài của chính chủ**; backend transaction đã kiểm thử, frontend đang kiểm tra giao diện.
 Đây là trạng thái workspace local, không phải xác nhận code đã được đẩy lên GitHub.
 
 ## 1. Mục tiêu & Tech Stack
@@ -67,6 +67,14 @@ của các module khác hoặc triển khai đầy đủ giao diện cho chúng.
 
 ## 3. Trạng thái hiện tại
 
+**Task đang thực hiện — post actions:** đã sửa backend update/delete để khóa row bài
+trong transaction, đọc lại quyền/trạng thái/media và chặn vượt 10 media, sửa bài đã
+xóa hoặc decrement hashtag hai lần. Feed integration thật đã pass cả rollback file,
+quyền sở hữu, visibility và thao tác đồng thời; chi tiết ở
+`docs/backend_docs/POST_ACTIONS_FIX.md`. Menu/form frontend đã viết, 94 unit tests và
+lint/build đã pass; chưa xác nhận xong browser. Chưa báo hoàn thành frontend.
+Nhánh hiện tại `codex/frontend-post-actions`, bắt đầu từ `2390d49`; chưa push/merge.
+
 **Vừa hoàn thành:** sửa/xóa bình luận của mình và LIKE/unlike root/reply, xử lý
 draft/mutation/lỗi mạng, dialog xác nhận xóa và backend xóa mềm cả thread. Đã pass
 82 unit tests, lint/build, integration DB/API thật và browser desktop/mobile.
@@ -123,7 +131,7 @@ ba comment/reply có sẵn được giữ nguyên. Một bài ảnh có sẵn kh
 
 ### Git và phạm vi
 
-- Nhánh hiện tại: **`codex/frontend-comment-actions`**, kế thừa comments/bố cục
+- Nhánh hiện tại: **`codex/frontend-post-actions`**, kế thừa `2390d49` và comments/bố cục
   `bab30d8`, feed `1908776`, auth
   `913c3a0` và setup `f1a0667`.
 - Backend nền của Đức: `DucPM88` tại `fd49bb7`. `main` local vẫn tại `7dfa885`.
@@ -208,9 +216,9 @@ matching-social-network/
 
 ## 5. Các bước tiếp theo (Next Steps)
 
-1. **Mốc tiếp theo đề xuất: sửa/xóa bài của chính mình.** Menu chủ bài, form sửa
-   content/visibility/media, dialog xóa và đồng bộ feed; đọc contract, lên phạm vi
-   để người dùng duyệt trước khi tạo nhánh và triển khai.
+1. **Hoàn thiện task đã duyệt: sửa/xóa bài của chính mình.** Kiểm tra dialog desktop/
+   mobile, chọn/gỡ ảnh, xác nhận xóa và dữ liệu thật; cập nhật tài liệu rồi commit frontend
+   riêng với backend. Chưa push/merge.
 2. Tiếp đó sửa hồ sơ, UI bạn bè, chat và dating theo ưu tiên được duyệt. Thống nhất
    contract/quyền ảnh với backend. Backend comment-actions đã được tách commit để review.
 3. Người dùng có thể kiểm tra thủ công chọn/preview/gỡ ảnh tại `/feed` với fixture

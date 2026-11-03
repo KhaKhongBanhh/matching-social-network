@@ -42,6 +42,8 @@ async function main() {
   const { createAuthSession } = await import('../src/features/auth/session.js');
   const { createPostService } = await import('../src/features/feed/postService.js');
   const marker = randomUUID();
+  const hashtagName = `postaction${marker.replaceAll('-', '')}`;
+  let ownsHashtag = false;
   const accounts = [];
   const sessions = [];
   const password = `FeedDemo-${marker}!`;
@@ -134,6 +136,86 @@ async function main() {
     await owner.session.request(`/v1/posts/${postId}`, { method: 'DELETE', auth: true });
     await assert.rejects(owner.service.getPost(postId), { status: 404 });
     console.log('PASS: LIKE/unlike counts persist on re-read; deleted post returns 404.');
+
+    const put = async (session, id, { content, visibility, remove = [], files = [] } = {}) => {
+      const form = new FormData();
+      if (content !== undefined) form.set('content', content);
+      if (visibility !== undefined) form.set('visibility', visibility);
+      form.set('remove_media_ids', JSON.stringify(remove));
+      files.forEach(file => form.append('media', file, file.name));
+      return (await session.request(`/v1/posts/${id}`, { method: 'PUT', auth: true, body: form })).data;
+    };
+    const remove = (session, id) => session.request(`/v1/posts/${id}`, { method: 'DELETE', auth: true });
+    const editable = posts[4];
+    await assert.rejects(put(viewer.session, editable.post_id, { content: 'forbidden' }), { status: 403 });
+    await assert.rejects(remove(viewer.session, editable.post_id), { status: 403 });
+    for (const visibility of ['FRIENDS', 'PRIVATE', 'PUBLIC']) {
+      const edited = await put(owner.session, editable.post_id, { content: '  Đã sửa 🌿  ', visibility });
+      assert.equal(edited.content, 'Đã sửa 🌿'); assert.equal(edited.visibility, visibility);
+      if (visibility === 'PUBLIC') assert.equal((await viewer.service.getPost(editable.post_id)).content, 'Đã sửa 🌿');
+      else await assert.rejects(viewer.service.getPost(editable.post_id), { status: 404 });
+    }
+    const imageOnly = posts[3];
+    await assert.rejects(put(owner.session, imageOnly.post_id, { remove: [imageOnly.media[0].media_id] }), { status: 400 });
+    assert.equal((await owner.service.getPost(imageOnly.post_id)).media.length, 1);
+    assert.equal((await fetch(new URL(imageOnly.media[0].url, target.origin))).status, 200);
+    const replaced = await put(owner.session, imageOnly.post_id, { remove: [imageOnly.media[0].media_id], files: [image] });
+    assert.equal(replaced.media.length, 1); assert.notEqual(replaced.media[0].media_id, imageOnly.media[0].media_id);
+    assert.equal((await fetch(new URL(imageOnly.media[0].url, target.origin))).status, 404);
+    assert.equal((await fetch(new URL(replaced.media[0].url, target.origin))).status, 200);
+    console.log('PASS: own edits/visibility persist, non-owner writes denied, empty edit refused, media replaced after commit.');
+
+    const PostService = serverRequire('./modules/content/services/post.service');
+    const failedUploads = [];
+    const hookName = `post-actions-${marker}`;
+    models.PostMedia.addHook('afterBulkCreate', hookName, records => {
+      if (!records.some(record => record.post_id === imageOnly.post_id)) return;
+      failedUploads.push(...records.map(record => record.url));
+      throw new Error('Intentional post edit rollback');
+    });
+    try {
+      await assert.rejects(PostService.updatePost(imageOnly.post_id, accounts[0].userId,
+        { content: 'rollback text', remove_media_ids: [replaced.media[0].media_id] },
+        [{ buffer: png, mimetype: 'image/png', originalname: 'rollback.png' }]), /Intentional post edit rollback/);
+    } finally { models.PostMedia.removeHook('afterBulkCreate', hookName); }
+    assert.equal(failedUploads.length, 1);
+    const afterRollback = await owner.service.getPost(imageOnly.post_id);
+    assert.equal(afterRollback.content, null); assert.equal(afterRollback.media[0].media_id, replaced.media[0].media_id);
+    assert.equal((await fetch(new URL(replaced.media[0].url, target.origin))).status, 200);
+    assert.equal((await fetch(new URL(failedUploads[0], target.origin))).status, 404);
+    console.log('PASS: forced transaction rollback retains old text/media/file and removes the newly uploaded file.');
+
+    const capped = await owner.service.createPost({ content: 'Concurrent media cap', visibility: 'PUBLIC', files: Array(9).fill(image) });
+    const additions = await Promise.allSettled([put(owner.session, capped.post_id, { files: [image] }), put(owner.session, capped.post_id, { files: [image] })]);
+    assert.equal(additions.filter(result => result.status === 'fulfilled').length, 1);
+    assert.equal(additions.find(result => result.status === 'rejected').reason.status, 400);
+    assert.equal((await owner.service.getPost(capped.post_id)).media.length, 10);
+
+    assert.equal(await models.Hashtag.count({ where: { name: hashtagName } }), 0);
+    ownsHashtag = true;
+    const tagged = await owner.service.createPost({ content: `Delete test #${hashtagName}`, visibility: 'PUBLIC', files: [image] });
+    await owner.service.createPost({ content: `Retained test #${hashtagName}`, visibility: 'PUBLIC', files: [] });
+    const comment = (await owner.session.request(`/v1/posts/${tagged.post_id}/comments`, { method: 'POST', auth: true, body: { content: 'Retained on soft delete' } })).data;
+    await owner.service.toggleLike(tagged.post_id);
+    const deletions = await Promise.allSettled([remove(owner.session, tagged.post_id), remove(owner.session, tagged.post_id)]);
+    assert.equal(deletions.filter(result => result.status === 'fulfilled').length, 1);
+    assert.equal(deletions.find(result => result.status === 'rejected').reason.status, 404);
+    assert.equal((await models.Hashtag.findOne({ where: { name: hashtagName } })).post_count, 1);
+    assert.equal(await models.PostMedia.count({ where: { post_id: tagged.post_id } }), 1);
+    assert.equal(await models.PostReaction.count({ where: { post_id: tagged.post_id } }), 1);
+    assert.equal(await models.Comment.count({ where: { comment_id: comment.comment_id } }), 1);
+    assert.equal((await fetch(new URL(tagged.media[0].url, target.origin))).status, 200);
+    await assert.rejects(owner.session.request(`/v1/comments/${comment.comment_id}`, { auth: true }), { status: 404 });
+    await assert.rejects(put(owner.session, tagged.post_id, { content: 'cannot revive' }), { status: 404 });
+    for (let i = 0; i < 3; i++) {
+      const racing = await owner.service.createPost({ content: `Race ${i}`, visibility: 'PUBLIC', files: [] });
+      const outcomes = await Promise.allSettled([put(owner.session, racing.post_id, { content: 'edited' }), remove(owner.session, racing.post_id)]);
+      assert.equal(outcomes[1].status, 'fulfilled');
+      if (outcomes[0].status === 'rejected') assert.equal(outcomes[0].reason.status, 404);
+      assert.equal((await models.Post.findByPk(racing.post_id)).is_deleted, true);
+      await assert.rejects(put(owner.session, racing.post_id, { content: 'late edit' }), { status: 404 });
+    }
+    console.log('PASS: concurrent media cap, double delete decrements hashtag once, soft-delete retention and update/delete races.');
   } finally {
     try {
       for (const session of sessions) await session.logout();
@@ -148,6 +230,7 @@ async function main() {
         if (posts.length) await models.Post.destroy({ where: {
           post_id: { [Op.in]: posts.map(post => post.post_id) }, user_id: { [Op.in]: userIds },
         } });
+        if (ownsHashtag) await models.Hashtag.destroy({ where: { name: hashtagName } });
         for (const account of accounts) {
           assert.equal(await models.Account.destroy({ where: { account_id: account.accountId, email: account.email } }), 1);
         }
