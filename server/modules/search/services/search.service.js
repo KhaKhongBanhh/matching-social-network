@@ -60,7 +60,8 @@ class SearchService {
         as: 'account',
         attributes: ['username', 'is_active'],
       }],
-      attributes: ['user_id', 'full_name', 'avatar_url', 'bio'],
+      // Search cards expose basic identity only; profile reads enforce bio visibility.
+      attributes: ['user_id', 'full_name', 'avatar_url'],
       limit,
       offset,
       order: [['full_name', 'ASC'], ['user_id', 'ASC']],
@@ -106,7 +107,6 @@ class SearchService {
         full_name: user.full_name,
         username: user.account ? user.account.username : null,
         avatar_url: user.avatar_url,
-        bio: user.bio,
         mutual_friends_count: mutualCount,
         is_friend: isFriend,
         friendship_status: friendshipStatus,
@@ -164,7 +164,7 @@ class SearchService {
     const { count, rows: postIds } = await Post.findAndCountAll({
       where: whereConditions,
       attributes: ['post_id'],
-      order: [['created_at', 'DESC']],
+      order: [['createdAt', 'DESC'], ['post_id', 'DESC']],
       limit,
       offset,
       raw: true,
@@ -176,7 +176,7 @@ class SearchService {
       const posts = await Post.findAll({
         where: { post_id: { [Op.in]: postIds.map((p) => p.post_id) } },
         include: POST_INCLUDES(),
-        order: [['created_at', 'DESC']],
+        order: [['createdAt', 'DESC'], ['post_id', 'DESC']],
       });
       items = await enrichPosts(posts, currentUserId);
     }

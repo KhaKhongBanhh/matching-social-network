@@ -1,6 +1,6 @@
 # PROJECT STATUS — Matching Social Network
 
-Cập nhật: **2026-11-04**. Đã triển khai **Thông báo**; unit/integration pass, browser lượt này vẫn bị tắt.
+Cập nhật: **2026-11-04**. Đang triển khai **Tìm kiếm**; bản sửa quyền search backend đã pass integration.
 Đây là trạng thái workspace local, không phải xác nhận code đã được đẩy lên GitHub.
 
 ## 1. Mục tiêu & Tech Stack
@@ -131,6 +131,13 @@ Mốc frontend này kiểm tra lại auth/feed liên quan; chưa xác nhận l�
 của các module khác hoặc triển khai đầy đủ giao diện cho chúng.
 
 ## 3. Trạng thái hiện tại
+
+**Đang làm — search:** nhánh `codex/frontend-search` từ `a767dba`. Backend search
+không chọn/trả bio trong kết quả người dùng, tránh lộ hồ sơ PRIVATE; post search
+thêm post_id làm thứ tự phụ khi timestamp trùng. Search integration với ba user
+và friends regression pass; fixture đã dọn. Không migration/dependency. Chi tiết
+`docs/backend_docs/SEARCH_PRIVACY_FIX.md`. Frontend đang triển khai.
+
 
 **Mốc hiện tại — notifications:** branch `codex/frontend-notifications` từ
 `0a52542`. Trang `/notifications?tab=all|unread`, phân trang 12 mục, đánh dấu một/
