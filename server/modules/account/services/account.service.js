@@ -1,5 +1,6 @@
 const { models } = require('../../../utils/modelRegistry');
 const ApiError = require('../../../utils/ApiError');
+const ProfileMediaService = require('./profileMedia.service');
 
 const { Account, User, UserProfile } = models;
 const { Friendship } = models;
@@ -93,29 +94,15 @@ class AccountService {
   /**
    * Cập nhật avatar
    */
-  static async updateAvatar(userId, avatarUrl) {
-    const user = await User.findByPk(userId);
-    if (!user) {
-      throw ApiError.notFound('User không tồn tại');
-    }
-
-    await user.update({ avatar_url: avatarUrl });
-
-    return { avatar_url: user.avatar_url };
+  static async updateAvatar(userId, file) {
+    return ProfileMediaService.replace(userId, 'avatar', file);
   }
 
   /**
    * Cập nhật cover
    */
-  static async updateCover(userId, coverUrl) {
-    const user = await User.findByPk(userId);
-    if (!user) {
-      throw ApiError.notFound('User không tồn tại');
-    }
-
-    await user.update({ cover_url: coverUrl });
-
-    return { cover_url: user.cover_url };
+  static async updateCover(userId, file) {
+    return ProfileMediaService.replace(userId, 'cover', file);
   }
 
   /**

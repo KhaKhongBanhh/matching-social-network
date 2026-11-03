@@ -29,11 +29,7 @@ const updateAvatar = asyncHandler(async (req, res) => {
     return ApiResponse.error(res, 400, 'Vui lòng chọn file ảnh');
   }
 
-  // TODO: Upload file lên cloud storage và lấy URL
-  // Tạm thời lưu dưới dạng base64 hoặc local path
-  const avatarUrl = `data:${req.file.mimetype};base64,${req.file.buffer.toString('base64')}`;
-
-  const data = await AccountService.updateAvatar(req.user.userId, avatarUrl);
+  const data = await AccountService.updateAvatar(req.user.userId, req.file);
   return ApiResponse.success(res, 200, 'Cập nhật avatar thành công.', data);
 });
 
@@ -46,11 +42,17 @@ const updateCover = asyncHandler(async (req, res) => {
     return ApiResponse.error(res, 400, 'Vui lòng chọn file ảnh');
   }
 
-  // TODO: Upload file lên cloud storage và lấy URL
-  const coverUrl = `data:${req.file.mimetype};base64,${req.file.buffer.toString('base64')}`;
-
-  const data = await AccountService.updateCover(req.user.userId, coverUrl);
+  const data = await AccountService.updateCover(req.user.userId, req.file);
   return ApiResponse.success(res, 200, 'Cập nhật ảnh bìa thành công.', data);
+});
+
+const removeAvatar = asyncHandler(async (req, res) => {
+  const data = await AccountService.updateAvatar(req.user.userId, null);
+  return ApiResponse.success(res, 200, 'Đã gỡ avatar.', data);
+});
+const removeCover = asyncHandler(async (req, res) => {
+  const data = await AccountService.updateCover(req.user.userId, null);
+  return ApiResponse.success(res, 200, 'Đã gỡ ảnh bìa.', data);
 });
 
 /**
@@ -83,6 +85,8 @@ const getUserProfile = asyncHandler(async (req, res) => {
 });
 
 module.exports = {
+  removeAvatar,
+  removeCover,
   getMyProfile,
   updateUser,
   updateAvatar,

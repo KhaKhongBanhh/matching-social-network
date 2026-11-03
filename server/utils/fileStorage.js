@@ -78,7 +78,13 @@ const saveFile = async (file, folder) => {
     || '';
   const filename = `${Date.now()}-${crypto.randomBytes(8).toString('hex')}${ext}`;
 
-  await fsp.writeFile(path.join(dir, filename), file.buffer);
+  const filePath = path.join(dir, filename);
+  try { await fsp.writeFile(filePath, file.buffer); }
+  catch (error) {
+    // A failed write may have created a partial file. Only unlink this new path.
+    await fsp.unlink(filePath).catch(() => {});
+    throw error;
+  }
 
   return {
     url: `${PUBLIC_PREFIX}/${folder}/${filename}`,

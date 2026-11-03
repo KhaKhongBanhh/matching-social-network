@@ -1,6 +1,6 @@
 # PROJECT STATUS — Matching Social Network
 
-Cập nhật: **2026-11-03**. Mốc gần nhất: **đã sửa lỗi refresh token/logout và kiểm thử local**; cookie định dạng cũ cần đăng nhập lại một lần.
+Cập nhật: **2026-11-03**. Đang triển khai **avatar/ảnh bìa**; backend đã kiểm thử, frontend đang làm.
 Đây là trạng thái workspace local, không phải xác nhận code đã được đẩy lên GitHub.
 
 ## 1. Mục tiêu & Tech Stack
@@ -92,6 +92,14 @@ Mốc frontend này kiểm tra lại auth/feed liên quan; chưa xác nhận l�
 của các module khác hoặc triển khai đầy đủ giao diện cho chúng.
 
 ## 3. Trạng thái hiện tại
+
+**Task đang làm — profile media:** branch `codex/frontend-profile-media` từ
+`8131c4d`. Backend upload/gỡ avatar/cover trả URL WebP, giới hạn 5 MiB, kiểm tra ảnh
+thật bằng sharp 0.35.5 (20 MP/10.000 px), row lock và rollback/dọn file đã pass
+5 tests ảnh cùng integration API/DB thật (ownership, validation, đồng thời, rollback).
+Chi tiết `docs/backend_docs/PROFILE_MEDIA_API.md`. Chưa hoàn thành frontend/browser.
+Không migration; upload ảnh vẫn public theo `/uploads`. npm audit còn 14 cảnh báo
+dependency hiện có, không thuộc sharp; không tự sửa dependency ngoài phạm vi.
 
 **Vừa hoàn thành — refresh token fix:** branch `codex/backend-refresh-token-fix`
 từ `d926689`. Sửa nguyên nhân bcrypt chỉ xét tiền tố JWT, phát token thiếu random ID
@@ -206,7 +214,7 @@ nội dung/quyền/media/LIKE/comments của hai bài có sẵn.
 
 ### Git và phạm vi
 
-- Nhánh hiện tại: **`codex/backend-refresh-token-fix`**, kế thừa `d926689`, `e63f20d`, `2390d49` và comments/bố cục
+- Nhánh hiện tại: **`codex/frontend-profile-media`**, kế thừa `8131c4d`, `d926689`, `e63f20d`, `2390d49` và comments/bố cục
   `bab30d8`, feed `1908776`, auth
   `913c3a0` và setup `f1a0667`.
 - Backend nền của Đức: `DucPM88` tại `fd49bb7`. `main` local vẫn tại `7dfa885`.
@@ -311,9 +319,9 @@ matching-social-network/
 1. **Review bản sửa auth với nhóm backend:** đọc `AUTH_REFRESH_TOKEN_FIX.md`, xác
    nhận rollout cookie cũ cần re-login, strict replay và access JWT TTL. Bản sửa đã
    pass local; chưa push/merge/deploy. Không có migration/reset token cần chạy.
-2. Task frontend tiếp theo đề xuất: avatar/ảnh bìa (API đang trả base64 nhưng
-   frontend nhận URL), rồi hồ sơ mở rộng hoặc bạn bè/chat/dating theo ưu tiên được
-   duyệt. Thống nhất storage/quyền media với backend; không gộp công việc AI.
+2. Hoàn thành task avatar/ảnh bìa đã duyệt: preview/Lưu/Hủy/gỡ, session sync và
+   draft lỗi mạng, unit/integration/browser desktop-mobile; cập nhật tài liệu và
+   commit frontend riêng. Không gộp công việc AI.
 3. Có thể kiểm tra lại `/feed` bằng hai bài demo có sẵn; tạo bài mới cho sửa/xóa.
    Fixture PNG ở `client/tests/fixtures/feed-sample.png`; không sửa dữ liệu có sẵn
    để làm fixture. Lỗi mạng/race đã kiểm tra ở unit/integration, chưa cắt mạng thật ở browser.
