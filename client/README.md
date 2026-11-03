@@ -2,7 +2,7 @@
 
 Mốc nền: `codex/frontend-setup`, tạo từ `DucPM88` tại commit `fd49bb7`, đã commit
 tại `f1a0667`. Auth ở `913c3a0`, feed ở `1908776`, comments ở `927f529`;
-mốc hiện tại: **`codex/frontend-post-actions`**, kế thừa comment-actions `2390d49`.
+mốc hiện tại: **`codex/frontend-profile-edit`**, kế thừa post-actions `e63f20d`.
 Giữ React + Vite + JavaScript, bổ sung React Router và CSS thuần. **Gần** là tên
 giao diện tạm, có thể đổi ở Brand, nội dung trang và metadata.
 
@@ -23,18 +23,22 @@ giao diện tạm, có thể đổi ở Brand, nội dung trang và metadata.
   submit trùng; `/register` vẫn là trang thông báo đang chuẩn bị.
 - AuthProvider/session store: giữ token trong bộ nhớ, khôi phục phiên qua cookie,
   một refresh cho các request cùng hết hạn, đăng xuất và bảo vệ trang riêng tư.
-- `/profile` hiển thị thông tin thật từ `/account/me`, chưa có chỉnh sửa hồ sơ.
+- `/profile` xem/sửa sáu thông tin cơ bản, validation/Lưu/Hủy, giữ draft khi lỗi,
+  gửi field thay đổi và đồng bộ tên ngay với session; email/username chỉ đọc.
 - API transport dùng fetch: cookie, token getter, query, JSON/FormData, timeout,
   hủy request và lỗi HTTP/network/validation. Session layer xử lý refresh và retry
   tối đa một lần cho GET/HEAD protected; không tự replay thao tác ghi.
 - `/dev/connection` gọi health endpoint thật, có idle/loading/success/error;
   chỉ đăng ký route/link trong development mode, không ghi dữ liệu.
-- Proxy `/api`, `/uploads`, env mẫu, 95 unit tests và script kiểm thử auth/feed/comments tích hợp.
+- Proxy `/api`, `/uploads`, env mẫu, 110 unit tests và script kiểm thử auth/feed/comments/profile tích hợp.
 
 Không dùng mock feed hoặc giả lập đăng nhập thành công. Mốc comment-actions có
 bản sửa backend transaction/quyền và GET detail ở commit riêng `b694ba4`;
 migrations và phần AI giữ nguyên.
 Mốc post-actions có backend fix khóa update/delete riêng ở `4004f37`.
+Mốc profile có validation clear/date/URL ở `abaf087`. Kiểm tra auth bổ sung phát hiện
+backend chưa thu hồi refresh token đáng tin cậy; tái hiện với code trước task, xem
+[AUTH_REFRESH_REVOKE_FINDING.md](../docs/backend_docs/AUTH_REFRESH_REVOKE_FINDING.md).
 
 ## Chạy local
 
@@ -130,7 +134,7 @@ src/
 │   ├── auth/                     Form login, session store, provider, route guard
 │   ├── feed/                     FeedPage, composer/card, service/store/draft/validation
 │   ├── comments/                 Panel, form, replies, service/store/drafts/validation
-│   ├── profile/                  Thông tin cá nhân chỉ đọc từ /account/me
+│   ├── profile/                  Xem/sửa thông tin cá nhân, service/store/draft/validation
 │   └── development/              Trang và service health check
 ├── services/
 │   ├── apiClient.js              Transport độc lập, có unit tests
@@ -178,8 +182,8 @@ npm.cmd test
 npm.cmd run build
 ```
 
-95 tests dùng Node test runner: 7 transport, 23 auth, 22 feed/draft/media,
-19 comments/feed races, 11 comment actions và 13 post actions.
+110 tests dùng Node test runner: 7 transport, 23 auth, 22 feed/draft/media,
+19 comments/feed races, 11 comment actions, 13 post actions và 15 profile/session sync.
 Kiểm thử thật: chạy `npm.cmd run demo:auth`, rồi `npm.cmd run test:auth:integration`
 với backend đang bật. Hướng dẫn tài khoản demo local, các thao tác và kết quả trong
 [FRONTEND_AUTH.md](docs/FRONTEND_AUTH.md).
@@ -197,6 +201,11 @@ Menu sửa/xóa, LIKE, mutation coordination và kết quả mốc mới ở
 [FRONTEND_COMMENT_ACTIONS.md](docs/FRONTEND_COMMENT_ACTIONS.md).
 Sửa/xóa bài và các ca rollback/race mở rộng của feed integration ở
 [FRONTEND_POST_ACTIONS.md](docs/FRONTEND_POST_ACTIONS.md).
+Chạy `npm.cmd run test:profile:integration` để kiểm tra cập nhật, clear field,
+identity và session sync với user tạm riêng. Luồng và giới hạn ở
+[FRONTEND_PROFILE_EDIT.md](docs/FRONTEND_PROFILE_EDIT.md).
+Auth integration hiện fail ca replay cookie sau logout (200, mong đợi 401), cả
+với session.js trước task; chưa sửa auth backend trong task hồ sơ.
 
 Build ra `client/dist`. Proxy Vite chỉ dành cho development. Khi deploy cần cấu
 hình web server chuyển `/api`, `/uploads` đến backend và fallback route giao diện
@@ -204,27 +213,29 @@ như `/feed` về index.html; không fallback HTML cho API. Chưa cấu hình ho
 
 ## Git workflow
 
-Branch post-actions kế thừa comment-actions/comments/feed/auth/setup/backend Đức. Review task mới:
+Branch profile-edit kế thừa post-actions/comment-actions/comments/feed/auth/setup/backend Đức. Review task mới:
 
 ```powershell
-git diff 2390d49 -- client server PROJECT_STATUS.md docs/backend_docs/POST_ACTIONS_FIX.md
+git diff e63f20d -- client server PROJECT_STATUS.md docs/backend_docs/PROFILE_FIELDS_FIX.md docs/backend_docs/AUTH_REFRESH_REVOKE_FINDING.md
 git status --short
 ```
 
 Khi cần commit/push thủ công, chỉ stage frontend và tài liệu trạng thái:
 
 ```powershell
-git add client PROJECT_STATUS.md AGENTS.md
+git add client PROJECT_STATUS.md docs/backend_docs/AUTH_REFRESH_REVOKE_FINDING.md
 git diff --cached --stat
-git commit -m "feat(frontend): edit and delete own posts"
-git push -u origin codex/frontend-post-actions
+git commit -m "feat(frontend): edit basic profile and sync session"
+git push -u origin codex/frontend-profile-edit
 ```
 
 Không `git add .` vì `ml/` và CSV là công việc AI chưa commit. Các lệnh commit/push
 trên là hướng dẫn, không tự push. Nếu Đức chưa merge backend vào main, PR vào main
-sẽ mang theo các commit backend. PR post-actions dựa trên frontend-comment-actions chứa task mới;
+sẽ mang theo các commit backend. PR profile-edit dựa trên frontend-post-actions chứa task mới;
 thống nhất base với nhóm trước khi merge.
 
 Luồng login → `/account/me` → feed → đăng bài/LIKE/comment/reply → reload → logout đã triển khai.
-Mốc tiếp theo đề xuất là sửa hồ sơ cá nhân, sau khi được duyệt. Chưa làm đăng ký,
-quên mật khẩu, OAuth, admin UI, chỉnh hồ sơ hoặc chia sẻ/lưu bài trên giao diện.
+Ưu tiên tiếp theo: xử lý phát hiện thu hồi refresh token với nhóm backend trước
+khi dựa vào logout/rotation cho production. Sau đó avatar/ảnh bìa, hồ sơ mở rộng,
+bạn bè và chat theo phạm vi được duyệt. Chưa làm đăng ký/quên mật khẩu/OAuth,
+admin UI hoặc chia sẻ/lưu bài trên giao diện.

@@ -21,6 +21,7 @@ export function createAuthSession({
   let loginPromise = null
   let logoutPromise = null
   let refreshFlight = null
+  let userRevision = 0
   let cookieTail = Promise.resolve()
   let snapshot = { status: 'checking', ...emptyIdentity, error: null, notice: null }
   const listeners = new Set()
@@ -79,6 +80,7 @@ export function createAuthSession({
         // A different tab can change the shared cookie to another account.
         // Don't keep user A on screen while making requests with user B's token.
         const previousAccountId = snapshot.account.account_id
+        const revision = userRevision
         const identity = await loadIdentity(epoch, token)
         assertCurrent(epoch)
         if (identity.account.account_id !== previousAccountId) {
@@ -86,6 +88,8 @@ export function createAuthSession({
             status: 401, code: 'ACCOUNT_CHANGED',
           })
         }
+        // A slower /me used by refresh must not undo a just-confirmed profile edit.
+        if (revision !== userRevision && identity.user?.user_id === snapshot.user?.user_id) identity.user = snapshot.user
         accessToken = token
         publish(identity)
       } else accessToken = token
@@ -203,6 +207,32 @@ export function createAuthSession({
     }
   }
 
+  async function currentUserRequest(method, body, { signal } = {}) {
+    const epoch = generation
+    const accountId = snapshot.account?.account_id
+    const userId = snapshot.user?.user_id
+    const revision = userRevision
+    if (!accountId || !userId || snapshot.status !== 'authenticated') {
+      throw new ApiError('Tài khoản chưa có hồ sơ để chỉnh sửa.', { code: 'AUTH_REQUIRED', status: 401 })
+    }
+    const payload = await request('/v1/account/me', { method, body, signal, auth: true })
+    assertCurrent(epoch)
+    signal?.throwIfAborted()
+    if (snapshot.status !== 'authenticated' || snapshot.account?.account_id !== accountId || snapshot.user?.user_id !== userId) throw cancelled()
+    const user = method === 'GET' ? payload?.data?.user : payload?.data
+    const fields = ['bio', 'location', 'website', 'date_of_birth', 'gender']
+    if ((method === 'GET' && payload?.data?.account?.account_id !== accountId)
+      || user?.user_id !== userId || typeof user?.full_name !== 'string'
+      || fields.some(field => user[field] !== null && typeof user[field] !== 'string')) {
+      throw new ApiError('Chưa xác nhận được thông tin hồ sơ từ máy chủ.', { code: 'INVALID_RESPONSE' })
+    }
+    if (method !== 'GET' || revision === userRevision) {
+      userRevision += 1
+      publish({ user: { ...snapshot.user, ...user } })
+    }
+    return snapshot.user
+  }
+
   function logout() {
     if (logoutPromise) return logoutPromise
     const epoch = nextGeneration()
@@ -243,6 +273,8 @@ export function createAuthSession({
     getSnapshot: () => snapshot,
     subscribe: listener => { listeners.add(listener); return () => listeners.delete(listener) },
     restore, login, logout, request,
+    updateUser: (changes, options) => currentUserRequest('PUT', changes, options),
+    reloadUser: options => currentUserRequest('GET', undefined, options),
     dismissNotice: () => publish({ notice: null }),
   }
 }

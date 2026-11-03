@@ -12,6 +12,7 @@
     "test:auth:integration": "node scripts/authIntegration.cjs",
     "test:feed:integration": "node scripts/feedIntegration.cjs",
     "test:comments:integration": "node scripts/commentsIntegration.cjs",
+    "test:profile:integration": "node scripts/profileIntegration.cjs",
     "preview": "vite preview"
   },
   "dependencies": {

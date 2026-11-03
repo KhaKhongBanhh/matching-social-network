@@ -77,6 +77,22 @@ async function main() {
     assert.equal(own.account.email, owner.email); assert.equal(own.account.role, 'USER');
     assert.equal(own.user.user_id, owner.userId); assert.equal(own.user.avatar_url, null);
     console.log('PASS: authenticated identity is the only update target; protected/unknown fields cannot change accounts, role or avatar.');
+
+    const { createProfileService } = await import('../src/features/profile/profileService.js');
+    const { profileValues } = await import('../src/features/profile/profileValidation.js');
+    const service = createProfileService(owner.session);
+    const baseline = profileValues(own.user);
+    await service.save({ ...baseline, full_name: 'Tên đồng bộ 🌿', website: 'https://example.test/profile', gender: 'FEMALE' }, baseline);
+    assert.equal(owner.session.getSnapshot().user.full_name, 'Tên đồng bộ 🌿');
+    assert.equal(owner.session.getSnapshot().account.account_id, owner.accountId);
+    assert.equal(owner.session.getSnapshot().profile.education, 'Retained education');
+    const saved = profileValues(owner.session.getSnapshot().user);
+    await service.save({ ...saved, website: '', gender: '' }, saved);
+    assert.equal(owner.session.getSnapshot().user.website, null); assert.equal(owner.session.getSnapshot().user.gender, null);
+    await owner.session.restore({ retry: true });
+    assert.equal(owner.session.getSnapshot().user.full_name, 'Tên đồng bộ 🌿');
+    assert.equal((await service.reload()).full_name, 'Tên đồng bộ 🌿');
+    console.log('PASS: frontend service/session publish confirmed name immediately, retain account/profile, clear optional fields and survive session restoration.');
   } finally {
     try {
       for (const session of sessions) await session.logout();

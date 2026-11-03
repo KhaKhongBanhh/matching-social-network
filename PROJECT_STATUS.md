@@ -1,6 +1,6 @@
 # PROJECT STATUS — Matching Social Network
 
-Cập nhật: **2026-11-03**. Đang làm **chỉnh sửa hồ sơ cơ bản**; backend validation đã kiểm thử, frontend đang triển khai.
+Cập nhật: **2026-11-03**. Mốc gần nhất: **chỉnh sửa hồ sơ cơ bản đã kiểm thử local**; phát hiện riêng lỗi backend thu hồi refresh token cần xử lý.
 Đây là trạng thái workspace local, không phải xác nhận code đã được đẩy lên GitHub.
 
 ## 1. Mục tiêu & Tech Stack
@@ -27,10 +27,16 @@ Các mục dưới đây đã được kiểm tra trong quá trình phát triể
   transport xử lý JSON/FormData, query, lỗi HTTP/network, timeout và hủy request.
 - **Đăng nhập:** form validation, lỗi mật khẩu, loading, chặn submit trùng,
   thông tin tài khoản thật từ `/account/me`, menu đăng xuất và route guard.
+  Frontend xóa phiên ở trình duyệt; không coi đó là bằng chứng backend đã thu hồi
+  refresh token: kiểm tra bổ sung hiện fail replay cookie sau logout (xem bên dưới).
 - **Vòng đời phiên:** access token trong bộ nhớ, restore bằng HttpOnly cookie,
   refresh dùng chung cho request hết hạn, kiểm tra lại danh tính, hủy request cũ
   khi logout. Không tự gửi lại POST khi refresh hoặc khi mất mạng.
-- **Trang cá nhân:** hiển thị thông tin tài khoản hiện tại từ API; đang ở chế độ chỉ đọc.
+- **Trang cá nhân:** dữ liệu thật, sửa họ tên/bio/nơi sống/website/ngày sinh/giới tính,
+  validation/Lưu/Hủy và thông báo; chỉ gửi field thay đổi, clear tùy chọn bằng null.
+  Đồng bộ tên ngay với session/header; GET/refresh cũ không ghi đè tên vừa lưu.
+  Draft RAM theo user giữ qua navigation/lỗi phiên tạm, xóa khi logout/guest;
+  ghi chưa rõ kết quả cần GET xác nhận trước khi gửi tiếp. Email/username chỉ đọc.
 - **Bảng tin thật:** lấy bài từ backend, trạng thái loading/rỗng/lỗi/thử lại,
   làm mới, phân trang cursor và loại ID trùng khi tải thêm.
 - **Đăng bài:** chữ hoặc ảnh hoặc cả hai; quyền Công khai/Bạn bè/Chỉ mình tôi;
@@ -78,13 +84,25 @@ của các module khác hoặc triển khai đầy đủ giao diện cho chúng.
 
 ## 3. Trạng thái hiện tại
 
-**Task đang làm — profile edit:** nhánh `codex/frontend-profile-edit` từ `e63f20d`.
-Backend PUT account/me đã cho clear trường tùy chọn bằng null/rỗng, kiểm tra type,
-ngày sinh thực/không tương lai và URL HTTP(S) tối đa 255 ký tự. Integration DB/API
-thật đã pass và dọn hai user tạm; chi tiết `docs/backend_docs/PROFILE_FIELDS_FIX.md`.
-Chưa hoàn thành/kiểm thử frontend. Không đổi avatar/cover/profile mở rộng/migrations.
+**Vừa hoàn thành — profile edit:** nhánh `codex/frontend-profile-edit` từ `e63f20d`.
+Form sáu trường, session sync, draft/error/reconcile và responsive đã kiểm tra.
+Backend validation riêng ở `abaf087`: clear tùy chọn, type, ngày sinh thực/không
+tương lai (ngày UTC), URL HTTP(S) tối đa 255 ký tự. Pass 110 unit tests, lint/build,
+profile integration thật và browser desktop/mobile, lưu qua reload, clear fields,
+Hủy, draft khi đổi route và lỗi HTTP 400 giữ draft. Hai user integration và một
+user browser tạm đã dọn; dữ liệu demo có sẵn giữ nguyên. Không đổi avatar/cover/
+profile mở rộng/migrations. Chi tiết `client/docs/FRONTEND_PROFILE_EDIT.md` và
+`docs/backend_docs/PROFILE_FIELDS_FIX.md`; frontend lưu commit riêng, chưa push/merge.
 
-**Vừa hoàn thành — post actions:** menu sửa/xóa bài của chính chủ, editor
+**Phát hiện regression check:** auth integration pass guest/login/restore/refresh,
+nhưng fail ca cookie trước logout vẫn được refresh (200 thay vì 401). Tái hiện cùng
+lỗi với session.js trước task ở `e63f20d`, xác nhận vấn đề backend sẵn có. Chẩn đoán
+RAM: hai JWT khác nhau cùng 72 bytes đầu được bcrypt chấp nhận cùng hash; helper
+phát token cũng chưa có nonce/jti. Chưa sửa hoặc migrate/reset token; cần task
+backend riêng. Không ghi toàn bộ auth integration là pass. Báo cáo:
+`docs/backend_docs/AUTH_REFRESH_REVOKE_FINDING.md`.
+
+**Mốc trước — post actions:** menu sửa/xóa bài của chính chủ, editor
 content/visibility/media, confirm xóa, draft và đồng bộ feed. Đã pass 95 unit tests,
 lint/build, feed/comments integration với DB/API thật và in-app browser desktop/
 mobile, có chọn PNG thật và lưu qua reload. Backend fix riêng ở `4004f37`.
@@ -123,15 +141,20 @@ Kết quả chưa rõ → GET comment → xác nhận trạng thái trước tha
 Sửa bài → kiểm tra media/chữ → PUT post multipart → thay card tại vị trí cũ
 Xóa bài → confirm → DELETE post → bỏ card/draft liên quan sau xác nhận
 Upload sửa chưa rõ → GET post → nạp bản đã lưu, bỏ file mới chưa xác nhận
+/profile → validate + diff field → PUT account/me → xác nhận user ID → publish session
+Hồ sơ chưa rõ kết quả → GET account/me → thay draft bằng bản đã lưu, không replay PUT
 ```
 
 ### Kết quả kiểm tra
 
 | Kiểm tra | Kết quả |
 | --- | --- |
-| `npm.cmd test` trong client | **95/95 pass:** 7 transport, 23 auth, 22 feed/media/draft, 19 comments/feed races, 11 comment actions, 13 post actions |
+| `npm.cmd test` trong client | **110/110 pass:** 7 transport, 23 auth, 22 feed/media/draft, 19 comments/feed races, 11 comment actions, 13 post actions, 15 profile/session sync |
 | `npm.cmd run lint` | Pass |
 | `npm.cmd run build` | Pass |
+| `npm.cmd run test:profile:integration` | Pass: hai user tạm, sáu field, partial/null clear, Unicode/type/date/URL, không partial write khi lỗi, identity/role/account/avatar isolation, frontend session sync/restore/reload; cleanup scoped |
+| Browser profile-edit 2026-11-03 | Pass prefill, Hủy, lỗi tên/URL, HTTP 400 cạnh website giữ draft, đổi route giữ draft, lưu sáu field/header đổi ngay/reload, clear năm field tùy chọn trên mobile 390×844. Không tràn ngang, reset viewport, dọn user tạm, khôi phục đăng nhập demo |
+| `npm.cmd run test:auth:integration` bổ sung 2026-11-03 | **Fail** assertion cuối replay refresh cookie sau logout: 200 thay vì 401; guest/login/restore/refresh pass. Chạy lại với session.js từ `e63f20d` cũng fail như nhau; không phải regression profile sync, cần backend fix riêng |
 | `npm.cmd run test:feed:integration` | Pass qua Vite proxy và backend/DB thật: text/ảnh/ảnh-only, ba quyền xem, cursor không trùng, LIKE/unlike, đọc lại, 404 |
 | Feed integration post-actions 2026-11-03 | Pass owner/non-owner PUT/DELETE, đổi quyền, empty/media replacement, rollback file/metadata, hai upload chỉ lên tối đa 10 media, double delete decrement hashtag một lần, soft-delete giữ dependencies và 3 update/delete races |
 | `npm.cmd run test:comments:integration` | Pass: hai user, root/reply phân trang, reply-to-reply, Unicode 2.000, tổng gồm replies, quyền xem/gửi và deleted 404 |
@@ -160,10 +183,11 @@ nội dung/quyền/media/LIKE/comments của hai bài có sẵn.
   `913c3a0` và setup `f1a0667`.
 - Backend nền của Đức: `DucPM88` tại `fd49bb7`. `main` local vẫn tại `7dfa885`.
 - Mốc comments `927f529`, bố cục `bab30d8`; backend comment-actions ở `b694ba4`,
-  frontend ở `2390d49`; backend post-actions ở `4004f37`, frontend lưu commit riêng.
+  frontend ở `2390d49`; post-actions backend `4004f37`, frontend `e63f20d`;
+  profile validation backend `abaf087`, frontend lưu commit riêng.
   Xem hash frontend mới nhất bằng `git log -1`.
   **Chưa push và chưa merge vào main.** Chưa kiểm tra remote mới trong lượt này.
-- Task hiện tại sửa backend post update/delete theo phạm vi được duyệt,
+- Task hiện tại sửa validation backend account/me theo phạm vi được duyệt,
   tách commit riêng; không sửa migrations. `ml/` và `docs/Speed Dating Data.csv` vẫn là
   công việc AI chưa commit, không đưa vào commit frontend.
 - AI đã có code/artifacts/report Phase 1 và Phase 2 trong workspace. Chưa chạy lại
@@ -184,6 +208,13 @@ nội dung/quyền/media/LIKE/comments của hai bài có sẵn.
 - Backend fix ngăn orphan reply ở thao tác mới, không backfill dữ liệu orphan cũ.
   Mọi comment write trên cùng bài được serialize bằng row lock trong transaction.
 - Register hiện là trang chờ; chưa nối xác thực email, quên mật khẩu, OAuth.
+- **Ưu tiên backend:** thu hồi/rotation refresh token chưa đáng tin cậy, auth
+  integration fail cả baseline trước task. Frontend logout vẫn xóa trạng thái local;
+  cần hash toàn token/identifier riêng và revoke đúng record, kiểm thử replay/
+  concurrency trước production. Chưa tự sửa hoặc xóa hàng loạt token ở task này.
+- Hồ sơ chưa có editor avatar/cover hoặc profile mở rộng, version/ETag, autosave,
+  lịch sử sửa hay realtime. Tab khác/bài/comment đã tải có thể giữ tên cũ đến khi
+  đọc lại. Website giờ yêu cầu URL đầy đủ HTTP(S), bare domain/FTP trả 400.
 - Bạn bè, tin nhắn, hẹn hò, tìm kiếm và thông báo hiện là trang khung.
 - Draft mất khi reload/đóng tab; không lưu vào localStorage hoặc server.
 - Backend chưa có idempotency key cho tạo bài/bình luận: khi mất response, kiểm
@@ -216,14 +247,15 @@ matching-social-network/
 │   │   │   │                         postEditDrafts, postEditValidation, post-actions.css
 │   │   │   ├── comments/             CommentsSection, CommentItem, service/store/drafts/validation
 │   │   │   │                         comments.css
-│   │   │   ├── profile/              MyProfilePage chỉ đọc
+│   │   │   ├── profile/              MyProfilePage, ProfileEditor, profile.css
+│   │   │   │                         profileService/Store/Drafts/Runtime/Validation
 │   │   │   ├── home/                 Tổng quan, trang khung, 404
 │   │   │   └── development/          Health check API
 │   │   ├── services/                 apiClient, api, mediaUrl
 │   │   └── App.jsx, App.css, index.css, main.jsx
-│   ├── scripts/                      authDemo, auth/feed/commentsIntegration
-│   ├── tests/                        apiClient/session/feed/comments/commentActions/postActions tests, fixtures/
-│   ├── docs/                         FRONTEND_AUTH/FEED/COMMENTS/COMMENT_ACTIONS/POST_ACTIONS.md
+│   ├── scripts/                      authDemo, auth/feed/comments/profileIntegration
+│   ├── tests/                        apiClient/session/feed/comments/commentActions/postActions/profile tests, fixtures/
+│   ├── docs/                         FRONTEND_AUTH/FEED/COMMENTS/COMMENT_ACTIONS/POST_ACTIONS/PROFILE_EDIT.md
 │   └── README.md, .env.example, vite.config.js
 ├── server/
 │   ├── index.js                      Express, static uploads, routes, Socket.IO
@@ -246,15 +278,16 @@ matching-social-network/
 
 ## 5. Các bước tiếp theo (Next Steps)
 
-1. **Task đã duyệt: chỉnh sửa hồ sơ cơ bản.** Hoàn thiện form sáu trường, session
-   sync, draft/error handling, unit/API/browser desktop-mobile; cập nhật tài liệu
-   và commit frontend riêng. Avatar/cover và profile mở rộng để task sau.
-2. Sau đó UI bạn bè, chat và dating theo ưu tiên được duyệt. Thống nhất contract/
-   quyền media với backend; không gộp AI chưa commit vào các task frontend.
+1. **Ưu tiên lên plan fix auth với nhóm backend:** xử lý phát hiện refresh-token
+   revocation ở `AUTH_REFRESH_REVOKE_FINDING.md`; duyệt phạm vi/migration token trước
+   triển khai. Không coi logout/rotation an toàn production khi ca replay còn fail.
+2. Task frontend tiếp theo đề xuất: avatar/ảnh bìa (API đang trả base64 nhưng
+   frontend nhận URL), rồi hồ sơ mở rộng hoặc bạn bè/chat/dating theo ưu tiên được
+   duyệt. Thống nhất storage/quyền media với backend; không gộp công việc AI.
 3. Có thể kiểm tra lại `/feed` bằng hai bài demo có sẵn; tạo bài mới cho sửa/xóa.
    Fixture PNG ở `client/tests/fixtures/feed-sample.png`; không sửa dữ liệu có sẵn
    để làm fixture. Lỗi mạng/race đã kiểm tra ở unit/integration, chưa cắt mạng thật ở browser.
-4. Khi muốn đưa code lên nhóm: review diff post-actions so với `2390d49`,
+4. Khi muốn đưa code lên nhóm: review diff profile-edit so với `e63f20d`,
    xác định base PR với nhóm vì chuỗi nhánh đang kế thừa backend Đức; chỉ push/merge
    khi được yêu cầu. Không stage `ml/` hoặc CSV cùng frontend.
 

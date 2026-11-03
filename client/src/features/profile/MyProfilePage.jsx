@@ -1,18 +1,48 @@
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useAuth } from '../auth/useAuth.js'
 import Avatar from '../../components/ui/Avatar.jsx'
+import Button from '../../components/ui/Button.jsx'
+import { profileDrafts, profileService } from './profileRuntime.js'
+import { createProfileStore } from './profileStore.js'
+import { GENDERS, websiteUrl } from './profileValidation.js'
+import ProfileEditor from './ProfileEditor.jsx'
+import './profile.css'
+
+function ProfileWorkspace({ account, user, profile }) {
+  const [draft] = useState(() => profileDrafts.forUser(user))
+  const [store] = useState(() => createProfileStore(profileService, draft))
+  const values = useSyncExternalStore(draft.subscribe, draft.getSnapshot)
+  const state = useSyncExternalStore(store.subscribe, store.getSnapshot)
+  const editButton = useRef(null)
+  const wasEditing = useRef(false)
+  useEffect(() => { store.start(); return () => store.dispose() }, [store])
+  useEffect(() => { draft.observeUser(user) }, [draft, user])
+  useEffect(() => {
+    if (wasEditing.current && !values.editing) editButton.current?.focus()
+    wasEditing.current = values.editing
+  }, [values.editing])
+  const name = user?.full_name || account.username
+  const website = websiteUrl(user.website)
+  return <section className="profile-page">
+    <div className="profile-page-intro"><div><p className="eyebrow">KHÔNG GIAN CỦA BẠN</p><h1>Trang cá nhân</h1><p className="page-description">Là chính mình, theo cách của bạn.</p></div>{!values.editing && <Button ref={editButton} variant="secondary" disabled={state.busy} onClick={() => { store.clearError(); draft.begin(user) }}>Chỉnh sửa hồ sơ</Button>}</div>
+    {state.notice && <p className="profile-feedback" role="status">{state.notice}</p>}
+    <div className="my-profile-card">
+      <div className="my-profile-heading"><Avatar url={user?.avatar_url} name={name} /><div><h2>{name}</h2><p>@{account.username}</p></div></div>
+      {values.editing ? <ProfileEditor draft={draft} values={values} state={state} store={store} onCancel={() => { draft.cancel(user); store.clearError() }} /> : <>
+        {user.bio && <p className="profile-bio">{user.bio}</p>}
+        {values.needsCheck && <div className="profile-feedback is-error" role="alert"><p>Thao tác lưu trước đó chưa được xác nhận. Hãy kiểm tra thông tin mới nhất.</p><Button variant="secondary" disabled={state.busy} onClick={() => { void store.reload().catch(() => {}) }}>Kiểm tra thông tin</Button></div>}
+        {state.error && <p className="profile-feedback is-error" role="alert">{state.error.message}</p>}
+        <dl className="profile-fields"><div><dt>Ngày sinh</dt><dd>{user.date_of_birth ? user.date_of_birth.split('-').reverse().join('/') : 'Chưa cung cấp'}</dd></div><div><dt>Giới tính</dt><dd>{GENDERS[user.gender || ''] || 'Chưa cung cấp'}</dd></div><div><dt>Nơi sống</dt><dd>{user.location || 'Chưa cung cấp'}</dd></div><div><dt>Website</dt><dd>{website ? <a className="text-link" href={website} target="_blank" rel="noopener noreferrer">{user.website}</a> : user.website || 'Chưa cung cấp'}</dd></div></dl>
+      </>}
+    </div>
+    <div className="my-profile-card profile-account-card"><h2>Thông tin tài khoản</h2><dl className="profile-fields"><div><dt>Tên tài khoản</dt><dd>@{account.username}</dd></div><div><dt>Email</dt><dd>{account.email}</dd></div><div><dt>Xác thực email</dt><dd>{account.is_email_verified ? 'Đã xác thực' : 'Chưa xác thực'}</dd></div>{profile?.education && <div><dt>Học vấn</dt><dd>{profile.education}</dd></div>}</dl>
+      {profile?.interests?.length > 0 && <div className="profile-interests"><h3>Sở thích</h3><ul>{profile.interests.map(interest => <li key={interest}>{interest}</li>)}</ul></div>}
+    </div>
+  </section>
+}
 
 export default function MyProfilePage() {
   const { account, user, profile } = useAuth()
-  const name = user?.full_name || account.username
-  return <section>
-    <p className="eyebrow">KHÔNG GIAN CỦA BẠN</p><h1>Trang cá nhân</h1>
-    <p className="page-description">Thông tin tài khoản của bạn.</p>
-    <div className="my-profile-card">
-      <div className="my-profile-heading"><Avatar url={user?.avatar_url} name={name} /><div><h2>{name}</h2><p>@{account.username}</p></div></div>
-      {user?.bio && <p className="profile-bio">{user.bio}</p>}
-      <dl className="profile-fields"><div><dt>Email</dt><dd>{account.email}</dd></div><div><dt>Xác thực email</dt><dd>{account.is_email_verified ? 'Đã xác thực' : 'Chưa xác thực'}</dd></div>{user?.location && <div><dt>Nơi sống</dt><dd>{user.location}</dd></div>}{profile?.education && <div><dt>Học vấn</dt><dd>{profile.education}</dd></div>}</dl>
-      {profile?.interests?.length > 0 && <div className="profile-interests"><h3>Sở thích</h3><ul>{profile.interests.map(interest => <li key={interest}>{interest}</li>)}</ul></div>}
-      <p className="profile-readonly-note">Chỉnh sửa hồ sơ sẽ được bổ sung ở bước tiếp theo.</p>
-    </div>
-  </section>
+  if (!user?.user_id) return <section><h1>Trang cá nhân</h1><p className="page-description">Tài khoản này chưa có hồ sơ người dùng để chỉnh sửa.</p></section>
+  return <ProfileWorkspace key={user.user_id} account={account} user={user} profile={profile} />
 }
