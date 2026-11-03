@@ -1,5 +1,9 @@
 # Refresh token revocation finding
 
+**Resolved locally 2026-11-03:** the original replay-after-logout test now passes.
+See [implementation, compatibility and verification](AUTH_REFRESH_TOKEN_FIX.md).
+The text below preserves the original finding from the profile-edit milestone.
+
 Observed locally 2026-11-03 during profile-edit regression checks. No auth backend
 changes made as part of the profile task.
 

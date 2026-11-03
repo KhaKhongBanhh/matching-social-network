@@ -1,6 +1,6 @@
 # PROJECT STATUS — Matching Social Network
 
-Cập nhật: **2026-11-03**. Mốc gần nhất: **chỉnh sửa hồ sơ cơ bản đã kiểm thử local**; phát hiện riêng lỗi backend thu hồi refresh token cần xử lý.
+Cập nhật: **2026-11-03**. Mốc gần nhất: **đã sửa lỗi refresh token/logout và kiểm thử local**; cookie định dạng cũ cần đăng nhập lại một lần.
 Đây là trạng thái workspace local, không phải xác nhận code đã được đẩy lên GitHub.
 
 ## 1. Mục tiêu & Tech Stack
@@ -27,11 +27,20 @@ Các mục dưới đây đã được kiểm tra trong quá trình phát triể
   transport xử lý JSON/FormData, query, lỗi HTTP/network, timeout và hủy request.
 - **Đăng nhập:** form validation, lỗi mật khẩu, loading, chặn submit trùng,
   thông tin tài khoản thật từ `/account/me`, menu đăng xuất và route guard.
-  Frontend xóa phiên ở trình duyệt; không coi đó là bằng chứng backend đã thu hồi
-  refresh token: kiểm tra bổ sung hiện fail replay cookie sau logout (xem bên dưới).
+  Frontend xóa phiên ở trình duyệt; backend hiện thu hồi đúng refresh session.
+  Ca replay cookie trước logout đã trả 401 trong kiểm thử thật (trước fix trả 200).
 - **Vòng đời phiên:** access token trong bộ nhớ, restore bằng HttpOnly cookie,
   refresh dùng chung cho request hết hạn, kiểm tra lại danh tính, hủy request cũ
   khi logout. Không tự gửi lại POST khi refresh hoặc khi mất mạng.
+- **Refresh token v2:** sid riêng mỗi login, jti mới mỗi lần phát, hash SHA-256 toàn
+  token, verify HS256/claims/expiry. Một row cho mỗi phiên; rotate digest/expiry
+  trong transaction có khóa account, cookie chỉ phát sau commit. Logout bằng cookie
+  cũ vẫn đóng được phiên đã rotate; logout-all/settings dùng cùng cơ chế khóa.
+  Replay token cũ trả 401 và thu hồi cả phiên đó, không ảnh hưởng phiên khác.
+- **Quản lý phiên backend:** nhận đúng một phiên hiện tại bằng sid/digest, thu hồi
+  đúng phiên khác hoặc tất cả phiên khác; cookie không hợp lệ không được dùng để
+  revoke hàng loạt. Legacy JWT/bcrypt không được refresh/upgrade và không hiển thị
+  trong danh sách phiên active; không cần schema migration hay xóa dữ liệu tài khoản.
 - **Trang cá nhân:** dữ liệu thật, sửa họ tên/bio/nơi sống/website/ngày sinh/giới tính,
   validation/Lưu/Hủy và thông báo; chỉ gửi field thay đổi, clear tùy chọn bằng null.
   Đồng bộ tên ngay với session/header; GET/refresh cũ không ghi đè tên vừa lưu.
@@ -84,7 +93,20 @@ của các module khác hoặc triển khai đầy đủ giao diện cho chúng.
 
 ## 3. Trạng thái hiện tại
 
-**Vừa hoàn thành — profile edit:** nhánh `codex/frontend-profile-edit` từ `e63f20d`.
+**Vừa hoàn thành — refresh token fix:** branch `codex/backend-refresh-token-fix`
+từ `d926689`. Sửa nguyên nhân bcrypt chỉ xét tiền tố JWT, phát token thiếu random ID
+và các race rotate/logout. Đã pass 6 unit tests backend, 110 tests frontend,
+lint/build, auth integration cũ, profile integration và integration mới về replay/
+settings/races/rollback thật. Ca trước logout trả 200 nay trả 401. Không sửa UI,
+không migration, không reset/xóa token toàn hệ thống; chỉ restart backend local.
+Chi tiết `docs/backend_docs/AUTH_REFRESH_TOKEN_FIX.md`. Chưa push/merge/deploy.
+
+**Ảnh hưởng:** cookie refresh cũ phải đăng nhập lại một lần khi restore/refresh.
+Token đã rotate mà bị replay sẽ đóng cả phiên đó, gồm token mới nhất; hai raw
+refresh cùng token có thể gây đăng nhập lại theo chính sách strict replay. Access
+JWT đã phát vẫn sống đến expiry; chưa có denylist/session DB check trên mỗi API.
+
+**Mốc trước — profile edit:** nhánh `codex/frontend-profile-edit` từ `e63f20d`.
 Form sáu trường, session sync, draft/error/reconcile và responsive đã kiểm tra.
 Backend validation riêng ở `abaf087`: clear tùy chọn, type, ngày sinh thực/không
 tương lai (ngày UTC), URL HTTP(S) tối đa 255 ký tự. Pass 110 unit tests, lint/build,
@@ -94,12 +116,12 @@ user browser tạm đã dọn; dữ liệu demo có sẵn giữ nguyên. Không 
 profile mở rộng/migrations. Chi tiết `client/docs/FRONTEND_PROFILE_EDIT.md` và
 `docs/backend_docs/PROFILE_FIELDS_FIX.md`; frontend lưu commit riêng, chưa push/merge.
 
-**Phát hiện regression check:** auth integration pass guest/login/restore/refresh,
+**Phát hiện tại mốc profile (đã sửa):** auth integration từng pass guest/login/restore/refresh,
 nhưng fail ca cookie trước logout vẫn được refresh (200 thay vì 401). Tái hiện cùng
 lỗi với session.js trước task ở `e63f20d`, xác nhận vấn đề backend sẵn có. Chẩn đoán
 RAM: hai JWT khác nhau cùng 72 bytes đầu được bcrypt chấp nhận cùng hash; helper
-phát token cũng chưa có nonce/jti. Chưa sửa hoặc migrate/reset token; cần task
-backend riêng. Không ghi toàn bộ auth integration là pass. Báo cáo:
+phát token cũng chưa có nonce/jti. Task hiện tại đã sửa và chạy lại toàn bộ auth
+integration pass; lưu phát hiện gốc và liên kết bản sửa ở báo cáo:
 `docs/backend_docs/AUTH_REFRESH_REVOKE_FINDING.md`.
 
 **Mốc trước — post actions:** menu sửa/xóa bài của chính chủ, editor
@@ -143,6 +165,10 @@ Xóa bài → confirm → DELETE post → bỏ card/draft liên quan sau xác nh
 Upload sửa chưa rõ → GET post → nạp bản đã lưu, bỏ file mới chưa xác nhận
 /profile → validate + diff field → PUT account/me → xác nhận user ID → publish session
 Hồ sơ chưa rõ kết quả → GET account/me → thay draft bằng bản đã lưu, không replay PUT
+Login → sid/jti v2 → lưu SHA-256 toàn token → commit → HttpOnly cookie
+Refresh → verify + khóa account/session → rotate digest tại row cũ → commit → cookie mới
+Replay token cũ → commit thu hồi phiên sid → 401 (phiên khác giữ nguyên)
+Logout → xác nhận account/sid cookie → thu hồi row hiện tại → commit → clear cookie
 ```
 
 ### Kết quả kiểm tra
@@ -152,9 +178,11 @@ Hồ sơ chưa rõ kết quả → GET account/me → thay draft bằng bản đ
 | `npm.cmd test` trong client | **110/110 pass:** 7 transport, 23 auth, 22 feed/media/draft, 19 comments/feed races, 11 comment actions, 13 post actions, 15 profile/session sync |
 | `npm.cmd run lint` | Pass |
 | `npm.cmd run build` | Pass |
+| `server: npm.cmd run test:auth:unit` | **6/6 pass:** unique sid/jti, hash đầy đủ, strict claim/algorithm/type, legacy/tamper/expiry, TTL cấu hình |
+| `npm.cmd run test:refresh:integration` | Pass HTTP/DB thật: login/rotate/replay/logout/isolation; legacy/invalid/expiry/inactive; 3 lần mỗi double-refresh, refresh/logout, refresh/logout-all; settings exact/bulk revoke; forced login/rotate/logout rollback; cleanup đúng hai user tạm |
 | `npm.cmd run test:profile:integration` | Pass: hai user tạm, sáu field, partial/null clear, Unicode/type/date/URL, không partial write khi lỗi, identity/role/account/avatar isolation, frontend session sync/restore/reload; cleanup scoped |
 | Browser profile-edit 2026-11-03 | Pass prefill, Hủy, lỗi tên/URL, HTTP 400 cạnh website giữ draft, đổi route giữ draft, lưu sáu field/header đổi ngay/reload, clear năm field tùy chọn trên mobile 390×844. Không tràn ngang, reset viewport, dọn user tạm, khôi phục đăng nhập demo |
-| `npm.cmd run test:auth:integration` bổ sung 2026-11-03 | **Fail** assertion cuối replay refresh cookie sau logout: 200 thay vì 401; guest/login/restore/refresh pass. Chạy lại với session.js từ `e63f20d` cũng fail như nhau; không phải regression profile sync, cần backend fix riêng |
+| `npm.cmd run test:auth:integration` sau fix 2026-11-03 | **Pass toàn bộ:** login, restore, ba expired GET dùng chung refresh, logout, replay cookie sau logout trả 401. Lỗi 200 trước fix đã tái hiện cả baseline frontend và nay được sửa ở backend |
 | `npm.cmd run test:feed:integration` | Pass qua Vite proxy và backend/DB thật: text/ảnh/ảnh-only, ba quyền xem, cursor không trùng, LIKE/unlike, đọc lại, 404 |
 | Feed integration post-actions 2026-11-03 | Pass owner/non-owner PUT/DELETE, đổi quyền, empty/media replacement, rollback file/metadata, hai upload chỉ lên tối đa 10 media, double delete decrement hashtag một lần, soft-delete giữ dependencies và 3 update/delete races |
 | `npm.cmd run test:comments:integration` | Pass: hai user, root/reply phân trang, reply-to-reply, Unicode 2.000, tổng gồm replies, quyền xem/gửi và deleted 404 |
@@ -178,17 +206,17 @@ nội dung/quyền/media/LIKE/comments của hai bài có sẵn.
 
 ### Git và phạm vi
 
-- Nhánh hiện tại: **`codex/frontend-profile-edit`**, kế thừa `e63f20d`, `2390d49` và comments/bố cục
+- Nhánh hiện tại: **`codex/backend-refresh-token-fix`**, kế thừa `d926689`, `e63f20d`, `2390d49` và comments/bố cục
   `bab30d8`, feed `1908776`, auth
   `913c3a0` và setup `f1a0667`.
 - Backend nền của Đức: `DucPM88` tại `fd49bb7`. `main` local vẫn tại `7dfa885`.
 - Mốc comments `927f529`, bố cục `bab30d8`; backend comment-actions ở `b694ba4`,
   frontend ở `2390d49`; post-actions backend `4004f37`, frontend `e63f20d`;
-  profile validation backend `abaf087`, frontend lưu commit riêng.
-  Xem hash frontend mới nhất bằng `git log -1`.
+  profile validation backend `abaf087`, frontend `d926689`.
+  Xem hash bản sửa auth mới nhất bằng `git log -1` sau commit task này.
   **Chưa push và chưa merge vào main.** Chưa kiểm tra remote mới trong lượt này.
-- Task hiện tại sửa validation backend account/me theo phạm vi được duyệt,
-  tách commit riêng; không sửa migrations. `ml/` và `docs/Speed Dating Data.csv` vẫn là
+- Task hiện tại sửa lifecycle refresh/auth/settings và thêm kiểm thử/tài liệu;
+  không sửa migrations hoặc UI. `ml/` và `docs/Speed Dating Data.csv` vẫn là
   công việc AI chưa commit, không đưa vào commit frontend.
 - AI đã có code/artifacts/report Phase 1 và Phase 2 trong workspace. Chưa chạy lại
   training/evaluation ở mốc frontend này; chưa tích hợp inference vào backend.
@@ -208,10 +236,11 @@ nội dung/quyền/media/LIKE/comments của hai bài có sẵn.
 - Backend fix ngăn orphan reply ở thao tác mới, không backfill dữ liệu orphan cũ.
   Mọi comment write trên cùng bài được serialize bằng row lock trong transaction.
 - Register hiện là trang chờ; chưa nối xác thực email, quên mật khẩu, OAuth.
-- **Ưu tiên backend:** thu hồi/rotation refresh token chưa đáng tin cậy, auth
-  integration fail cả baseline trước task. Frontend logout vẫn xóa trạng thái local;
-  cần hash toàn token/identifier riêng và revoke đúng record, kiểm thử replay/
-  concurrency trước production. Chưa tự sửa hoặc xóa hàng loạt token ở task này.
+- Refresh fix đã kiểm thử local; cần nhóm review/rollout chính sách re-login cookie
+  cũ và strict replay trước production. Access JWT vẫn stateless, không bị thu hồi
+  ngay cùng refresh token. Logout thiếu/sai cookie không xác định được phiên hiện
+  tại để revoke; logout-all cần access token hợp lệ vẫn có sẵn. Các client độc lập
+  cần phối hợp refresh, không có replay grace window. Không đổi password/email flows.
 - Hồ sơ chưa có editor avatar/cover hoặc profile mở rộng, version/ETag, autosave,
   lịch sử sửa hay realtime. Tab khác/bài/comment đã tải có thể giữ tên cũ đến khi
   đọc lại. Website giờ yêu cầu URL đầy đủ HTTP(S), bare domain/FTP trả 400.
@@ -224,7 +253,7 @@ nội dung/quyền/media/LIKE/comments của hai bài có sẵn.
   file `/uploads` hiện được serve tĩnh công khai. Không coi URL ảnh là tài nguyên
   đã được bảo vệ riêng tư; cần nhóm backend xử lý trước khi dùng ảnh nhạy cảm.
 - Chưa cấu hình production hosting/proxy/cookie/SMTP và chưa làm acceptance test
-  toàn hệ thống. `server` chưa có lệnh unit-test mặc định hoàn chỉnh.
+  toàn hệ thống. `server` có `test:auth:unit`; lệnh `npm test` mặc định vẫn là placeholder.
 
 ## 4. Cấu trúc thư mục hiện tại
 
@@ -253,17 +282,18 @@ matching-social-network/
 │   │   │   └── development/          Health check API
 │   │   ├── services/                 apiClient, api, mediaUrl
 │   │   └── App.jsx, App.css, index.css, main.jsx
-│   ├── scripts/                      authDemo, auth/feed/comments/profileIntegration
+│   ├── scripts/                      authDemo, auth/feed/comments/profile/refreshTokenIntegration
 │   ├── tests/                        apiClient/session/feed/comments/commentActions/postActions/profile tests, fixtures/
 │   ├── docs/                         FRONTEND_AUTH/FEED/COMMENTS/COMMENT_ACTIONS/POST_ACTIONS/PROFILE_EDIT.md
 │   └── README.md, .env.example, vite.config.js
 ├── server/
 │   ├── index.js                      Express, static uploads, routes, Socket.IO
 │   ├── modules/                      Các module nghiệp vụ backend
+│   │   └── account/services/         auth, refreshSession, settings và các service khác
 │   ├── database/migrations/          10 migration files
 │   ├── database/mock_data/           Script mock riêng của backend
 │   ├── config/, middlewares/, utils/, sockets/
-│   ├── tests/                        Kịch bản backend/stress
+│   ├── tests/                        token.helper.test.cjs, kịch bản backend/stress
 │   └── uploads/                      File runtime, không phải source frontend
 ├── docs/
 │   ├── backend_docs/, backend_todo/, DucPM88/
@@ -278,16 +308,16 @@ matching-social-network/
 
 ## 5. Các bước tiếp theo (Next Steps)
 
-1. **Ưu tiên lên plan fix auth với nhóm backend:** xử lý phát hiện refresh-token
-   revocation ở `AUTH_REFRESH_REVOKE_FINDING.md`; duyệt phạm vi/migration token trước
-   triển khai. Không coi logout/rotation an toàn production khi ca replay còn fail.
+1. **Review bản sửa auth với nhóm backend:** đọc `AUTH_REFRESH_TOKEN_FIX.md`, xác
+   nhận rollout cookie cũ cần re-login, strict replay và access JWT TTL. Bản sửa đã
+   pass local; chưa push/merge/deploy. Không có migration/reset token cần chạy.
 2. Task frontend tiếp theo đề xuất: avatar/ảnh bìa (API đang trả base64 nhưng
    frontend nhận URL), rồi hồ sơ mở rộng hoặc bạn bè/chat/dating theo ưu tiên được
    duyệt. Thống nhất storage/quyền media với backend; không gộp công việc AI.
 3. Có thể kiểm tra lại `/feed` bằng hai bài demo có sẵn; tạo bài mới cho sửa/xóa.
    Fixture PNG ở `client/tests/fixtures/feed-sample.png`; không sửa dữ liệu có sẵn
    để làm fixture. Lỗi mạng/race đã kiểm tra ở unit/integration, chưa cắt mạng thật ở browser.
-4. Khi muốn đưa code lên nhóm: review diff profile-edit so với `e63f20d`,
+4. Khi muốn đưa code lên nhóm: review diff refresh-token-fix so với `d926689`,
    xác định base PR với nhóm vì chuỗi nhánh đang kế thừa backend Đức; chỉ push/merge
    khi được yêu cầu. Không stage `ml/` hoặc CSV cùng frontend.
 

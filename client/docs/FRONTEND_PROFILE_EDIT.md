@@ -72,9 +72,10 @@ học vấn/sở thích và privacy chưa có editor trong task này.
 - Lỗi mạng/abort/race được mô phỏng trong unit tests; chưa cắt mạng thật ở browser.
   Chưa có version/ETag, lịch sử sửa, autosave hoặc đồng bộ realtime sang thiết bị
   khác. Bài/comment đã tải ở tab khác có thể giữ tên cũ đến khi đọc lại.
-- **Auth regression có lỗi backend sẵn có:** integration guest/login/restore/
+- **Phát hiện auth tại mốc profile (đã sửa ở task sau):** integration guest/login/restore/
   refresh pass, nhưng cookie trước logout vẫn được refresh (200 thay vì 401),
   tái hiện cả với session.js trước task. Không ghi toàn bộ auth integration là pass.
-  Xem [phát hiện và follow-up](../../docs/backend_docs/AUTH_REFRESH_REVOKE_FINDING.md).
+  Xem [phát hiện](../../docs/backend_docs/AUTH_REFRESH_REVOKE_FINDING.md) và
+  [bản sửa đã pass toàn bộ auth integration](../../docs/backend_docs/AUTH_REFRESH_TOKEN_FIX.md).
 
 Contract validation và compatibility: [PROFILE_FIELDS_FIX.md](../../docs/backend_docs/PROFILE_FIELDS_FIX.md).

@@ -2,7 +2,7 @@
 
 Mốc nền: `codex/frontend-setup`, tạo từ `DucPM88` tại commit `fd49bb7`, đã commit
 tại `f1a0667`. Auth ở `913c3a0`, feed ở `1908776`, comments ở `927f529`;
-mốc hiện tại: **`codex/frontend-profile-edit`**, kế thừa post-actions `e63f20d`.
+mốc hiện tại: **`codex/backend-refresh-token-fix`**, kế thừa profile-edit `d926689`.
 Giữ React + Vite + JavaScript, bổ sung React Router và CSS thuần. **Gần** là tên
 giao diện tạm, có thể đổi ở Brand, nội dung trang và metadata.
 
@@ -36,9 +36,10 @@ Không dùng mock feed hoặc giả lập đăng nhập thành công. Mốc comm
 bản sửa backend transaction/quyền và GET detail ở commit riêng `b694ba4`;
 migrations và phần AI giữ nguyên.
 Mốc post-actions có backend fix khóa update/delete riêng ở `4004f37`.
-Mốc profile có validation clear/date/URL ở `abaf087`. Kiểm tra auth bổ sung phát hiện
-backend chưa thu hồi refresh token đáng tin cậy; tái hiện với code trước task, xem
-[AUTH_REFRESH_REVOKE_FINDING.md](../docs/backend_docs/AUTH_REFRESH_REVOKE_FINDING.md).
+Mốc profile có validation clear/date/URL ở `abaf087`. Phát hiện refresh token từ mốc
+này đã được sửa bằng token v2, hash toàn token và transaction; auth integration hiện
+pass toàn bộ. **Refresh cookie cũ cần đăng nhập lại một lần**; không đổi dữ liệu hồ sơ.
+Chi tiết [AUTH_REFRESH_TOKEN_FIX.md](../docs/backend_docs/AUTH_REFRESH_TOKEN_FIX.md).
 
 ## Chạy local
 
@@ -204,8 +205,9 @@ Sửa/xóa bài và các ca rollback/race mở rộng của feed integration ở
 Chạy `npm.cmd run test:profile:integration` để kiểm tra cập nhật, clear field,
 identity và session sync với user tạm riêng. Luồng và giới hạn ở
 [FRONTEND_PROFILE_EDIT.md](docs/FRONTEND_PROFILE_EDIT.md).
-Auth integration hiện fail ca replay cookie sau logout (200, mong đợi 401), cả
-với session.js trước task; chưa sửa auth backend trong task hồ sơ.
+Auth integration đã pass lại ca replay cookie sau logout (401). Chạy
+`npm.cmd run test:refresh:integration` cho replay/races/settings/rollback bằng hai
+user tạm riêng; server có `npm.cmd run test:auth:unit` với 6 tests mới.
 
 Build ra `client/dist`. Proxy Vite chỉ dành cho development. Khi deploy cần cấu
 hình web server chuyển `/api`, `/uploads` đến backend và fallback route giao diện
@@ -213,29 +215,29 @@ như `/feed` về index.html; không fallback HTML cho API. Chưa cấu hình ho
 
 ## Git workflow
 
-Branch profile-edit kế thừa post-actions/comment-actions/comments/feed/auth/setup/backend Đức. Review task mới:
+Branch refresh-token-fix kế thừa profile-edit và chuỗi frontend/backend Đức. Review task mới:
 
 ```powershell
-git diff e63f20d -- client server PROJECT_STATUS.md docs/backend_docs/PROFILE_FIELDS_FIX.md docs/backend_docs/AUTH_REFRESH_REVOKE_FINDING.md
+git diff d926689 -- client server PROJECT_STATUS.md docs/backend_docs/AUTH_REFRESH_TOKEN_FIX.md docs/backend_docs/AUTH_REFRESH_REVOKE_FINDING.md
 git status --short
 ```
 
-Khi cần commit/push thủ công, chỉ stage frontend và tài liệu trạng thái:
+Task này có backend auth: stage đúng các file trong diff, kiểm tra trước khi commit/push.
+Ví dụ lệnh kiểm tra và push khi đã được nhóm thống nhất:
 
 ```powershell
-git add client PROJECT_STATUS.md docs/backend_docs/AUTH_REFRESH_REVOKE_FINDING.md
 git diff --cached --stat
-git commit -m "feat(frontend): edit basic profile and sync session"
-git push -u origin codex/frontend-profile-edit
+git push -u origin codex/backend-refresh-token-fix
 ```
 
 Không `git add .` vì `ml/` và CSV là công việc AI chưa commit. Các lệnh commit/push
 trên là hướng dẫn, không tự push. Nếu Đức chưa merge backend vào main, PR vào main
-sẽ mang theo các commit backend. PR profile-edit dựa trên frontend-post-actions chứa task mới;
+sẽ mang theo các commit backend. PR refresh-token-fix dựa trên frontend-profile-edit chứa task mới;
 thống nhất base với nhóm trước khi merge.
 
 Luồng login → `/account/me` → feed → đăng bài/LIKE/comment/reply → reload → logout đã triển khai.
-Ưu tiên tiếp theo: xử lý phát hiện thu hồi refresh token với nhóm backend trước
-khi dựa vào logout/rotation cho production. Sau đó avatar/ảnh bìa, hồ sơ mở rộng,
+Ưu tiên trước production: nhóm backend review bản sửa, strict replay policy và rollout
+đăng nhập lại cho cookie cũ; access JWT hiện có vẫn sống đến expiry. Task frontend
+tiếp theo đề xuất là avatar/ảnh bìa, hồ sơ mở rộng,
 bạn bè và chat theo phạm vi được duyệt. Chưa làm đăng ký/quên mật khẩu/OAuth,
 admin UI hoặc chia sẻ/lưu bài trên giao diện.
