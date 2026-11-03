@@ -8,6 +8,7 @@ import LoginPage from '../features/auth/LoginPage.jsx'
 import RequireAuth from '../features/auth/RequireAuth.jsx'
 import MyProfilePage from '../features/profile/MyProfilePage.jsx'
 import FeedPage from '../features/feed/FeedPage.jsx'
+import PostDetailPage from '../features/feed/PostDetailPage.jsx'
 import FriendsPage from '../features/friends/FriendsPage.jsx'
 import UserProfilePage from '../features/profile/UserProfilePage.jsx'
 import ConnectionPage from '../features/development/ConnectionPage.jsx'
@@ -27,6 +28,7 @@ export default function AppRoutes() {
           ))}
           <Route path="profile" element={<MyProfilePage />} />
           <Route path="feed" element={<FeedPage />} />
+          <Route path="posts/:postId" element={<PostDetailPage />} />
           <Route path="friends" element={<FriendsPage />} />
           <Route path="users/:userId" element={<UserProfilePage />} />
         </Route>

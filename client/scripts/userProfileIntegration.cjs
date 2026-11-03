@@ -135,7 +135,14 @@ async function main() {
     assert.equal(first.hasNext, true); assert.equal(second.hasNext, false);
     assert.notEqual(first.posts[0].post_id, second.posts[0].post_id);
     assert.deepEqual(new Set([...first.posts, ...second.posts].map(p => p.visibility)), new Set(['PUBLIC', 'FRIENDS']));
+    const { createPostDetailService } = await import('../src/features/feed/postDetailService.js');
+    const friendPost = [...first.posts, ...second.posts].find(p => p.visibility === 'FRIENDS');
+    const detail = createPostDetailService({ request: (...args) => a.session.request(...args) }, friendPost.post_id);
+    assert.equal((await detail.getFeed()).posts[0].post_id, friendPost.post_id);
+    const privatePost = (await ownTimeline.getFeed()).posts.find(p => p.visibility === 'PRIVATE');
+    await assert.rejects(createPostDetailService({ request: (...args) => a.session.request(...args) }, privatePost.post_id).getFeed(), { status: 404 });
     await unfriend(connected);
+    await assert.rejects(detail.getFeed(), { status: 404 });
     assert.deepEqual((await timeline.getFeed()).posts.map(p => p.visibility), ['PUBLIC']);
     await block(); await assert.rejects(timeline.getFeed(), { status: 404 }); await unblock();
     console.log('PASS: profile timelines preserve independent post privacy, own/private, friendship, pagination and block checks.');

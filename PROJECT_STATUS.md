@@ -1,6 +1,6 @@
 # PROJECT STATUS — Matching Social Network
 
-Cập nhật: **2026-11-04**. Đã triển khai **bài viết trên hồ sơ**; unit/integration pass, browser lượt này bị tắt.
+Cập nhật: **2026-11-04**. Đã triển khai **bài viết trên hồ sơ và trang chi tiết**; unit/integration pass, browser lượt này bị tắt.
 Đây là trạng thái workspace local, không phải xác nhận code đã được đẩy lên GitHub.
 
 ## 1. Mục tiêu & Tech Stack
@@ -127,6 +127,18 @@ của các module khác hoặc triển khai đầy đủ giao diện cho chúng.
 
 ## 3. Trạng thái hiện tại
 
+**Mốc hiện tại — post-detail:** nhánh `codex/frontend-post-detail` từ `27bc32c`
+(task profile-posts). Route `/posts/:postId`, link thời gian từ feed/timeline,
+login-return an toàn, quay về nguồn hợp lệ, bình luận tự mở, LIKE/sửa/xóa qua
+controller dùng chung, refresh/404 bỏ dữ liệu cũ. Thêm PostDetailPage,
+postDetailService, postPath và ba tests. **178 tests client**, lint/build pass;
+user-profile/feed/comments integration thật pass, fixture đã dọn. Chưa xác minh
+browser vì local browser use đang tắt. Chi tiết và checklist nghiệm thu UI:
+`client/docs/FRONTEND_PROFILE_POSTS_AND_DETAIL.md`. Không thay backend/schema/
+dependency; chưa push/merge. Task 1 local commit `27bc32c`; task 2 local commit
+có message `feat(frontend): open individual posts with comments`.
+
+
 **Mốc profile-posts (2026-11-04):** nhánh `codex/frontend-profile-posts` từ
 `f15392a`. Thêm `ProfilePosts`, `PostCollection`, `profilePostsService` và ba tests.
 Hồ sơ mình/thành viên có bài theo tác giả, page pagination/dedup, thích/bình luận/
@@ -136,7 +148,7 @@ xác nhận; refresh xóa nội dung cũ, 404 khi tải thêm xóa cả danh sá
 kiểm tra PUBLIC/FRIENDS/PRIVATE, self, pagination, accept/unfriend/block bằng ba
 fixture đã dọn. Không sửa backend/schema/dependency. Browser kiểm tra lượt này
 chưa thực hiện được vì local browser use bị tắt trong Work settings.
-Task kế tiếp đã duyệt: trang chi tiết bài viết. Chưa push/merge.
+Task trang chi tiết bài viết đã triển khai ở mốc trên. Chưa push/merge.
 
 
 **Mốc hiện tại — user profile:** branch `codex/frontend-user-profile` từ
@@ -299,7 +311,7 @@ Logout → xác nhận account/sid cookie → thu hồi row hiện tại → com
 
 | Kiểm tra | Kết quả |
 | --- | --- |
-| `npm.cmd test` trong client | **172/172 pass:** 7 transport, 23 auth, 22 feed/media/draft, 19 comments/feed races, 11 comment actions, 13 post actions, 15 profile/session sync, 12 profile-media/session/author, 15 profile-details, 18 friends, 17 user profile (route/DTO/permissions/mutation/races) |
+| `npm.cmd test` trong client | **178/178 pass:** 3 profile-posts + 3 post-detail mới; 7 transport, 23 auth, 22 feed/media/draft, 19 comments/feed races, 11 comment actions, 13 post actions, 15 profile/session sync, 12 profile-media/session/author, 15 profile-details, 18 friends, 17 user profile (route/DTO/permissions/mutation/races) |
 | `npm.cmd run lint` | Pass |
 | `npm.cmd run build` | Pass |
 | `npm.cmd run test:user-profile:integration` 2026-11-04 | Pass HTTP/DB thật: guest, PUBLIC/FRIENDS/PRIVATE/self, field null/omitted, no-store/no sensitive fields, block hai chiều/inactive/missing; 3 vòng mỗi read/accept, read/unfriend, read/block; frontend store/service kiểm tra quyền sau ghi. Cleanup scoped |
@@ -341,7 +353,7 @@ nội dung/quyền/media/LIKE/comments của hai bài có sẵn.
 
 ### Git và phạm vi
 
-- Nhánh hiện tại: **`codex/frontend-profile-posts`**, kế thừa `f15392a`, `6c6dda4`, `d8bd388`, `440ce88`, `8131c4d`, `d926689`, `e63f20d`, `2390d49` và comments/bố cục
+- Nhánh hiện tại: **`codex/frontend-post-detail`**, kế thừa `27bc32c`, `f15392a`, `6c6dda4`, `d8bd388`, `440ce88`, `8131c4d`, `d926689`, `e63f20d`, `2390d49` và comments/bố cục
   `bab30d8`, feed `1908776`, auth
   `913c3a0` và setup `f1a0667`.
 - Backend nền của Đức: `DucPM88` tại `fd49bb7`. `main` local vẫn tại `7dfa885`.
@@ -426,6 +438,7 @@ matching-social-network/
 │   │   │   ├── feed/                 FeedPage, PostComposer, PostCard
 │   │   │   │                         feedStore, draftStore, feedRuntime
 │   │   │   │                         postService, postValidation, feed.css
+│   │   │   │                         PostCollection, profilePostsService, PostDetailPage, postDetailService
 │   │   │   │                         PostActions, PostEditDialog, ImagePreview
 │   │   │   │                         postEditDrafts, postEditValidation, post-actions.css
 │   │   │   ├── comments/             CommentsSection, CommentItem, service/store/drafts/validation
@@ -436,13 +449,13 @@ matching-social-network/
 │   │   │   │                         profileMediaValidation/Drafts/Store
 │   │   │   │                         ProfileDetailsPanel, profile-details.css
 │   │   │   │                         profileDetailsValidation/Drafts/Service (dùng chung profileStore)
-│   │   │   │                         UserProfilePage, member-profile.css, ProfileCover
+│   │   │   │                         ProfilePosts, UserProfilePage, member-profile.css, ProfileCover
 │   │   │   │                         userProfileService/Store
 │   │   │   ├── friends/              FriendsPage, friends.css, friendsService/Store/Memory/Runtime
 │   │   │   │                         RelationshipControls, relationshipStore
 │   │   │   ├── home/                 Tổng quan, trang khung, 404
 │   │   │   └── development/          Health check API
-│   │   ├── services/                 apiClient, api, mediaUrl, currentAuthor, userProfilePath
+│   │   ├── services/                 apiClient, api, mediaUrl, currentAuthor, userProfilePath, postPath
 │   │   └── App.jsx, App.css, index.css, main.jsx
 │   ├── scripts/                      authDemo và scripts integration, gồm userProfileIntegration.cjs
 │   ├── tests/                        Tests theo feature, gồm userProfile.test.js, fixtures/
@@ -479,9 +492,9 @@ matching-social-network/
 1. **Review bản sửa auth với nhóm backend:** đọc `AUTH_REFRESH_TOKEN_FIX.md`, xác
    nhận rollout cookie cũ cần re-login, strict replay và access JWT TTL. Bản sửa đã
    pass local; chưa push/merge/deploy. Không có migration/reset token cần chạy.
-2. Task frontend kế tiếp đề xuất: danh sách bài viết trên hồ sơ của mình và thành
-   viên. Kiểm tra API theo tác giả, quyền của cả bài viết lẫn hồ sơ, block và cursor
-   trước khi lên plan để người dùng duyệt.
+2. Khi browser được bật lại, nghiệm thu desktop/mobile hai task theo checklist
+   `FRONTEND_PROFILE_POSTS_AND_DETAIL.md`. Task tiếp theo có thể là Thông báo,
+   tận dụng đường dẫn bài viết và hồ sơ đã có; cần lên plan để người dùng duyệt.
 3. Có thể kiểm tra lại `/feed` bằng hai bài demo có sẵn; tạo bài mới cho sửa/xóa.
    Fixture PNG ở `client/tests/fixtures/feed-sample.png`; không sửa dữ liệu có sẵn
    để làm fixture. Lỗi mạng/race đã kiểm tra ở unit/integration, chưa cắt mạng thật ở browser.

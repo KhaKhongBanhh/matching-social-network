@@ -49,7 +49,7 @@ function CommentForm({ draft, store, state, user, input }) {
   </form>
 }
 
-export default function CommentsSection({ postId, count, user, feedStore, children, actionError }) {
+export default function CommentsSection({ defaultOpen = false, postId, count, user, feedStore, children, actionError }) {
   const [store] = useState(() => createCommentStore(commentService, postId, {
     onCount: feedStore.setCommentCount, onUnavailable: feedStore.removeUnavailablePost,
   }))
@@ -58,7 +58,7 @@ export default function CommentsSection({ postId, count, user, feedStore, childr
   const busy = state.sending || Boolean(state.action)
   const input = useRef(null)
   const id = useId()
-  useEffect(() => { store.activate(); return () => store.dispose() }, [store])
+  useEffect(() => { store.activate(); if (defaultOpen && !store.getSnapshot().open) store.toggle(); return () => store.dispose() }, [store, defaultOpen])
   function reply(comment) {
     draft.set({ replyTo: { parentId: comment.parent_comment_id || comment.comment_id, name: comment.author?.full_name || 'Người dùng' } })
     input.current?.focus()

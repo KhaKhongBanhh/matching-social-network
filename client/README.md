@@ -2,11 +2,14 @@
 
 Mốc nền: `codex/frontend-setup`, tạo từ `DucPM88` tại commit `fd49bb7`, đã commit
 tại `f1a0667`. Auth ở `913c3a0`, feed ở `1908776`, comments ở `927f529`;
-mốc hiện tại: **`codex/frontend-user-profile`**, kế thừa Bạn bè `6c6dda4`.
+mốc hiện tại: **`codex/frontend-post-detail`**, kế thừa profile-posts `27bc32c` và user-profile `f15392a`.
 Giữ React + Vite + JavaScript, bổ sung React Router và CSS thuần. **Gần** là tên
 giao diện tạm, có thể đổi ở Brand, nội dung trang và metadata.
 
 ## Phạm vi
+
+- Bài viết phân trang trên hồ sơ mình/thành viên; `/posts/:postId` mở bằng thời gian
+  đăng, hỗ trợ login-return, bình luận và các thao tác bài hiện có.
 
 - Trang tổng quan, sidebar/header/footer, responsive desktop/mobile.
 - Điều hướng bằng URL, trang 404, title theo trang, skip link và focus nội dung.
@@ -202,7 +205,7 @@ npm.cmd test
 npm.cmd run build
 ```
 
-172 tests dùng Node test runner: 7 transport, 23 auth, 22 feed/draft/media,
+178 tests dùng Node test runner: 3 profile-posts, 3 post-detail, 7 transport, 23 auth, 22 feed/draft/media,
 19 comments/feed races, 11 comment actions, 13 post actions, 15 profile/session sync,
 12 profile media, 15 profile details, 18 friends, 17 user profile. Server có 5 tests ảnh qua
 `npm.cmd run test:profile-media:unit`, 4 validator qua `npm.cmd run test:profile-details:unit`.
@@ -271,7 +274,7 @@ thống nhất base với nhóm trước khi merge.
 Luồng login → `/account/me` → feed → đăng bài/LIKE/comment/reply → reload → logout đã triển khai.
 Ưu tiên trước production: nhóm backend review bản sửa, strict replay policy và rollout
 đăng nhập lại cho cookie cũ; access JWT hiện có vẫn sống đến expiry. Task frontend
-tiếp theo đề xuất là danh sách bài viết trên hồ sơ, sau khi review API lọc quyền
-và phân trang theo tác giả.
+kế tiếp: nghiệm thu browser cho timeline và post-detail khi Work settings bật lại
+local browser use. Xem [luồng và checklist](docs/FRONTEND_PROFILE_POSTS_AND_DETAIL.md).
 Chưa làm đăng ký/quên mật khẩu/OAuth,
 admin UI hoặc chia sẻ/lưu bài trên giao diện.
