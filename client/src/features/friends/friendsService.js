@@ -7,6 +7,14 @@ const invalid = () => new ApiError('Chưa xác nhận được dữ liệu bạn
 const userValid = user => validId(user?.user_id) && typeof user.full_name === 'string'
 const pending = status => ['REQUEST_SENT', 'REQUEST_RECEIVED'].includes(status)
 
+export function parseRelationship(data) {
+  if (!['NONE', 'FRIENDS', 'REQUEST_SENT', 'REQUEST_RECEIVED', 'SELF', 'BLOCKED'].includes(data?.status)) throw invalid()
+  const { status } = data
+  const key = pending(status) ? 'request_id' : status === 'FRIENDS' ? 'friendship_id' : status === 'BLOCKED' ? 'block_id' : null
+  if (key && !validId(data[key])) throw invalid()
+  return key ? { status, [key]: data[key] } : { status }
+}
+
 export function validateFriendFilters(tab, query, sort) {
   if (!Object.hasOwn(FRIEND_TABS, tab) || typeof query !== 'string' || Array.from(query.trim()).length > (tab === 'search' ? 200 : 100)
     || !['recent', 'name'].includes(sort)) throw new ApiError('Từ khóa hoặc cách sắp xếp không hợp lệ.', { status: 400 })
@@ -47,9 +55,7 @@ export function createFriendsService(api, viewerId) {
     },
     async status(targetId, { signal } = {}) {
       const data = (await request(`friends/status/${encodeURIComponent(targetId)}`, { signal }))?.data
-      if (!['NONE', 'FRIENDS', 'REQUEST_SENT', 'REQUEST_RECEIVED', 'SELF', 'BLOCKED'].includes(data?.status)
-        || (pending(data.status) && !validId(data.request_id)) || (data.status === 'FRIENDS' && !validId(data.friendship_id))) throw invalid()
-      return data
+      return parseRelationship(data)
     },
     async mutate(action, targetId, relationship, { signal } = {}) {
       if (!validId(targetId) || targetId === viewerId || !Object.hasOwn(ACTION_STATUS, action) || relationship?.status !== ACTION_STATUS[action]) {

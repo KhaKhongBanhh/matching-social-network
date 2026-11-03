@@ -37,3 +37,5 @@ giới hạn của `FRIEND_ACTIONS_FIX.md`.
 identity/no-store, ba mức privacy/self, đúng field null/omitted, không có field
 nhạy cảm, block hai chiều/inactive/missing, 3 vòng mỗi read/accept, read/unfriend,
 read/block. Cleanup chỉ các account và quan hệ fixture của lần chạy.
+
+Luồng giao diện và cách chạy kiểm thử: [Frontend user profile](../../client/docs/FRONTEND_USER_PROFILE.md).

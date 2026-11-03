@@ -1,6 +1,6 @@
 # PROJECT STATUS — Matching Social Network
 
-Cập nhật: **2026-11-04**. Đang triển khai **xem hồ sơ người khác**; API privacy/quan hệ đã kiểm thử, frontend đang làm.
+Cập nhật: **2026-11-04**. Đã hoàn thành và kiểm thử local **xem hồ sơ thành viên**.
 Đây là trạng thái workspace local, không phải xác nhận code đã được đẩy lên GitHub.
 
 ## 1. Mục tiêu & Tech Stack
@@ -74,6 +74,12 @@ Các mục dưới đây đã được kiểm tra trong quá trình phát triể
   PENDING/block, không tạo duplicate mới qua service, notification sau commit.
   Bài FRIENDS-only được phép sau accept và 404 sau unfriend; quay từ Bạn bè về
   feed tạo store mới/tải lại quyền từ server theo lifecycle hiện có.
+- **Hồ sơ thành viên:** `/users/:userId` mở từ tên/avatar ở Bạn bè, Tìm người,
+  bài viết và bình luận. Đăng nhập xong quay lại URL hồ sơ hợp lệ; ID của mình
+  chuyển về `/profile`. Trang chỉ đọc hiển thị theo quyền PUBLIC/FRIENDS/PRIVATE;
+  email/phone không trả về, block hai chiều/inactive/missing dùng 404 chung.
+  Các thao tác quan hệ dùng chung với Bạn bè và tải lại quyền sau xác nhận.
+  Không giữ chi tiết cũ lúc làm mới hoặc khi quyền chưa xác nhận.
 - **Bảng tin thật:** lấy bài từ backend, trạng thái loading/rỗng/lỗi/thử lại,
   làm mới, phân trang cursor và loại ID trùng khi tải thêm.
 - **Đăng bài:** chữ hoặc ảnh hoặc cả hai; quyền Công khai/Bạn bè/Chỉ mình tôi;
@@ -121,16 +127,22 @@ của các module khác hoặc triển khai đầy đủ giao diện cho chúng.
 
 ## 3. Trạng thái hiện tại
 
-**Task đang làm — user profile:** branch `codex/frontend-user-profile` từ
-`6c6dda4`. API hồ sơ thêm visibility và relationship cùng snapshot, no-store,
-check active và 404 chung cho chặn hai chiều/inactive/missing. Dùng chung khóa User
-với bạn bè, không trả email/phone/role/password. Integration local pass ba mức
-privacy/self, 3 vòng mỗi read/accept/unfriend/block và cleanup ba user fixture.
-Không migration/dependency mới. Chi tiết `docs/backend_docs/USER_PROFILE_VIEW_API.md`.
-Route/UI/link/relationship controls và browser đang làm.
+**Mốc hiện tại — user profile:** branch `codex/frontend-user-profile` từ
+`6c6dda4`. Backend `5dd8274` đọc visibility/relationship cùng transaction,
+dùng chung khóa User với Bạn bè; API `no-store`, 404 chung khi block hai chiều/
+inactive/missing, không trả email/phone/role/password. Frontend lưu commit riêng:
+route bảo vệ, link tên/avatar, hồ sơ chỉ đọc theo quyền, điều khiển quan hệ dùng
+chung và đọc lại sau ghi. Không migration/dependency mới. Chưa push/merge/deploy.
+Đã pass **172 client tests** (17 mới), lint/build, **15 backend tests**, profile
+integration thật và hồi quy friends/feed/auth/profile-details. Browser desktop
+1280×900 và mobile 390×844 đã kiểm tra login/reload/self redirect, các liên kết,
+đủ năm thao tác quan hệ, quyền thay đổi sau accept/unfriend, PRIVATE và block.
+Đã reset viewport, logout và dọn đúng ba tài khoản, bài/bình luận/ảnh thử; dữ liệu
+demo giữ nguyên. Chi tiết `client/docs/FRONTEND_USER_PROFILE.md` và
+`docs/backend_docs/USER_PROFILE_VIEW_API.md`.
 
 **Mốc trước — friends:** branch `codex/frontend-friends` từ `d8bd388`.
-Backend fix `3738335`, frontend lưu commit riêng. Tái hiện 2 lời mời khi gửi đồng
+Backend fix `3738335`, frontend `6c6dda4`. Tái hiện 2 lời mời khi gửi đồng
 thời trước sửa; sau sửa chỉ 1, transaction giữ request/friendship/block nhất quán.
 Trang bốn tab với filter/sort/pagination, lifecycle lời mời, confirm unfriend,
 preflight/status reconcile và cờ lỗi mạng RAM đã hoàn thành. Không migration/
@@ -263,6 +275,8 @@ Details chưa rõ kết quả → GET account/me → xác nhận và thay draft 
 Gửi/accept/reject/cancel/unfriend → GET status → kiểm tra ID/quyền → write → xác nhận → reset các tab/tải trang 1
 Quan hệ chưa rõ → cờ RAM theo viewer/target → GET status trước khi ghi tiếp; không replay write
 Quay về /feed → controller mới → server áp dụng quyền FRIENDS hiện tại
+Tên/avatar → /users/:userId → RequireAuth → profile GET → quyền + quan hệ + DTO
+Quan hệ trên hồ sơ → chung preflight/write với Bạn bè → GET hồ sơ → hiện/ẩn chi tiết
 Login → sid/jti v2 → lưu SHA-256 toàn token → commit → HttpOnly cookie
 Refresh → verify + khóa account/session → rotate digest tại row cũ → commit → cookie mới
 Replay token cũ → commit thu hồi phiên sid → 401 (phiên khác giữ nguyên)
@@ -273,9 +287,11 @@ Logout → xác nhận account/sid cookie → thu hồi row hiện tại → com
 
 | Kiểm tra | Kết quả |
 | --- | --- |
-| `npm.cmd test` trong client | **155/155 pass:** 7 transport, 23 auth, 22 feed/media/draft, 19 comments/feed races, 11 comment actions, 13 post actions, 15 profile/session sync, 12 profile-media/session/author, 15 profile-details, 18 friends contract/state/races/session tests |
+| `npm.cmd test` trong client | **172/172 pass:** 7 transport, 23 auth, 22 feed/media/draft, 19 comments/feed races, 11 comment actions, 13 post actions, 15 profile/session sync, 12 profile-media/session/author, 15 profile-details, 18 friends, 17 user profile (route/DTO/permissions/mutation/races) |
 | `npm.cmd run lint` | Pass |
 | `npm.cmd run build` | Pass |
+| `npm.cmd run test:user-profile:integration` 2026-11-04 | Pass HTTP/DB thật: guest, PUBLIC/FRIENDS/PRIVATE/self, field null/omitted, no-store/no sensitive fields, block hai chiều/inactive/missing; 3 vòng mỗi read/accept, read/unfriend, read/block; frontend store/service kiểm tra quyền sau ghi. Cleanup scoped |
+| Browser user-profile 2026-11-04 | Pass login quay lại đúng URL, reload, self redirect, link từ Bạn bè/Tìm người/bài/bình luận, avatar/cover tải được, đủ năm thao tác quan hệ, quyền hiện/ẩn và 404 chung khi block. Desktop 1280×900/mobile 390×844, Giữ lại/focus và không tràn ngang. Logout, reset viewport và dọn fixture |
 | `npm.cmd run test:friends:integration` 2026-11-04 | Pass HTTP/DB thật: lifecycle/search/pagination/guest/sender/receiver/outsider; FRIENDS-only post trước/sau accept/unfriend; 3 vòng mỗi 6 nhóm races, inactive/blocked, forced send/accept rollback + notify chỉ sau commit; frontend service/store. Cleanup scoped ba user/run |
 | Browser friends 2026-11-04 | Pass bốn tab, accept/reject/send/cancel/unfriend, reload giữ trạng thái, tìm theo tên/username/Enter, friend name filter/sort/no-results, dialog Giữ lại/focus opener/fallback h1. Desktop 1280×900, mobile 390×844 page 375/card 335/dialog 337 không tràn ngang; không warn/error. Reset viewport/logout/dọn đúng ba fixture |
 | Auth/feed regression 2026-11-04 | Pass lại auth login/restore/shared refresh/logout/replay 401 và feed visibility/media/LIKE/post-actions/rollback/races. Auth test đọc tên/avatar demo hiện tại từ DB thay hằng seed cũ, giữ nguyên hồ sơ đã chỉnh sửa |
@@ -313,7 +329,7 @@ nội dung/quyền/media/LIKE/comments của hai bài có sẵn.
 
 ### Git và phạm vi
 
-- Nhánh hiện tại: **`codex/frontend-friends`**, kế thừa `d8bd388`, `440ce88`, `8131c4d`, `d926689`, `e63f20d`, `2390d49` và comments/bố cục
+- Nhánh hiện tại: **`codex/frontend-user-profile`**, kế thừa `6c6dda4`, `d8bd388`, `440ce88`, `8131c4d`, `d926689`, `e63f20d`, `2390d49` và comments/bố cục
   `bab30d8`, feed `1908776`, auth
   `913c3a0` và setup `f1a0667`.
 - Backend nền của Đức: `DucPM88` tại `fd49bb7`. `main` local vẫn tại `7dfa885`.
@@ -321,10 +337,11 @@ nội dung/quyền/media/LIKE/comments của hai bài có sẵn.
   frontend ở `2390d49`; post-actions backend `4004f37`, frontend `e63f20d`;
   profile validation backend `abaf087`, frontend `d926689`; refresh-token-fix `8131c4d`.
   Profile-media backend `722efeb`, frontend `440ce88`; profile-details backend `b7c3fd8`, frontend `d8bd388`.
-  Friends backend `3738335`; xem frontend commit bằng `git log -1` sau commit task này.
+  Friends backend `3738335`, frontend `6c6dda4`; user-profile backend `5dd8274`,
+  frontend là commit `feat(frontend): view member profiles and manage relationships`.
   **Chưa push và chưa merge vào main.** Chưa kiểm tra remote mới trong lượt này.
-- Task hiện tại thêm trang Bạn bè/lời mời/tìm người, transaction backend, kiểm thử/
-  tài liệu và sửa giả định seed cũ trong auth test; không sửa migrations/dependencies.
+- Task hiện tại thêm trang hồ sơ thành viên, liên kết điều hướng, thao tác quan hệ
+  dùng chung, API đọc quyền, kiểm thử và tài liệu; không sửa migrations/dependencies.
   `ml/` và `docs/Speed Dating Data.csv` vẫn là
   công việc AI chưa commit, không đưa vào commit frontend.
 - AI đã có code/artifacts/report Phase 1 và Phase 2 trong workspace. Chưa chạy lại
@@ -359,11 +376,13 @@ nội dung/quyền/media/LIKE/comments của hai bài có sẵn.
   giữa tự động, chưa có kéo chỉnh vùng crop; nhiều thiết bị ghi dùng commit cuối.
   Ảnh legacy base64 không tự migrate, có thể thay/gỡ và có fallback URL lỗi.
   Dọn ảnh sau commit là best-effort; cần policy dọn orphan khi storage/process lỗi.
-- Bạn bè chưa có realtime/cross-tab sync, màn hình block/unblock, lời nhắn tùy
-  chỉnh khi gửi hoặc trang hồ sơ người khác. Search dùng thứ tự API, chưa AI ranking.
+- Bạn bè chưa có realtime/cross-tab sync, màn hình block/unblock hoặc lời nhắn tùy
+  chỉnh khi gửi. Search dùng thứ tự API, chưa AI ranking.
   Offset có thể dịch khi người khác ghi; đã dedup/reset sau mutation và có Làm mới.
   Khóa User serialize cả các cặp khác chung user; chưa có unique DB constraint mới
   hoặc cleanup duplicate legacy, writer trực tiếp ngoài service không được bảo vệ.
+- Hồ sơ thành viên chưa có danh sách bài viết. Quyền lấy tại thời điểm API đọc;
+  thay đổi từ tab/thiết bị khác cần làm mới. URL ảnh `/uploads` đã biết vẫn công khai.
 - Tin nhắn, hẹn hò, tìm kiếm tổng hợp và thông báo hiện là trang khung.
 - Draft mất khi reload/đóng tab; không lưu vào localStorage hoặc server.
 - Backend chưa có idempotency key cho tạo bài/bình luận: khi mất response, kiểm
@@ -389,7 +408,7 @@ matching-social-network/
 │   ├── src/
 │   │   ├── app/                      Routes, navigation, title/focus
 │   │   ├── layouts/                  AppLayout, AuthLayout
-│   │   ├── components/ui/            Brand, Button, Icon, Avatar
+│   │   ├── components/ui/            Brand, Button, Icon, Avatar, UserProfileLink
 │   │   ├── features/
 │   │   │   ├── auth/                 Login, provider/session, guard, logout
 │   │   │   ├── feed/                 FeedPage, PostComposer, PostCard
@@ -405,14 +424,17 @@ matching-social-network/
 │   │   │   │                         profileMediaValidation/Drafts/Store
 │   │   │   │                         ProfileDetailsPanel, profile-details.css
 │   │   │   │                         profileDetailsValidation/Drafts/Service (dùng chung profileStore)
+│   │   │   │                         UserProfilePage, member-profile.css, ProfileCover
+│   │   │   │                         userProfileService/Store
 │   │   │   ├── friends/              FriendsPage, friends.css, friendsService/Store/Memory/Runtime
+│   │   │   │                         RelationshipControls, relationshipStore
 │   │   │   ├── home/                 Tổng quan, trang khung, 404
 │   │   │   └── development/          Health check API
-│   │   ├── services/                 apiClient, api, mediaUrl, currentAuthor
+│   │   ├── services/                 apiClient, api, mediaUrl, currentAuthor, userProfilePath
 │   │   └── App.jsx, App.css, index.css, main.jsx
-│   ├── scripts/                      authDemo, auth/feed/comments/profile/refreshToken/profileMedia/profileDetails/friendsIntegration
-│   ├── tests/                        apiClient/session/feed/comments/commentActions/postActions/profile/profileMedia/profileDetails/friends tests, fixtures/
-│   ├── docs/                         FRONTEND_AUTH/FEED/COMMENTS/COMMENT_ACTIONS/POST_ACTIONS/PROFILE_EDIT/PROFILE_MEDIA/PROFILE_DETAILS/FRIENDS.md
+│   ├── scripts/                      authDemo và scripts integration, gồm userProfileIntegration.cjs
+│   ├── tests/                        Tests theo feature, gồm userProfile.test.js, fixtures/
+│   ├── docs/                         Hướng dẫn theo feature, gồm FRONTEND_USER_PROFILE.md
 │   └── README.md, .env.example, vite.config.js
 ├── server/
 │   ├── index.js                      Express, static uploads, routes, Socket.IO
@@ -420,7 +442,7 @@ matching-social-network/
 │   │   ├── account/
 │   │   │   ├── services/             auth, refreshSession, settings, profileMedia và service khác
 │   │   │   └── helpers/              profileImage.helper.js: validation, decode/crop, owned path
-│   │   ├── friend/services/          friend.service.js: transaction/khóa cặp, status, lists
+│   │   ├── friend/                   friend.service.js, friend.helper.js: khóa cặp, đọc quan hệ, lists
 │   │   └── search/services/          search.service.js: user search + stable ID tie-break
 │   ├── database/migrations/          10 migration files
 │   ├── database/mock_data/           Script mock riêng của backend
@@ -445,15 +467,16 @@ matching-social-network/
 1. **Review bản sửa auth với nhóm backend:** đọc `AUTH_REFRESH_TOKEN_FIX.md`, xác
    nhận rollout cookie cũ cần re-login, strict replay và access JWT TTL. Bản sửa đã
    pass local; chưa push/merge/deploy. Không có migration/reset token cần chạy.
-2. Task frontend kế tiếp đề xuất: xem hồ sơ người khác từ bạn bè/bảng tin. Đối
-   chiếu privacy/block API rồi lên plan để người dùng duyệt. Bạn bè đã hoàn thành,
-   xem luồng/giới hạn ở `client/docs/FRONTEND_FRIENDS.md`.
+2. Task frontend kế tiếp đề xuất: danh sách bài viết trên hồ sơ của mình và thành
+   viên. Kiểm tra API theo tác giả, quyền của cả bài viết lẫn hồ sơ, block và cursor
+   trước khi lên plan để người dùng duyệt.
 3. Có thể kiểm tra lại `/feed` bằng hai bài demo có sẵn; tạo bài mới cho sửa/xóa.
    Fixture PNG ở `client/tests/fixtures/feed-sample.png`; không sửa dữ liệu có sẵn
    để làm fixture. Lỗi mạng/race đã kiểm tra ở unit/integration, chưa cắt mạng thật ở browser.
 4. Trước production, review dependency advisories và cách phục vụ ảnh công khai/
    lưu trữ/dọn orphan với nhóm backend; chưa có thay đổi hosting hoặc nâng cấp tự động.
-5. Khi muốn đưa code lên nhóm: review friends so với `d8bd388` (backend lock/read
+5. Khi muốn đưa code lên nhóm: review user-profile so với `6c6dda4` (hợp đồng ở
+   `USER_PROFILE_VIEW_API.md`), friends so với `d8bd388` (backend lock/read
    contract ở `FRIEND_ACTIONS_FIX.md`), profile-details so với `440ce88`,
    profile-media so với `8131c4d` và
    refresh-token-fix so với `d926689`,

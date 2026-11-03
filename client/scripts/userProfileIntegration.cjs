@@ -106,6 +106,23 @@ async function main() {
       verify(await get(), false, true, 'NONE');
     }
     console.log('PASS: 3 rounds each of profile read vs accept, unfriend and block; relationship and visibility agree in every snapshot.');
+    const { createUserProfileService } = await import('../src/features/profile/userProfileService.js');
+    const { createUserProfileStore } = await import('../src/features/profile/userProfileStore.js');
+    const { createFriendsService } = await import('../src/features/friends/friendsService.js');
+    const { createFriendsMemory } = await import('../src/features/friends/friendsMemory.js');
+    await send();
+    const store = createUserProfileStore(createUserProfileService(a.session), createFriendsService(a.session, a.userId), createFriendsMemory().forUser(a.userId), b.userId);
+    try {
+      await store.start(); assert.equal(store.getSnapshot().profile.visibility.can_view_details, false);
+      await store.act('accept', store.getSnapshot().profile.relationship); await store.reload();
+      assert.equal(store.getSnapshot().profile.visibility.can_view_details, true);
+      assert.equal(store.getSnapshot().profile.profile.education, 'Học vấn thử');
+      await store.act('unfriend', store.getSnapshot().profile.relationship); await store.reload();
+      assert.equal(store.getSnapshot().profile.visibility.can_view_details, false);
+      assert.equal(Object.hasOwn(store.getSnapshot().profile, 'cover_url'), false);
+      await privacy('PRIVATE'); await store.reload(); assert.equal(Object.hasOwn(store.getSnapshot().profile, 'bio'), false);
+    } finally { store.dispose(); }
+    console.log('PASS: frontend service/store load authorized profile, accept/unfriend refresh details, and discard hidden fields.');
   } finally {
     try {
       for (const session of sessions) await session.logout();

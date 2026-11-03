@@ -11,7 +11,7 @@
 .comments-order { font-size: 10px; color: #89917e; margin: 6px 0 18px; }
 .comment-thread + .comment-thread { margin-top: 17px; }
 .comment-item { display: flex; align-items: start; gap: 10px; min-width: 0; }
-.comment-item > .avatar, .comment-form > .avatar { width: 32px; height: 32px; flex-shrink: 0; font-size: 10px; }
+.comment-item > .avatar, .comment-item > .user-profile-avatar-link > .avatar, .comment-form > .avatar { width: 32px; height: 32px; flex-shrink: 0; font-size: 10px; }
 .comment-body { flex: 1; min-width: 0; }
 .comment-bubble { background: #f4f6f0; border-radius: 0 11px 11px; padding: 12px 14px; }
 .comment-bubble h4 { font-size: 12px; font-weight: 650; margin-bottom: 5px; overflow-wrap: anywhere; }

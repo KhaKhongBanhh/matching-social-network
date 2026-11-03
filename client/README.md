@@ -2,7 +2,7 @@
 
 Mốc nền: `codex/frontend-setup`, tạo từ `DucPM88` tại commit `fd49bb7`, đã commit
 tại `f1a0667`. Auth ở `913c3a0`, feed ở `1908776`, comments ở `927f529`;
-mốc hiện tại: **`codex/frontend-friends`**, kế thừa profile details `d8bd388`.
+mốc hiện tại: **`codex/frontend-user-profile`**, kế thừa Bạn bè `6c6dda4`.
 Giữ React + Vite + JavaScript, bổ sung React Router và CSS thuần. **Gần** là tên
 giao diện tạm, có thể đổi ở Brand, nội dung trang và metadata.
 
@@ -13,6 +13,8 @@ giao diện tạm, có thể đổi ở Brand, nội dung trang và metadata.
 - Trang khung: tin nhắn, hẹn hò, tìm kiếm tổng hợp, thông báo.
 - `/friends`: bạn bè/nhận/gửi/tìm người, lọc/sắp xếp/phân trang, gửi/accept/reject/
   cancel/unfriend confirm; GET preflight, giữ cờ khi ghi chưa rõ, tách theo tài khoản.
+- `/users/:userId`: hồ sơ chỉ đọc theo quyền, mở từ Bạn bè/tìm người/bài viết/bình
+  luận, dùng chung nút quan hệ. Xem chính mình chuyển về `/profile`.
 - `/feed`: bảng tin thật, phân trang cursor, đăng chữ/ảnh với ba quyền xem,
   preview/gỡ ảnh, validation và LIKE/bỏ LIKE từ API; loading/rỗng/lỗi/thử lại.
 - Bình luận dưới bài: mở/thu gọn, tải thêm, gửi và trả lời hai cấp, validation
@@ -52,6 +54,8 @@ Details validation ở `b7c3fd8`: type/trim/null/Unicode limits và interests no
 dedup, response có user_id. Không migration/dependency mới.
 Friends backend `3738335` dùng transaction/khóa user ổn định cho chuyển trạng thái,
 status reconciliation và block races; không migration/dependency mới.
+API xem hồ sơ ở `5dd8274`: đọc quyền và quan hệ cùng transaction, không trả
+email/phone; 404 chung cho hồ sơ bị chặn, inactive hoặc không tồn tại.
 
 ## Chạy local
 
@@ -141,19 +145,20 @@ src/
 ├── layouts/
 │   ├── AppLayout.jsx             Sidebar/header/Outlet/footer
 │   └── AuthLayout.jsx            Bố cục tính năng tài khoản
-├── components/ui/                Brand, Icon, Button, Avatar dùng chung
+├── components/ui/                Brand, Icon, Button, Avatar, UserProfileLink
 ├── features/
 │   ├── home/                     Tổng quan, trang khung, 404
 │   ├── auth/                     Form login, session store, provider, route guard
 │   ├── feed/                     FeedPage, composer/card, service/store/draft/validation
 │   ├── comments/                 Panel, form, replies, service/store/drafts/validation
-│   ├── profile/                  Xem/sửa hồ sơ, avatar/cover, service/store/draft/validation
-│   ├── friends/                  Bốn tab Bạn bè, service/store/memory/runtime, confirm và CSS
+│   ├── profile/                  Hồ sơ mình/thành viên, avatar/cover, service/store/draft/validation
+│   ├── friends/                  Bốn tab, store/memory và thao tác quan hệ dùng chung
 │   └── development/              Trang và service health check
 ├── services/
 │   ├── apiClient.js              Transport độc lập, có unit tests
 │   ├── api.js                    Auth session singleton + client dùng chung
 │   ├── mediaUrl.js               Resolve URL media dùng chung với avatar
+│   ├── userProfilePath.js        Kiểm tra ID và tạo đường dẫn hồ sơ an toàn
 │   └── currentAuthor.js          Tên/avatar của chính mình từ session hiện tại
 ├── index.css                     Reset, font, màu chung
 └── App.css                       Layout và style responsive
@@ -197,9 +202,9 @@ npm.cmd test
 npm.cmd run build
 ```
 
-155 tests dùng Node test runner: 7 transport, 23 auth, 22 feed/draft/media,
+172 tests dùng Node test runner: 7 transport, 23 auth, 22 feed/draft/media,
 19 comments/feed races, 11 comment actions, 13 post actions, 15 profile/session sync,
-12 profile media, 15 profile details, 18 friends. Server có 5 tests ảnh qua
+12 profile media, 15 profile details, 18 friends, 17 user profile. Server có 5 tests ảnh qua
 `npm.cmd run test:profile-media:unit`, 4 validator qua `npm.cmd run test:profile-details:unit`.
 Kiểm thử thật: chạy `npm.cmd run demo:auth`, rồi `npm.cmd run test:auth:integration`
 với backend đang bật. Hướng dẫn tài khoản demo local, các thao tác và kết quả trong
@@ -233,6 +238,9 @@ Chạy `npm.cmd run test:friends:integration` để kiểm tra lifecycle/quyền
 rollback, FRIENDS-only posts và frontend service/store bằng ba user tạm riêng.
 Hướng dẫn ở [FRONTEND_FRIENDS.md](docs/FRONTEND_FRIENDS.md). Auth integration đọc
 tên/avatar demo hiện tại trong DB để không đòi reset hồ sơ đã chỉnh sửa.
+Chạy `npm.cmd run test:user-profile:integration` để kiểm tra privacy/block và
+tải lại quyền sau thao tác quan hệ với API/DB thật. Xem luồng, file và kết quả
+browser ở [FRONTEND_USER_PROFILE.md](docs/FRONTEND_USER_PROFILE.md).
 
 Build ra `client/dist`. Proxy Vite chỉ dành cho development. Khi deploy cần cấu
 hình web server chuyển `/api`, `/uploads` đến backend và fallback route giao diện
@@ -240,10 +248,10 @@ như `/feed` về index.html; không fallback HTML cho API. Chưa cấu hình ho
 
 ## Git workflow
 
-Branch friends kế thừa profile-details và chuỗi frontend/backend Đức. Review task mới:
+Branch user-profile kế thừa friends và chuỗi frontend/backend Đức. Review task mới:
 
 ```powershell
-git diff d8bd388 -- client server PROJECT_STATUS.md docs/backend_docs/FRIEND_ACTIONS_FIX.md
+git diff 6c6dda4 -- client server PROJECT_STATUS.md docs/backend_docs/USER_PROFILE_VIEW_API.md
 git status --short
 ```
 
@@ -252,18 +260,18 @@ Ví dụ lệnh kiểm tra và push khi đã được nhóm thống nhất:
 
 ```powershell
 git diff --cached --stat
-git push -u origin codex/frontend-friends
+git push -u origin codex/frontend-user-profile
 ```
 
 Không `git add .` vì `ml/` và CSV là công việc AI chưa commit. Các lệnh commit/push
 trên là hướng dẫn, không tự push. Nếu Đức chưa merge backend vào main, PR vào main
-sẽ mang theo các commit backend. PR friends dựa trên frontend-profile-details chứa task mới;
+sẽ mang theo các commit backend. PR user-profile dựa trên frontend-friends chứa task mới;
 thống nhất base với nhóm trước khi merge.
 
 Luồng login → `/account/me` → feed → đăng bài/LIKE/comment/reply → reload → logout đã triển khai.
 Ưu tiên trước production: nhóm backend review bản sửa, strict replay policy và rollout
 đăng nhập lại cho cookie cũ; access JWT hiện có vẫn sống đến expiry. Task frontend
-tiếp theo đề xuất là xem hồ sơ người khác từ bạn bè/bảng tin, sau khi đối chiếu
-privacy API và duyệt plan.
+tiếp theo đề xuất là danh sách bài viết trên hồ sơ, sau khi review API lọc quyền
+và phân trang theo tác giả.
 Chưa làm đăng ký/quên mật khẩu/OAuth,
 admin UI hoặc chia sẻ/lưu bài trên giao diện.

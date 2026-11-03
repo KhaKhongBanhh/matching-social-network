@@ -1,0 +1,30 @@
+.member-intro { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.member-intro .text-link { margin-top: 9px; font-size: 12px; }
+.member-intro .button { font-size: 12px; flex-shrink: 0; }
+.member-page .my-profile-card { margin-top: 23px; }
+.member-heading { display: flex; align-items: center; gap: 18px; }
+.member-heading > div { min-width: 0; }
+.member-heading .avatar { width: 85px; height: 85px; flex-shrink: 0; font-size: 26px; }
+.member-heading h1 { font-size: clamp(23px, 4vw, 33px); line-height: 1.18; overflow-wrap: anywhere; }
+.member-username, .member-relationship, .member-muted { color: var(--muted); font-size: 12px; margin-top: 8px; overflow-wrap: anywhere; }
+.member-relationship { color: #5d744a; }
+.member-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+.member-actions .button, .member-state-actions .button { font-size: 12px; }
+.member-bio { border-top: 1px solid var(--line); padding-top: 19px; margin-top: 23px; }
+.member-bio h2, .member-details h2, .member-limited h2 { font-size: 17px; font-weight: 600; }
+.member-bio p, .member-limited p, .member-state > p { color: var(--muted); font-size: 13px; line-height: 1.8; margin-top: 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.member-details .profile-fields { margin-top: 19px; }
+.member-details dd { white-space: pre-wrap; overflow-wrap: anywhere; }
+.member-details .profile-interests li { max-width: 100%; overflow-wrap: anywhere; }
+.member-limited { display: flex; align-items: flex-start; gap: 14px; }
+.member-limited > svg { flex-shrink: 0; color: #748b61; }
+.member-state { text-align: center; color: #607451; }
+.member-state h1 { margin-top: 15px; font-size: 22px; }
+.member-state-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 9px; margin-top: 20px; }
+@media (max-width: 600px) {
+  .member-heading { gap: 13px; }
+  .member-heading .avatar { width: 59px; height: 59px; font-size: 19px; }
+  .member-intro { flex-wrap: wrap; }
+  .member-intro .button { min-height: 38px; padding: 9px 12px; }
+  .member-actions .button { min-height: 39px; padding: 9px 12px; }
+}

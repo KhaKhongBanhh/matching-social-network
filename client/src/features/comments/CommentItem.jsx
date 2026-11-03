@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import Avatar from '../../components/ui/Avatar.jsx'
+import UserProfileLink from '../../components/ui/UserProfileLink.jsx'
 import Button from '../../components/ui/Button.jsx'
 import Icon from '../../components/ui/Icon.jsx'
 import { commentLength, validateComment } from './commentValidation.js'
@@ -63,10 +64,10 @@ export default function CommentItem({ comment, onReply, user, store, state, draf
   const run = work => { void work().catch(() => {}) }
 
   return <article className="comment-item" aria-label={`Bình luận của ${name}`}>
-    <Avatar name={name} url={author.avatar_url} />
+    <UserProfileLink userId={comment.user_id} viewerId={user.user_id} className="user-profile-avatar-link" aria-label={`Xem hồ sơ ${name}`}><Avatar name={name} url={author.avatar_url} /></UserProfileLink>
     <div className="comment-body">
       <div className="comment-bubble">
-        <div className="comment-author-row"><h4>{name}</h4>{own && <details ref={menu} className="comment-menu">
+        <div className="comment-author-row"><h4><UserProfileLink userId={comment.user_id} viewerId={user.user_id}>{name}</UserProfileLink></h4>{own && <details ref={menu} className="comment-menu">
           <summary aria-label={`Thao tác bình luận của ${name}`}><Icon name="more" size={18} /></summary>
           <div><button type="button" disabled={busy || uncertain} onClick={startEdit}>Sửa bình luận</button><button type="button" disabled={busy || uncertain} onClick={() => { menu.current.open = false; setConfirming(true) }}>Xóa bình luận</button></div>
         </details>}</div>

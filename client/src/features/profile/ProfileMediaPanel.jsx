@@ -2,16 +2,9 @@ import { useEffect, useId, useRef, useState } from 'react'
 import Avatar from '../../components/ui/Avatar.jsx'
 import Button from '../../components/ui/Button.jsx'
 import Icon from '../../components/ui/Icon.jsx'
-import { resolveMediaUrl } from '../../services/mediaUrl.js'
+import Cover from './ProfileCover.jsx'
 import { MEDIA_KINDS, PROFILE_IMAGE_TYPES, validateProfileImage } from './profileMediaValidation.js'
 import './profile-media.css'
-
-function Cover({ url, name }) {
-  const [failed, setFailed] = useState(null)
-  const src = resolveMediaUrl(url, import.meta.env.VITE_API_BASE_URL || '/api')
-  return src && failed !== src ? <img className="profile-cover-image" src={src} alt={`Ảnh bìa của ${name}`} onError={() => setFailed(src)} />
-    : <div className="profile-cover-placeholder"><Icon name="image" size={36} /><span>Ảnh bìa của bạn</span></div>
-}
 
 function SelectedImage({ file, kind, onReady, onFailed }) {
   const element = useRef(null)

@@ -4,10 +4,11 @@ import { useAuth } from '../auth/useAuth.js'
 import Avatar from '../../components/ui/Avatar.jsx'
 import Button from '../../components/ui/Button.jsx'
 import Icon from '../../components/ui/Icon.jsx'
+import UserProfileLink from '../../components/ui/UserProfileLink.jsx'
 import { friendsMemory } from './friendsRuntime.js'
 import { createFriendsService, FRIEND_TABS } from './friendsService.js'
 import { createFriendsStore } from './friendsStore.js'
-import './friends.css'
+import { RelationshipActions, RelationshipLabel, UnfriendDialog } from './RelationshipControls.jsx'
 
 function Filters({ tab, view, busy, store }) {
   const id = useId(), [query, setQuery] = useState(view.query), [sort, setSort] = useState(view.sort), [error, setError] = useState(null)
@@ -24,33 +25,13 @@ function Filters({ tab, view, busy, store }) {
   </form>
 }
 
-function UnfriendDialog({ target, relationship, busy, error, uncertain, onCancel, onConfirm, onCheck }) {
-  const dialog = useRef(null), keep = useRef(null), id = useId()
-  useEffect(() => { const node = dialog.current; node.showModal(); keep.current?.focus(); return () => node.close() }, [])
-  const changed = relationship.status !== 'FRIENDS' || relationship.friendship_id !== target.relationship.friendship_id
-  return <dialog ref={dialog} className="friend-confirm" aria-labelledby={id} onCancel={event => { event.preventDefault(); if (!busy) onCancel() }}>
-    <h2 id={id}>Hủy kết bạn với {target.user.full_name}?</h2>
-    <p>Nếu muốn kết nối lại, bạn cần gửi một lời mời kết bạn mới.</p>
-    {error && <p className="friend-error" role="alert">{error.message}</p>}
-    {(uncertain || changed) && <div className="friend-error" role="alert"><p>{uncertain ? 'Chưa rõ thao tác đã hoàn tất hay chưa.' : 'Quan hệ với người này đã thay đổi.'} Hãy kiểm tra trạng thái mới nhất.</p><Button variant="secondary" disabled={busy} onClick={onCheck}>Kiểm tra trạng thái</Button></div>}
-    <footer><Button ref={keep} variant="secondary" disabled={busy} onClick={onCancel}>Giữ lại</Button><Button variant="dark" disabled={busy || uncertain || changed} onClick={onConfirm}>{busy ? 'Đang xử lý…' : 'Hủy kết bạn'}</Button></footer>
-  </dialog>
-}
-
-const labels = { NONE: 'Chưa kết nối', REQUEST_SENT: 'Đã gửi lời mời', REQUEST_RECEIVED: 'Đã gửi lời mời cho bạn', FRIENDS: 'Đã là bạn bè', UNAVAILABLE: 'Không thể kết nối với tài khoản này', BLOCKED: 'Bạn đã chặn người này', SELF: 'Tài khoản của bạn' }
-
-function FriendCard({ item, relation, busy, error, uncertain, onAction, onUnfriend, onCheck }) {
+function FriendCard({ item, viewerId, relation, busy, error, uncertain, onAction, onUnfriend, onCheck }) {
   const { user } = item
   return <li><article className="friend-card" aria-label={user.full_name}>
-    <div className="friend-person"><Avatar url={user.avatar_url} name={user.full_name} /><div><h2>{user.full_name}</h2>{user.username && <p className="friend-username">@{user.username}</p>}<p className="friend-relationship">{labels[relation.status]}</p></div></div>
+    <div className="friend-person"><UserProfileLink userId={user.user_id} viewerId={viewerId} className="user-profile-avatar-link" aria-label={`Xem hồ sơ ${user.full_name}`}><Avatar url={user.avatar_url} name={user.full_name} /></UserProfileLink><div><h2><UserProfileLink userId={user.user_id} viewerId={viewerId}>{user.full_name}</UserProfileLink></h2>{user.username && <p className="friend-username">@{user.username}</p>}<p className="friend-relationship"><RelationshipLabel status={relation.status} /></p></div></div>
     {user.bio && <p className="friend-bio">{user.bio}</p>}
     {item.message && <p className="friend-message">{item.message}</p>}
-    <div className="friend-card-actions">
-      {relation.status === 'NONE' && <Button variant="dark" disabled={busy || uncertain} aria-label={`Gửi lời mời tới ${user.full_name}`} onClick={() => onAction('send')}>Kết bạn</Button>}
-      {relation.status === 'REQUEST_SENT' && <Button variant="secondary" disabled={busy || uncertain} aria-label={`Hủy lời mời tới ${user.full_name}`} onClick={() => onAction('cancel')}>Hủy lời mời</Button>}
-      {relation.status === 'REQUEST_RECEIVED' && <><Button variant="dark" disabled={busy || uncertain} aria-label={`Chấp nhận lời mời của ${user.full_name}`} onClick={() => onAction('accept')}>Chấp nhận</Button><Button variant="secondary" disabled={busy || uncertain} aria-label={`Từ chối lời mời của ${user.full_name}`} onClick={() => onAction('reject')}>Từ chối</Button></>}
-      {relation.status === 'FRIENDS' && <Button variant="secondary" disabled={busy || uncertain} aria-label={`Hủy kết bạn với ${user.full_name}`} onClick={onUnfriend}>Hủy kết bạn</Button>}
-    </div>
+    <div className="friend-card-actions"><RelationshipActions user={user} relation={relation} busy={busy} uncertain={uncertain} onAction={onAction} onUnfriend={onUnfriend} /></div>
     {error && <div className="friend-error" role="alert"><p>{error.message}</p>{!uncertain && <Button variant="secondary" disabled={busy} onClick={onCheck}>Kiểm tra trạng thái</Button>}</div>}
   </article></li>
 }
@@ -81,7 +62,7 @@ function FriendsWorkspace({ user, request, tab }) {
     {view.status === 'ready' && !view.items.length && <div className="friend-empty"><Icon name={searching ? 'search' : 'people'} size={34} /><h2>{searching && !view.query ? 'Một lời chào bắt đầu từ đây.' : searching ? 'Chưa tìm thấy người phù hợp với từ khóa.' : state.tab === 'friends' ? view.query ? 'Chưa tìm thấy bạn bè với tên này.' : 'Những kết nối mới đang chờ bạn.' : state.tab === 'received' ? 'Bạn chưa có lời mời mới.' : 'Bạn chưa gửi lời mời nào.'}</h2><p>{searching ? 'Tìm bằng tên hoặc tên tài khoản.' : state.tab === 'friends' ? view.query ? 'Thử tên khác hoặc để trống từ khóa để xem tất cả bạn bè.' : 'Ghé mục Tìm người để bắt đầu một kết nối.' : 'Danh sách sẽ cập nhật khi có thay đổi. Bạn cũng có thể bấm Làm mới.'}</p></div>}
     <ul className="friend-grid" aria-label={FRIEND_TABS[state.tab]} aria-busy={view.status === 'loading'}>{view.items.map(item => {
       const id = item.user.user_id, relation = state.relations[id] || item.relationship
-      return <FriendCard key={id} item={item} relation={relation} busy={busy} uncertain={Boolean(unresolved[id])} error={state.errors[id]} onAction={action => perform(action, item)} onCheck={() => { void store.check(item.user).catch(() => {}) }} onUnfriend={event => { opener.current = event.currentTarget; setConfirming({ ...item, relationship: relation }) }} />
+      return <FriendCard key={id} item={item} viewerId={user.user_id} relation={relation} busy={busy} uncertain={Object.hasOwn(unresolved, id)} error={state.errors[id]} onAction={action => perform(action, item)} onCheck={() => { void store.check(item.user).catch(() => {}) }} onUnfriend={event => { opener.current = event.currentTarget; setConfirming({ ...item, relationship: relation }) }} />
     })}</ul>
     {view.moreError && <div className="friend-error" role="alert"><p>{view.moreError.message}</p><Button variant="secondary" disabled={busy} onClick={store.loadMore}>Thử tải thêm</Button></div>}
     {view.meta?.has_next && !view.moreError && <div className="friend-pagination"><Button variant="secondary" disabled={busy || view.loadingMore || view.status === 'loading'} onClick={store.loadMore}>{view.loadingMore ? 'Đang tải…' : 'Xem thêm'}</Button></div>}
