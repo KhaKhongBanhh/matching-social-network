@@ -1,6 +1,6 @@
 # PROJECT STATUS — Matching Social Network
 
-Cập nhật: **2026-11-03**. Đang làm: **sửa/xóa bài của chính chủ**; backend transaction đã kiểm thử, frontend đang kiểm tra giao diện.
+Cập nhật: **2026-11-03**. Mốc gần nhất: **sửa/xóa bài của chính chủ, đã kiểm thử frontend và backend local**.
 Đây là trạng thái workspace local, không phải xác nhận code đã được đẩy lên GitHub.
 
 ## 1. Mục tiêu & Tech Stack
@@ -15,7 +15,7 @@ kết bạn, nhắn tin và tìm người phù hợp. Tên giao diện tạm là
 | Backend | Node.js, Express 5, Sequelize 6, PostgreSQL, Socket.IO; JWT, cookie-parser, bcryptjs, Multer, Nodemailer |
 | Development | Docker Compose PostgreSQL 16; DB localhost:5433, API :3000, Vite :5173 |
 | AI thử nghiệm riêng | Python, pandas/NumPy, scikit-learn, XGBoost; artifacts/report trong ml/, chưa nối backend |
-| Kiểm tra frontend | ESLint, Node test runner, Vite production build, script HTTP integration và kiểm tra Chrome |
+| Kiểm tra frontend | ESLint, Node test runner, Vite production build, HTTP integration, Chrome/in-app browser desktop và mobile |
 
 ## 2. Chức năng đã hoàn thành (Done)
 
@@ -58,6 +58,17 @@ Các mục dưới đây đã được kiểm tra trong quá trình phát triể
   Lưu/Hủy và validation, dialog xác nhận xóa có cảnh báo cả hội thoại. Root/reply có
   Thích/Đã thích + số đếm cạnh Trả lời. Editor giữ draft khi lỗi; mutation chưa rõ
   kết quả bị khóa đến khi GET xác nhận. Sau xóa đồng bộ danh sách và tổng server.
+- **Sửa/xóa bài của mình:** menu góc phải card, dialog sửa có sẵn chữ/quyền/media;
+  gỡ/giữ lại media cũ, thêm/preview/gỡ ảnh mới. Validation tổng tối đa 10 media,
+  10 MB/ảnh mới và 10.000 Unicode code points. Chỉ cập nhật card/xóa draft sau API
+  xác nhận; Hủy giữ nguyên bản đã lưu. Xóa có dialog focus Giữ lại, bỏ card và draft
+  bình luận sau thành công, không bị feed response cũ khôi phục lại.
+- **An toàn khi sửa:** draft RAM theo user/bài, giữ nội dung/File khi lỗi và qua
+  rời trang/kiểm tra phiên tạm thời. Upload chưa rõ kết quả cần “Tải bản đã lưu”
+  trước khi ghi tiếp; có thông báo bỏ thay đổi/ảnh mới chưa xác nhận khi reload.
+- **Backend post actions:** update/delete khóa row bài trong transaction, đọc lại
+  quyền/trạng thái/media, chặn vượt 10 media và sửa bài đã xóa; xóa lặp không giảm
+  hashtag hai lần. Rollback dọn file mới và giữ file cũ; chỉ gỡ file cũ sau commit.
 
 Backend của nhóm đã có các module account/auth, friend, content, conversation,
 search, notification, dating, advertisement và ai_data. Báo cáo của nhóm ở
@@ -67,21 +78,21 @@ của các module khác hoặc triển khai đầy đủ giao diện cho chúng.
 
 ## 3. Trạng thái hiện tại
 
-**Task đang thực hiện — post actions:** đã sửa backend update/delete để khóa row bài
-trong transaction, đọc lại quyền/trạng thái/media và chặn vượt 10 media, sửa bài đã
-xóa hoặc decrement hashtag hai lần. Feed integration thật đã pass cả rollback file,
-quyền sở hữu, visibility và thao tác đồng thời; chi tiết ở
-`docs/backend_docs/POST_ACTIONS_FIX.md`. Menu/form frontend đã viết, 94 unit tests và
-lint/build đã pass; chưa xác nhận xong browser. Chưa báo hoàn thành frontend.
-Nhánh hiện tại `codex/frontend-post-actions`, bắt đầu từ `2390d49`; chưa push/merge.
+**Vừa hoàn thành — post actions:** menu sửa/xóa bài của chính chủ, editor
+content/visibility/media, confirm xóa, draft và đồng bộ feed. Đã pass 95 unit tests,
+lint/build, feed/comments integration với DB/API thật và in-app browser desktop/
+mobile, có chọn PNG thật và lưu qua reload. Backend fix riêng ở `4004f37`.
+Luồng, file và giới hạn: `client/docs/FRONTEND_POST_ACTIONS.md`;
+backend: `docs/backend_docs/POST_ACTIONS_FIX.md`. Nhánh `codex/frontend-post-actions`
+từ `2390d49`; frontend lưu commit riêng sau fix backend. Chưa push/merge.
 
-**Vừa hoàn thành:** sửa/xóa bình luận của mình và LIKE/unlike root/reply, xử lý
+**Mốc trước:** sửa/xóa bình luận của mình và LIKE/unlike root/reply, xử lý
 draft/mutation/lỗi mạng, dialog xác nhận xóa và backend xóa mềm cả thread. Đã pass
 82 unit tests, lint/build, integration DB/API thật và browser desktop/mobile.
 Luồng/file/giới hạn ở `client/docs/FRONTEND_COMMENT_ACTIONS.md`; backend ở
 `docs/backend_docs/COMMENT_THREAD_FIX.md`.
 
-**Mốc tính năng gần nhất:** panel bình luận/trả lời trong `/feed`, phân trang riêng theo
+**Mốc comments:** panel bình luận/trả lời trong `/feed`, phân trang riêng theo
 page, form chọn đích trả lời, draft theo tài khoản/bài, đồng bộ tổng từ server,
 xử lý lỗi và request chồng nhau. Thêm 19 tests và script integration DB/API thật.
 Chi tiết ở `client/docs/FRONTEND_COMMENTS.md`; mốc feed trước ở
@@ -103,24 +114,29 @@ Gửi → POST /posts/:id/comments → giữ comment thật, tải lại trang 1
 Sửa/Thích → PUT comment / POST likes → patch dữ liệu server
 Xóa → DELETE comment (cả thread nếu gốc) → tải lại danh sách + tổng bài
 Kết quả chưa rõ → GET comment → xác nhận trạng thái trước thao tác tiếp
+Sửa bài → kiểm tra media/chữ → PUT post multipart → thay card tại vị trí cũ
+Xóa bài → confirm → DELETE post → bỏ card/draft liên quan sau xác nhận
+Upload sửa chưa rõ → GET post → nạp bản đã lưu, bỏ file mới chưa xác nhận
 ```
 
 ### Kết quả kiểm tra
 
 | Kiểm tra | Kết quả |
 | --- | --- |
-| `npm.cmd test` trong client | **82/82 pass:** 7 transport, 23 auth, 22 feed/media/draft, 19 comments/feed races, 11 comment actions |
+| `npm.cmd test` trong client | **95/95 pass:** 7 transport, 23 auth, 22 feed/media/draft, 19 comments/feed races, 11 comment actions, 13 post actions |
 | `npm.cmd run lint` | Pass |
 | `npm.cmd run build` | Pass |
 | `npm.cmd run test:feed:integration` | Pass qua Vite proxy và backend/DB thật: text/ảnh/ảnh-only, ba quyền xem, cursor không trùng, LIKE/unlike, đọc lại, 404 |
+| Feed integration post-actions 2026-11-03 | Pass owner/non-owner PUT/DELETE, đổi quyền, empty/media replacement, rollback file/metadata, hai upload chỉ lên tối đa 10 media, double delete decrement hashtag một lần, soft-delete giữ dependencies và 3 update/delete races |
 | `npm.cmd run test:comments:integration` | Pass: hai user, root/reply phân trang, reply-to-reply, Unicode 2.000, tổng gồm replies, quyền xem/gửi và deleted 404 |
 | Integration mở rộng 2026-11-03 | Pass: GET detail, edit/delete/LIKE, 403/404, FRIENDS/block/moderation, cascade soft delete, rollback cưỡng bức, 24 toggle đồng thời và 3 create/delete races; đã dọn fixture |
 | Browser comment-actions 2026-11-03 | Pass: sửa/LIKE còn qua reload, unlike, chặn edit rỗng, hủy sửa, giữ lại/hủy xóa, xóa reply 6→5 và xóa cả thread 5→3. Mobile 390px không tràn ngang, dialog focus Giữ lại, đã reset viewport |
+| In-app browser post-actions 2026-11-03 | Pass prefill, chặn rỗng, Hủy, chọn/preview PNG, sửa chữ/quyền/ảnh còn qua reload, gỡ/giữ lại/gỡ-lưu ảnh, confirm giữ/xóa bài tạm. Mobile 390×844 không tràn ngang, viewport reset, không lỗi runtime |
 | Dọn dữ liệu integration | Đã xóa tài khoản/bài/media chỉ của lần chạy và kiểm tra không còn user/post tạm |
 | Chrome mốc feed | Form rỗng, đăng bài chữ, thích/bỏ thích, reload giữ bài/trạng thái; mobile 390px không tràn ngang |
 | Chrome mốc comments | Chặn rỗng, gửi comment + hai replies, đọc lại từ trang mới còn tổng 3; draft giữ khi thu gọn/mở lại, mobile 390px không tràn ngang; viewport đã reset |
 | Sửa bố cục hàng thao tác | Lint/build pass; in-app browser xác nhận hai nút cùng tâm theo trục dọc, rộng bằng nhau trên desktop/mobile 390px; mở/thu gọn đúng và không tràn ngang. Không chạy lại integration/71 unit tests vì thay đổi chỉ ở bố cục JSX/CSS |
-| Chọn file qua Chrome automation | Chưa kiểm tra trọn luồng UI vì extension chưa cho truy cập file URL; multipart upload và file ảnh đã kiểm tra thành công bằng HTTP integration |
+| Chọn file qua browser | Chrome extension ở mốc cũ chưa cho truy cập file URL; mốc post-actions đã kiểm tra chọn/preview/upload PNG qua in-app browser và HTTP integration |
 
 Một bài chữ demo cùng một comment và hai replies từ mốc comments được giữ trong DB local dưới tài
 khoản `frontend.auth@example.test` để xem giao diện. Script integration dùng tài khoản
@@ -128,6 +144,8 @@ tạm riêng, không dùng tài khoản demo này và không reset DB. Fixture �
 `client/tests/fixtures/feed-sample.png`.
 Comment + hai replies tạo cho browser test comment-actions đã được xóa mềm qua UI;
 ba comment/reply có sẵn được giữ nguyên. Một bài ảnh có sẵn không bị thay đổi.
+Hai bài mới tạo để kiểm thử post-actions đã được xóa mềm qua UI; không thay đổi
+nội dung/quyền/media/LIKE/comments của hai bài có sẵn.
 
 ### Git và phạm vi
 
@@ -136,9 +154,10 @@ ba comment/reply có sẵn được giữ nguyên. Một bài ảnh có sẵn kh
   `913c3a0` và setup `f1a0667`.
 - Backend nền của Đức: `DucPM88` tại `fd49bb7`. `main` local vẫn tại `7dfa885`.
 - Mốc comments `927f529`, bố cục `bab30d8`; backend comment-actions ở `b694ba4`,
-  frontend lưu trong commit riêng. Xem hash mới nhất bằng `git log -1`.
+  frontend ở `2390d49`; backend post-actions ở `4004f37`, frontend lưu commit riêng.
+  Xem hash frontend mới nhất bằng `git log -1`.
   **Chưa push và chưa merge vào main.** Chưa kiểm tra remote mới trong lượt này.
-- Task hiện tại có sửa backend comment/permission helpers theo phạm vi được duyệt,
+- Task hiện tại sửa backend post update/delete theo phạm vi được duyệt,
   tách commit riêng; không sửa migrations. `ml/` và `docs/Speed Dating Data.csv` vẫn là
   công việc AI chưa commit, không đưa vào commit frontend.
 - AI đã có code/artifacts/report Phase 1 và Phase 2 trong workspace. Chưa chạy lại
@@ -147,8 +166,11 @@ ba comment/reply có sẵn được giữ nguyên. Một bài ảnh có sẵn kh
 ### Phần còn thiếu và giới hạn
 
 - Chưa có UI moderation comment của người khác cho chủ bài/ADMIN, lịch sử sửa hoặc
-  khôi phục comment đã xóa. Chia sẻ bài chỉ hiển thị số đếm; chưa sửa/xóa bài,
-  lưu bài, upload video, reaction khác LIKE hoặc realtime feed/comments.
+  khôi phục comment/bài đã xóa. Chia sẻ bài chỉ hiển thị số đếm; chưa lưu bài,
+  upload video, sắp xếp lại media, reaction khác LIKE hoặc realtime feed/comments.
+- Sửa bài chưa có version/ETag hoặc lịch sử; các edit được serialize nhưng field
+  được gửi dùng giá trị commit cuối nếu nhiều thiết bị cùng sửa. Xóa mềm giữ file/
+  comments/reactions theo backend. File cleanup sau commit vẫn là best-effort.
 - Comment API dùng offset: có thể lệch trang khi người khác thêm/xóa đồng thời;
   đã dedup, reset trang khi chính mình gửi và có nút làm mới. Reply vừa gửi ngoài
   trang đã tải được hiển thị riêng đến khi phân trang tải tới. Số đếm có thể gồm
@@ -184,6 +206,8 @@ matching-social-network/
 │   │   │   ├── feed/                 FeedPage, PostComposer, PostCard
 │   │   │   │                         feedStore, draftStore, feedRuntime
 │   │   │   │                         postService, postValidation, feed.css
+│   │   │   │                         PostActions, PostEditDialog, ImagePreview
+│   │   │   │                         postEditDrafts, postEditValidation, post-actions.css
 │   │   │   ├── comments/             CommentsSection, CommentItem, service/store/drafts/validation
 │   │   │   │                         comments.css
 │   │   │   ├── profile/              MyProfilePage chỉ đọc
@@ -192,8 +216,8 @@ matching-social-network/
 │   │   ├── services/                 apiClient, api, mediaUrl
 │   │   └── App.jsx, App.css, index.css, main.jsx
 │   ├── scripts/                      authDemo, auth/feed/commentsIntegration
-│   ├── tests/                        apiClient/session/feed/comments/commentActions tests, fixtures/
-│   ├── docs/                         FRONTEND_AUTH/FEED/COMMENTS/COMMENT_ACTIONS.md
+│   ├── tests/                        apiClient/session/feed/comments/commentActions/postActions tests, fixtures/
+│   ├── docs/                         FRONTEND_AUTH/FEED/COMMENTS/COMMENT_ACTIONS/POST_ACTIONS.md
 │   └── README.md, .env.example, vite.config.js
 ├── server/
 │   ├── index.js                      Express, static uploads, routes, Socket.IO
@@ -216,14 +240,15 @@ matching-social-network/
 
 ## 5. Các bước tiếp theo (Next Steps)
 
-1. **Hoàn thiện task đã duyệt: sửa/xóa bài của chính mình.** Kiểm tra dialog desktop/
-   mobile, chọn/gỡ ảnh, xác nhận xóa và dữ liệu thật; cập nhật tài liệu rồi commit frontend
-   riêng với backend. Chưa push/merge.
-2. Tiếp đó sửa hồ sơ, UI bạn bè, chat và dating theo ưu tiên được duyệt. Thống nhất
-   contract/quyền ảnh với backend. Backend comment-actions đã được tách commit để review.
-3. Người dùng có thể kiểm tra thủ công chọn/preview/gỡ ảnh tại `/feed` với fixture
-   PNG. Muốn tự động upload qua Chrome extension cần quyền file URL của extension.
-4. Khi muốn đưa code lên nhóm: review diff nhánh comment-actions so với frontend-comments,
+1. **Mốc tiếp theo đề xuất: chỉnh sửa hồ sơ cá nhân.** Đọc contract user/profile,
+   xác định field và quyền sửa, validation, avatar, xử lý lỗi/draft; lên plan cho
+   người dùng duyệt trước triển khai. Hiện `/profile` vẫn chỉ đọc.
+2. Sau đó UI bạn bè, chat và dating theo ưu tiên được duyệt. Thống nhất contract/
+   quyền media với backend; không gộp AI chưa commit vào các task frontend.
+3. Có thể kiểm tra lại `/feed` bằng hai bài demo có sẵn; tạo bài mới cho sửa/xóa.
+   Fixture PNG ở `client/tests/fixtures/feed-sample.png`; không sửa dữ liệu có sẵn
+   để làm fixture. Lỗi mạng/race đã kiểm tra ở unit/integration, chưa cắt mạng thật ở browser.
+4. Khi muốn đưa code lên nhóm: review diff post-actions so với `2390d49`,
    xác định base PR với nhóm vì chuỗi nhánh đang kế thừa backend Đức; chỉ push/merge
    khi được yêu cầu. Không stage `ml/` hoặc CSV cùng frontend.
 

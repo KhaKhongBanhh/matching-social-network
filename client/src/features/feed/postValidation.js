@@ -5,11 +5,11 @@ export const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'
 export const VISIBILITIES = { PUBLIC: 'Công khai', FRIENDS: 'Bạn bè', PRIVATE: 'Chỉ mình tôi' }
 export const characterCount = value => Array.from(value).length
 
-export function validatePost({ content, files, visibility }) {
+export function validatePost({ content, files, visibility, retainedMediaCount = 0 }) {
   if (!Object.hasOwn(VISIBILITIES, visibility)) return 'Quyền xem bài viết không hợp lệ.'
   if (characterCount(content) > MAX_POST_LENGTH) return 'Nội dung tối đa 10.000 ký tự.'
-  if (!content.trim() && files.length === 0) return 'Hãy viết điều gì đó hoặc chọn ít nhất một ảnh.'
-  if (files.length > MAX_IMAGES) return 'Mỗi bài viết chỉ được chọn tối đa 10 ảnh.'
+  if (!content.trim() && files.length + retainedMediaCount === 0) return 'Hãy viết điều gì đó hoặc chọn ít nhất một ảnh.'
+  if (files.length + retainedMediaCount > MAX_IMAGES) return 'Mỗi bài viết chỉ được chọn tối đa 10 ảnh/video, tính cả media đang giữ.'
   for (const file of files) {
     if (!IMAGE_TYPES.includes(file.type)) return `“${file.name}” không phải ảnh JPEG, PNG, GIF hoặc WebP.`
     if (file.size === 0) return `“${file.name}” là file rỗng.`

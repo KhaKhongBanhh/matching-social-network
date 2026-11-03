@@ -4,6 +4,12 @@
 export function createCommentDrafts() {
   const users = new Map()
   return {
+    discardPost(userId, postId) {
+      const posts = users.get(userId)
+      posts?.get(postId)?.clear()
+      posts?.delete(postId)
+      if (posts?.size === 0) users.delete(userId)
+    },
     forPost(userId, postId) {
       if (!users.has(userId)) users.set(userId, new Map())
       const posts = users.get(userId)

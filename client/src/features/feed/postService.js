@@ -1,5 +1,6 @@
 import { ApiError } from '../../services/apiClient.js'
 import { buildPostForm } from './postValidation.js'
+import { buildPostEditForm } from './postEditValidation.js'
 
 function postFrom(payload) {
   if (typeof payload?.data?.post_id !== 'string') {
@@ -10,6 +11,16 @@ function postFrom(payload) {
 
 export function createPostService(api) {
   return {
+    async updatePost(id, draft, { signal } = {}) {
+      const result = postFrom(await api.request(`/v1/posts/${encodeURIComponent(id)}`, { auth: true, method: 'PUT', body: buildPostEditForm(draft), signal }))
+      if (result.post_id !== id) throw new ApiError('Chưa xác nhận được bài viết đã sửa.', { code: 'INVALID_RESPONSE' })
+      return result
+    },
+    async deletePost(id, { signal } = {}) {
+      const payload = await api.request(`/v1/posts/${encodeURIComponent(id)}`, { auth: true, method: 'DELETE', signal })
+      if (payload?.data?.post_id !== id) throw new ApiError('Chưa xác nhận được kết quả xóa bài.', { code: 'INVALID_RESPONSE' })
+      return payload.data
+    },
     async getFeed({ cursor = null, limit = 10, signal } = {}) {
       const payload = await api.request('/v1/posts/feed', { auth: true, query: { cursor, limit }, signal })
       if (!Array.isArray(payload?.data) || payload.data.some(post => typeof post?.post_id !== 'string')
@@ -23,7 +34,9 @@ export function createPostService(api) {
       return postFrom(await api.request('/v1/posts', { auth: true, method: 'POST', body: buildPostForm(draft), signal }))
     },
     async getPost(id, { signal } = {}) {
-      return postFrom(await api.request(`/v1/posts/${encodeURIComponent(id)}`, { auth: true, signal }))
+      const post = postFrom(await api.request(`/v1/posts/${encodeURIComponent(id)}`, { auth: true, signal }))
+      if (post.post_id !== id) throw new ApiError('Máy chủ trả về bài viết không khớp.', { code: 'INVALID_RESPONSE' })
+      return post
     },
     async toggleLike(id, { signal } = {}) {
       const payload = await api.request(`/v1/posts/${encodeURIComponent(id)}/reactions`, {

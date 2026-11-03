@@ -22,8 +22,10 @@ chi tiết trong [FRONTEND_AUTH.md](FRONTEND_AUTH.md).
   backend qua controls native; composer mốc này chỉ upload ảnh.
 
 Mốc feed này chỉ đọc số bình luận/chia sẻ. Bình luận và trả lời đã được bổ sung
-ở mốc kế tiếp: [FRONTEND_COMMENTS.md](FRONTEND_COMMENTS.md). Chưa có thao tác
-share/save/edit/delete bài, realtime hoặc các loại reaction khác LIKE.
+ở mốc kế tiếp: [FRONTEND_COMMENTS.md](FRONTEND_COMMENTS.md). Sửa/xóa bài đã bổ sung
+ở [FRONTEND_POST_ACTIONS.md](FRONTEND_POST_ACTIONS.md), kèm backend fix riêng;
+nhận định không sửa backend ở đầu tài liệu chỉ áp dụng mốc feed ban đầu.
+Chưa có share/save bài, realtime hoặc các loại reaction khác LIKE.
 
 ## Cấu trúc và luồng dữ liệu
 
