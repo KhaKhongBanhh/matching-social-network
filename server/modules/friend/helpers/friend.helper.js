@@ -1,7 +1,27 @@
 const { Op } = require('sequelize');
-const { models } = require('../../../utils/modelRegistry');
+const { sequelize, models } = require('../../../utils/modelRegistry');
+const ApiError = require('../../../utils/ApiError');
 
-const { Friendship, UserBlock } = models;
+const { Account, User, Friendship, FriendRequest, UserBlock } = models;
+
+// Shared by relationship writes and profile reads. Also locks absent relations.
+const withUserPair = async (first, second, work, requireActive = false) => {
+  if (![first, second].every(id => typeof id === 'string' && id.length > 0 && id.length <= 50)) {
+    throw ApiError.notFound('Không tìm thấy người dùng');
+  }
+  return sequelize.transaction(async transaction => {
+    const accountIds = [];
+    for (const id of [...new Set([first, second])].sort()) {
+      const user = await User.findByPk(id, { attributes: ['user_id', 'account_id'], transaction, lock: transaction.LOCK.UPDATE });
+      if (!user) throw ApiError.notFound('Không tìm thấy người dùng');
+      accountIds.push(user.account_id);
+    }
+    if (requireActive && await Account.count({ where: { account_id: { [Op.in]: accountIds }, is_active: true }, transaction }) !== accountIds.length) {
+      throw ApiError.notFound('Không tìm thấy người dùng');
+    }
+    return work(transaction);
+  });
+};
 
 /**
  * Các field cơ bản của user khi trả về trong danh sách (bạn bè, lời mời, người bị chặn,...)
@@ -27,6 +47,22 @@ const findFriendship = (userId1, userId2, options = {}) => Friendship.findOne({
   where: friendshipPairWhere(userId1, userId2),
   ...options,
 });
+
+const readRelationship = async (viewerId, targetId, options = {}) => {
+  if (viewerId === targetId) return { status: 'SELF' };
+  const [myBlock, theirBlock] = await Promise.all([
+    UserBlock.findOne({ where: { blocker_id: viewerId, blocked_id: targetId }, attributes: ['block_id'], ...options }),
+    UserBlock.findOne({ where: { blocker_id: targetId, blocked_id: viewerId }, attributes: ['block_id'], ...options }),
+  ]);
+  if (myBlock) return { status: 'BLOCKED', block_id: myBlock.block_id };
+  if (theirBlock) throw ApiError.notFound('Không tìm thấy người dùng');
+  const friendship = await findFriendship(viewerId, targetId, { attributes: ['friendship_id'], ...options });
+  if (friendship) return { status: 'FRIENDS', friendship_id: friendship.friendship_id };
+  const pending = await FriendRequest.findOne({ where: { status: 'PENDING', [Op.or]: [
+    { sender_id: viewerId, receiver_id: targetId }, { sender_id: targetId, receiver_id: viewerId },
+  ] }, attributes: ['request_id', 'sender_id'], ...options });
+  return pending ? { status: pending.sender_id === viewerId ? 'REQUEST_SENT' : 'REQUEST_RECEIVED', request_id: pending.request_id } : { status: 'NONE' };
+};
 
 /**
  * Kiểm tra 2 user có phải bạn bè không
@@ -136,6 +172,8 @@ const formatUser = (user, withBio = false) => {
 };
 
 module.exports = {
+  withUserPair,
+  readRelationship,
   USER_BASIC_ATTRIBUTES,
   USER_CARD_ATTRIBUTES,
   friendshipPairWhere,

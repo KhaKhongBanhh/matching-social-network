@@ -1,6 +1,6 @@
 # PROJECT STATUS — Matching Social Network
 
-Cập nhật: **2026-11-04**. Đã hoàn thành local **trang Bạn bè bốn tab**, backend transaction fix và kiểm thử API/desktop/mobile.
+Cập nhật: **2026-11-04**. Đang triển khai **xem hồ sơ người khác**; API privacy/quan hệ đã kiểm thử, frontend đang làm.
 Đây là trạng thái workspace local, không phải xác nhận code đã được đẩy lên GitHub.
 
 ## 1. Mục tiêu & Tech Stack
@@ -121,7 +121,15 @@ của các module khác hoặc triển khai đầy đủ giao diện cho chúng.
 
 ## 3. Trạng thái hiện tại
 
-**Vừa hoàn thành — friends:** branch `codex/frontend-friends` từ `d8bd388`.
+**Task đang làm — user profile:** branch `codex/frontend-user-profile` từ
+`6c6dda4`. API hồ sơ thêm visibility và relationship cùng snapshot, no-store,
+check active và 404 chung cho chặn hai chiều/inactive/missing. Dùng chung khóa User
+với bạn bè, không trả email/phone/role/password. Integration local pass ba mức
+privacy/self, 3 vòng mỗi read/accept/unfriend/block và cleanup ba user fixture.
+Không migration/dependency mới. Chi tiết `docs/backend_docs/USER_PROFILE_VIEW_API.md`.
+Route/UI/link/relationship controls và browser đang làm.
+
+**Mốc trước — friends:** branch `codex/frontend-friends` từ `d8bd388`.
 Backend fix `3738335`, frontend lưu commit riêng. Tái hiện 2 lời mời khi gửi đồng
 thời trước sửa; sau sửa chỉ 1, transaction giữ request/friendship/block nhất quán.
 Trang bốn tab với filter/sort/pagination, lifecycle lời mời, confirm unfriend,

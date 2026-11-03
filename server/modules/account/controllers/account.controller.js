@@ -80,6 +80,7 @@ const updatePrivacy = asyncHandler(async (req, res) => {
  */
 const getUserProfile = asyncHandler(async (req, res) => {
   const { userId } = req.params;
+  res.set('Cache-Control', 'private, no-store');
   const data = await AccountService.getUserProfile(userId, req.user.userId);
   return ApiResponse.success(res, 200, 'Success', data);
 });

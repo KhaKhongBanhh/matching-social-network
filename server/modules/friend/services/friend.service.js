@@ -1,5 +1,5 @@
 const { Op } = require('sequelize');
-const { sequelize, models } = require('../../../utils/modelRegistry');
+const { models } = require('../../../utils/modelRegistry');
 const ApiError = require('../../../utils/ApiError');
 const { getPaginationMeta } = require('../../../utils/pagination');
 const NotificationService = require('../../notification/services/notification.service');
@@ -12,9 +12,11 @@ const {
   isBlockedEither,
   escapeLike,
   formatUser,
+  withUserPair,
+  readRelationship,
 } = require('../helpers/friend.helper');
 
-const { Account, User, UserProfile, FriendRequest, Friendship, UserBlock } = models;
+const { User, UserProfile, FriendRequest, Friendship, UserBlock } = models;
 
 /**
  * Format friend_request trả về client
@@ -43,21 +45,7 @@ class FriendService {
   // All relationship writes and reconciliation reads share this lock order.
   // Lock existing user rows, including when no request/friendship row exists yet.
   static async _withPair(first, second, work, requireActive = false) {
-    if (![first, second].every(id => typeof id === 'string' && id.length > 0 && id.length <= 50)) {
-      throw ApiError.notFound('Không tìm thấy người dùng');
-    }
-    return sequelize.transaction(async transaction => {
-      const accountIds = [];
-      for (const id of [...new Set([first, second])].sort()) {
-        const user = await User.findByPk(id, { attributes: ['user_id', 'account_id'], transaction, lock: transaction.LOCK.UPDATE });
-        if (!user) throw ApiError.notFound('Không tìm thấy người dùng');
-        accountIds.push(user.account_id);
-      }
-      if (requireActive && await Account.count({ where: { account_id: { [Op.in]: accountIds }, is_active: true }, transaction }) !== accountIds.length) {
-        throw ApiError.notFound('Không tìm thấy người dùng');
-      }
-      return work(transaction);
-    });
+    return withUserPair(first, second, work, requireActive);
   }
 
   static async _withPendingRequest(requestId, userId, role, work, requireActive = false) {
@@ -383,26 +371,7 @@ class FriendService {
       return { status: 'SELF' };
     }
 
-    return FriendService._withPair(userId, targetUserId, async transaction => {
-      const [myBlock, theirBlock] = await Promise.all([
-        UserBlock.findOne({ where: { blocker_id: userId, blocked_id: targetUserId }, attributes: ['block_id'], transaction }),
-        UserBlock.findOne({ where: { blocker_id: targetUserId, blocked_id: userId }, attributes: ['block_id'], transaction }),
-      ]);
-      if (myBlock) return { status: 'BLOCKED', block_id: myBlock.block_id };
-      if (theirBlock) throw ApiError.notFound('Không tìm thấy người dùng');
-
-      const friendship = await findFriendship(userId, targetUserId, { attributes: ['friendship_id'], transaction });
-      if (friendship) return { status: 'FRIENDS', friendship_id: friendship.friendship_id };
-
-      const pending = await FriendRequest.findOne({
-        where: { status: 'PENDING', ...requestPairWhere(userId, targetUserId) },
-        attributes: ['request_id', 'sender_id'], transaction,
-      });
-      if (pending) {
-        return { status: pending.sender_id === userId ? 'REQUEST_SENT' : 'REQUEST_RECEIVED', request_id: pending.request_id };
-      }
-      return { status: 'NONE' };
-    }, true);
+    return withUserPair(userId, targetUserId, transaction => readRelationship(userId, targetUserId, { transaction }), true);
   }
 
   // ==========================================================
