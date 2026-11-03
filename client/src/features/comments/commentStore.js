@@ -1,4 +1,5 @@
 import { uncertainWrite } from '../feed/feedStore.js'
+import { ApiError } from '../../services/apiClient.js'
 
 const emptyList = () => ({ items: [], confirmed: [], status: 'idle', loadingMore: false,
   hasNext: false, nextPage: 1, error: null, moreError: null, open: false })
@@ -11,10 +12,12 @@ export const displayedComments = (list, replies = false) => replies
  */
 export function createCommentStore(service, postId, { onCount = () => {}, onUnavailable = () => {}, pageSize = 10 } = {}) {
   let state = { open: false, roots: emptyList(), replies: {}, sending: false,
-    sendError: null, uncertain: false, notice: null, countError: null, syncingCount: false, unavailable: false }
+    sendError: null, uncertain: false, notice: null, countError: null, syncingCount: false, unavailable: false,
+    action: null, itemErrors: {}, uncertainItems: {} }
   let active = true
   let epoch = 0
   let sending = null
+  let actionJob = null
   let countJob = null
   const reads = new Map()
   const controllers = new Set()
@@ -27,9 +30,35 @@ export function createCommentStore(service, postId, { onCount = () => {}, onUnav
   const job = () => { const controller = new AbortController(); controllers.add(controller); return { controller, epoch } }
   const current = task => active && task.epoch === epoch && !task.controller.signal.aborted
   const unavailable = () => { publish({ unavailable: true }); onUnavailable(postId) }
+  const busy = () => new ApiError('Vui lòng đợi thao tác đang gửi hoàn tất.', { status: 409, code: 'BUSY' })
+
+  function cancelReads() {
+    reads.forEach(task => task.controller.abort()); reads.clear()
+    countJob?.controller.abort(); countJob = null
+    publish({ syncingCount: false })
+    for (const key of [null, ...Object.keys(state.replies)]) {
+      const list = getList(key)
+      if (list.status === 'loading' || list.loadingMore) setList(key, {
+        status: displayedComments(list).length ? 'ready' : 'idle', loadingMore: false,
+      })
+    }
+  }
+
+  function patchItem(id, changes) {
+    const patch = list => ({ ...list, items: list.items.map(item => item.comment_id === id ? { ...item, ...changes } : item),
+      confirmed: list.confirmed.map(item => item.comment_id === id ? { ...item, ...changes } : item) })
+    publish({ roots: patch(state.roots), replies: Object.fromEntries(Object.entries(state.replies).map(([key, list]) => [key, patch(list)])) })
+  }
+
+  function dropItem(comment) {
+    const id = comment.comment_id
+    const drop = list => ({ ...list, items: list.items.filter(item => item.comment_id !== id), confirmed: list.confirmed.filter(item => item.comment_id !== id) })
+    const replies = Object.fromEntries(Object.entries(state.replies).filter(([key]) => key !== id).map(([key, list]) => [key, drop(list)]))
+    publish({ roots: drop(state.roots), replies })
+  }
 
   function load(key = null, more = false) {
-    if (!active || state.unavailable || sending) return Promise.resolve()
+    if (!active || state.unavailable || sending || actionJob) return Promise.resolve()
     const existing = reads.get(key)
     if (existing && existing.more === more) return existing.promise
     const list = getList(key)
@@ -61,7 +90,7 @@ export function createCommentStore(service, postId, { onCount = () => {}, onUnav
   }
 
   function syncCount() {
-    if (!active || state.unavailable) return Promise.resolve()
+    if (!active || state.unavailable || sending || actionJob) return Promise.resolve()
     countJob?.controller.abort()
     const task = job()
     countJob = task
@@ -86,13 +115,10 @@ export function createCommentStore(service, postId, { onCount = () => {}, onUnav
 
   function send(values) {
     if (sending) return sending.promise
+    if (actionJob) return Promise.reject(busy())
     if (!active || state.unavailable) return Promise.reject(new DOMException('Đã rời phần bình luận.', 'AbortError'))
     // Any older page/count response was captured before this write.
-    reads.forEach(task => task.controller.abort()); reads.clear()
-    countJob?.controller.abort()
-    for (const key of [null, ...Object.keys(state.replies)]) {
-      if (getList(key).status === 'loading' || getList(key).loadingMore) setList(key, { status: 'idle', loadingMore: false })
-    }
+    cancelReads()
     const task = job()
     sending = task
     publish({ sending: true, sendError: null, uncertain: false, notice: null })
@@ -129,8 +155,52 @@ export function createCommentStore(service, postId, { onCount = () => {}, onUnav
   }
 
   function refresh() {
-    if (sending) return Promise.resolve()
+    if (sending || actionJob) return Promise.resolve()
     return Promise.all([load(), ...Object.keys(state.replies).filter(key => state.replies[key].open).map(key => load(key)), syncCount()])
+  }
+
+  function mutate(comment, type, content) {
+    const id = comment.comment_id
+    if (actionJob) return actionJob.id === id && actionJob.type === type ? actionJob.promise : Promise.reject(busy())
+    if (sending) return Promise.reject(busy())
+    if (!active || state.unavailable) return Promise.reject(new DOMException('Đã rời phần bình luận.', 'AbortError'))
+    if (state.uncertainItems[id] && type !== 'recover') return Promise.reject(new ApiError('Hãy kiểm tra trạng thái trước khi thao tác tiếp.', { code: 'RECONCILE_REQUIRED' }))
+    cancelReads()
+    const task = { ...job(), id, type }
+    actionJob = task
+    let reload = type === 'delete'
+    publish({ action: { id, type }, itemErrors: { ...state.itemErrors, [id]: null }, notice: null })
+    task.promise = (async () => {
+      try {
+        const options = { signal: task.controller.signal }
+        const result = type === 'edit' ? await service.update(postId, comment, content, options)
+          : type === 'delete' ? await service.remove(comment, options)
+            : type === 'like' ? await service.toggleLike(comment, options) : await service.get(postId, comment, options)
+        if (!current(task)) throw new DOMException('Đã rời phần bình luận.', 'AbortError')
+        if (type === 'delete') dropItem(comment)
+        else patchItem(id, type === 'like' ? { is_liked: result.is_liked, likes_count: result.likes_count } : result)
+        publish({ uncertainItems: { ...state.uncertainItems, [id]: false },
+          notice: type === 'edit' ? 'Đã sửa bình luận.' : type === 'delete' ? 'Đã xóa bình luận và đồng bộ lại hội thoại.' : null })
+        return result
+      } catch (error) {
+        if (current(task) && error.name !== 'AbortError') {
+          if (error.status === 404) {
+            dropItem(comment); reload = true
+            publish({ notice: 'Bình luận không còn tồn tại hoặc bạn không còn quyền xem.' })
+            if (type === 'recover') return null
+          } else publish({ itemErrors: { ...state.itemErrors, [id]: error },
+            uncertainItems: { ...state.uncertainItems, [id]: type === 'recover' || uncertainWrite(error) } })
+        }
+        throw error
+      } finally {
+        controllers.delete(task.controller)
+        if (actionJob === task) {
+          actionJob = null
+          if (current(task)) { publish({ action: null }); if (reload) void refresh() }
+        }
+      }
+    })()
+    return task.promise
   }
 
   return {
@@ -139,6 +209,8 @@ export function createCommentStore(service, postId, { onCount = () => {}, onUnav
     toggle: () => { const open = !state.open; publish({ open }); if (open && state.roots.status === 'idle') { void load(); void syncCount() } },
     toggleReplies: key => { const open = !getList(key).open; setList(key, { open }); if (open && getList(key).status === 'idle') void load(key) },
     loadMore: key => load(key || null, true), retry: key => load(key || null), refresh, send, syncCount,
+    update: (comment, content) => mutate(comment, 'edit', content), remove: comment => mutate(comment, 'delete'),
+    toggleLike: comment => mutate(comment, 'like'), recover: comment => mutate(comment, 'recover'),
     dispose: () => { active = false; epoch += 1; controllers.forEach(controller => controller.abort()); controllers.clear(); reads.clear(); countJob = null },
   }
 }

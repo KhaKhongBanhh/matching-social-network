@@ -24,7 +24,9 @@ chung ở [PROJECT_STATUS.md](../../PROJECT_STATUS.md).
   của danh sách gốc làm tổng. Lỗi đồng bộ số đếm có nút thử lại và không coi POST
   đã thành công là thất bại.
 
-Chưa có sửa/xóa/thích bình luận, mention thực sự, ảnh trong bình luận hoặc realtime.
+Sửa/xóa/thích đã được bổ sung ở mốc kế tiếp:
+[FRONTEND_COMMENT_ACTIONS.md](FRONTEND_COMMENT_ACTIONS.md). Chưa có mention thực sự,
+ảnh trong bình luận hoặc realtime.
 
 ## Code và luồng
 
@@ -119,6 +121,5 @@ integration hoặc bộ 71 unit tests cho bản sửa này.
 
 ## Điểm tiếp tục
 
-Đề xuất task sau: sửa/xóa bình luận của chính mình và thích/bỏ thích bình luận,
-với quyền từ backend, xác nhận xóa, xử lý request chồng nhau và kiểm thử API thật.
-Chỉ triển khai khi người dùng duyệt phạm vi; cập nhật `PROJECT_STATUS.md` sau mốc.
+Task sửa/xóa/thích đã hoàn thành ở `codex/frontend-comment-actions`; xem tài liệu
+mốc đó và `PROJECT_STATUS.md` cho trạng thái hiện tại, giới hạn và bước tiếp theo.

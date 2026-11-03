@@ -19,6 +19,30 @@ export function createCommentService(api, posts) {
   }
   return {
     list,
+    async get(postId, comment, { signal } = {}) {
+      const payload = await api.request(`/v1/comments/${encodeURIComponent(comment.comment_id)}`, { auth: true, signal })
+      if (!validComment(payload?.data, postId, comment.parent_comment_id || null) || payload.data.comment_id !== comment.comment_id
+        || typeof payload.data.is_liked !== 'boolean' || !Number.isSafeInteger(payload.data.likes_count) || payload.data.likes_count < 0) throw invalid()
+      return payload.data
+    },
+    async update(postId, comment, content, { signal } = {}) {
+      const error = validateComment(content)
+      if (error) throw new Error(error)
+      const payload = await api.request(`/v1/comments/${encodeURIComponent(comment.comment_id)}`, { auth: true, method: 'PUT', body: { content: content.trim() }, signal })
+      if (!validComment(payload?.data, postId, comment.parent_comment_id || null) || payload.data.comment_id !== comment.comment_id) throw invalid()
+      return payload.data
+    },
+    async remove(comment, { signal } = {}) {
+      const payload = await api.request(`/v1/comments/${encodeURIComponent(comment.comment_id)}`, { auth: true, method: 'DELETE', signal })
+      if (payload?.data?.comment_id !== comment.comment_id || !Number.isSafeInteger(payload.data.deleted_count) || payload.data.deleted_count < 1) throw invalid()
+      return payload.data
+    },
+    async toggleLike(comment, { signal } = {}) {
+      const payload = await api.request(`/v1/comments/${encodeURIComponent(comment.comment_id)}/likes`, { auth: true, method: 'POST', signal })
+      if (payload?.data?.comment_id !== comment.comment_id || typeof payload.data.is_liked !== 'boolean'
+        || !Number.isSafeInteger(payload.data.likes_count) || payload.data.likes_count < 0) throw invalid()
+      return payload.data
+    },
     async create(postId, { content, parentId = null }, { signal } = {}) {
       const error = validateComment(content)
       if (error) throw new Error(error)

@@ -1,7 +1,8 @@
 # Frontend — Matching Social Network
 
 Mốc nền: `codex/frontend-setup`, tạo từ `DucPM88` tại commit `fd49bb7`, đã commit
-tại `f1a0667`. Auth ở `913c3a0`, feed ở `1908776`; mốc hiện tại: **`codex/frontend-comments`**.
+tại `f1a0667`. Auth ở `913c3a0`, feed ở `1908776`, comments ở `927f529`;
+mốc hiện tại: **`codex/frontend-comment-actions`**, kế thừa bố cục `bab30d8`.
 Giữ React + Vite + JavaScript, bổ sung React Router và CSS thuần. **Gần** là tên
 giao diện tạm, có thể đổi ở Brand, nội dung trang và metadata.
 
@@ -14,6 +15,8 @@ giao diện tạm, có thể đổi ở Brand, nội dung trang và metadata.
   preview/gỡ ảnh, validation và LIKE/bỏ LIKE từ API; loading/rỗng/lỗi/thử lại.
 - Bình luận dưới bài: mở/thu gọn, tải thêm, gửi và trả lời hai cấp, validation
   1–2.000 ký tự, giữ draft theo user/bài và đồng bộ tổng từ server.
+- Bình luận của chính mình có sửa tại chỗ và dialog xóa; root/reply có LIKE/unlike,
+  số đếm từ server và GET kiểm tra khi kết quả không rõ. Xóa gốc xóa mềm cả thread.
 - `/login`: form đăng nhập thật, kiểm tra lỗi, hiện/ẩn mật khẩu, loading và chống
   submit trùng; `/register` vẫn là trang thông báo đang chuẩn bị.
 - AuthProvider/session store: giữ token trong bộ nhớ, khôi phục phiên qua cookie,
@@ -24,10 +27,11 @@ giao diện tạm, có thể đổi ở Brand, nội dung trang và metadata.
   tối đa một lần cho GET/HEAD protected; không tự replay thao tác ghi.
 - `/dev/connection` gọi health endpoint thật, có idle/loading/success/error;
   chỉ đăng ký route/link trong development mode, không ghi dữ liệu.
-- Proxy `/api`, `/uploads`, env mẫu, 71 unit tests và script kiểm thử auth/feed/comments tích hợp.
+- Proxy `/api`, `/uploads`, env mẫu, 82 unit tests và script kiểm thử auth/feed/comments tích hợp.
 
-Không dùng mock feed, user giả hoặc giả lập đăng nhập thành công. Backend,
-migrations và phần AI không bị chỉnh sửa bởi thay đổi frontend này.
+Không dùng mock feed hoặc giả lập đăng nhập thành công. Mốc comment-actions có
+bản sửa backend transaction/quyền và GET detail ở commit riêng `b694ba4`;
+migrations và phần AI giữ nguyên.
 
 ## Chạy local
 
@@ -171,7 +175,8 @@ npm.cmd test
 npm.cmd run build
 ```
 
-71 tests dùng Node test runner: 7 transport, 23 auth, 22 feed/draft/media và 19 comments/feed races.
+82 tests dùng Node test runner: 7 transport, 23 auth, 22 feed/draft/media,
+19 comments/feed races và 11 comment actions.
 Kiểm thử thật: chạy `npm.cmd run demo:auth`, rồi `npm.cmd run test:auth:integration`
 với backend đang bật. Hướng dẫn tài khoản demo local, các thao tác và kết quả trong
 [FRONTEND_AUTH.md](docs/FRONTEND_AUTH.md).
@@ -185,6 +190,8 @@ chữ/ảnh, privacy non-friend, cursor và LIKE bằng hai tài khoản tạm; 
 Chạy `npm.cmd run test:comments:integration` để kiểm tra comment/reply, pagination,
 quyền xem và số đếm với DB/API local thật. Script tự dọn fixture riêng. Hướng dẫn
 luồng, file thay đổi, giới hạn và kết quả trong [FRONTEND_COMMENTS.md](docs/FRONTEND_COMMENTS.md).
+Menu sửa/xóa, LIKE, mutation coordination và kết quả mốc mới ở
+[FRONTEND_COMMENT_ACTIONS.md](docs/FRONTEND_COMMENT_ACTIONS.md).
 
 Build ra `client/dist`. Proxy Vite chỉ dành cho development. Khi deploy cần cấu
 hình web server chuyển `/api`, `/uploads` đến backend và fallback route giao diện
@@ -192,10 +199,10 @@ như `/feed` về index.html; không fallback HTML cho API. Chưa cấu hình ho
 
 ## Git workflow
 
-Branch comments kế thừa feed/auth/setup/backend Đức, không đổi main. Review riêng mốc comments:
+Branch comment-actions kế thừa comments/feed/auth/setup/backend Đức. Review task mới:
 
 ```powershell
-git diff codex/frontend-feed -- client PROJECT_STATUS.md
+git diff codex/frontend-comments -- client server PROJECT_STATUS.md docs/backend_docs/COMMENT_THREAD_FIX.md
 git status --short
 ```
 
@@ -204,15 +211,15 @@ Khi cần commit/push thủ công, chỉ stage frontend và tài liệu trạng 
 ```powershell
 git add client PROJECT_STATUS.md AGENTS.md
 git diff --cached --stat
-git commit -m "feat(frontend): add post comments and replies"
-git push -u origin codex/frontend-comments
+git commit -m "feat(frontend): manage comment edits deletes and likes"
+git push -u origin codex/frontend-comment-actions
 ```
 
 Không `git add .` vì `ml/` và CSV là công việc AI chưa commit. Các lệnh commit/push
 trên là hướng dẫn, không tự push. Nếu Đức chưa merge backend vào main, PR vào main
-sẽ mang theo các commit backend. PR comments dựa trên frontend-feed chỉ chứa phần comments;
+sẽ mang theo các commit backend. PR comment-actions dựa trên frontend-comments chứa task mới;
 thống nhất base với nhóm trước khi merge.
 
 Luồng login → `/account/me` → feed → đăng bài/LIKE/comment/reply → reload → logout đã triển khai.
-Mốc tiếp theo đề xuất là sửa/xóa/thích bình luận, sau khi được duyệt. Chưa làm đăng ký,
+Mốc tiếp theo đề xuất là sửa/xóa bài của chính mình, sau khi được duyệt. Chưa làm đăng ký,
 quên mật khẩu, OAuth, admin UI, chỉnh hồ sơ hoặc sửa/xóa/chia sẻ bài trên giao diện.
