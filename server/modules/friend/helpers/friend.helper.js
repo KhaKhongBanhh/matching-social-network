@@ -34,9 +34,9 @@ const findFriendship = (userId1, userId2, options = {}) => Friendship.findOne({
  * @param {string} userId2
  * @returns {Promise<boolean>}
  */
-const areFriends = async (userId1, userId2) => {
+const areFriends = async (userId1, userId2, options = {}) => {
   if (!userId1 || !userId2 || userId1 === userId2) return false;
-  const friendship = await findFriendship(userId1, userId2, { attributes: ['friendship_id'] });
+  const friendship = await findFriendship(userId1, userId2, { attributes: ['friendship_id'], ...options });
   return !!friendship;
 };
 
@@ -58,7 +58,7 @@ const isBlocked = async (blockerId, blockedId) => {
  * Kiểm tra block status 2 chiều
  * @returns {Promise<boolean>}
  */
-const isBlockedEither = async (userId1, userId2) => {
+const isBlockedEither = async (userId1, userId2, options = {}) => {
   if (!userId1 || !userId2) return false;
   const block = await UserBlock.findOne({
     where: {
@@ -68,6 +68,7 @@ const isBlockedEither = async (userId1, userId2) => {
       ],
     },
     attributes: ['block_id'],
+    ...options,
   });
   return !!block;
 };
@@ -102,13 +103,14 @@ const getFriendIds = async (userId) => {
  * người mình chặn + người chặn mình)
  * @returns {Promise<string[]>}
  */
-const getBlockedUserIds = async (userId) => {
+const getBlockedUserIds = async (userId, options = {}) => {
   const blocks = await UserBlock.findAll({
     where: {
       [Op.or]: [{ blocker_id: userId }, { blocked_id: userId }],
     },
     attributes: ['blocker_id', 'blocked_id'],
     raw: true,
+    ...options,
   });
   const ids = blocks.map((b) => (b.blocker_id === userId ? b.blocked_id : b.blocker_id));
   return [...new Set(ids)];

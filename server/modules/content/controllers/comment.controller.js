@@ -3,6 +3,13 @@ const ApiResponse = require('../../../utils/ApiResponse');
 const asyncHandler = require('../../../utils/asyncHandler');
 const { parsePagination } = require('../../../utils/pagination');
 
+// A single safe read lets the client reconcile a lost mutation response
+// without scanning every page of comments/replies.
+const getComment = asyncHandler(async (req, res) => {
+  const data = await CommentService.getCommentById(req.params.commentId, req.user.userId);
+  return ApiResponse.success(res, 200, 'Success', data);
+});
+
 /**
  * Sửa comment
  * PUT /api/v1/comments/:commentId
@@ -44,6 +51,7 @@ const getReplies = asyncHandler(async (req, res) => {
 });
 
 module.exports = {
+  getComment,
   updateComment,
   deleteComment,
   toggleLike,

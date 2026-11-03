@@ -89,19 +89,102 @@ async function main() {
     assert.equal((await owner.posts.getPost(post.post_id)).comments_count, 7); // 4 roots + 3 replies.
     console.log('PASS: backend Unicode/empty/length validation and server total includes replies.');
 
+    const update = (actor, id, content) => actor.session.request(`/v1/comments/${id}`, { auth: true, method: 'PUT', body: { content } });
+    const remove = (actor, id) => actor.session.request(`/v1/comments/${id}`, { auth: true, method: 'DELETE' });
+    const like = (actor, id) => actor.session.request(`/v1/comments/${id}/likes`, { auth: true, method: 'POST' });
+    assert.equal((await update(owner, rootId, '  Nội dung đã sửa  ')).data.content, 'Nội dung đã sửa');
+    await assert.rejects(update(viewer, rootId, 'Không phải chủ'), { status: 403 });
+    await assert.rejects(remove(viewer, rootId), { status: 403 });
+    for (const content of ['', 'a'.repeat(2001)]) await assert.rejects(update(owner, rootId, content), { status: 400 });
+    assert.equal((await like(viewer, rootId)).data.is_liked, true);
+    const likedRoot = (await viewer.comments.list(post.post_id, null)).items.find(item => item.comment_id === rootId);
+    assert.equal(likedRoot.is_liked, true); assert.equal(likedRoot.likes_count, 1);
+    const detail = await viewer.session.request(`/v1/comments/${rootId}`, { auth: true });
+    assert.equal(detail.data.is_liked, true); assert.equal(detail.data.likes_count, 1);
+    assert.equal(detail.data.author.user_id, owner.userId);
+    assert.equal((await fetch(`${baseUrl}/v1/comments/${rootId}`)).status, 401);
+    assert.equal((await like(viewer, rootId)).data.likes_count, 0);
+    await Promise.all(Array.from({ length: 24 }, () => like(viewer, rootId)));
+    const afterConcurrentLikes = await viewer.session.request(`/v1/comments/${rootId}`, { auth: true });
+    assert.equal(afterConcurrentLikes.data.likes_count, 0); assert.equal(afterConcurrentLikes.data.is_liked, false);
+    assert.equal((await update(owner, replies[0].comment_id, 'Trả lời đã sửa')).data.content, 'Trả lời đã sửa');
+    const deletedReply = await remove(owner, replies[0].comment_id);
+    assert.equal(deletedReply.data.deleted_count, 1);
+    assert.equal((await owner.comments.list(post.post_id, rootId)).total, 2);
+    assert.equal((await owner.posts.getPost(post.post_id)).comments_count, 6);
+    const deletedRoot = await remove(owner, rootId);
+    assert.equal(deletedRoot.data.deleted_count, 3); // Root + remaining two replies.
+    assert.equal(await models.Comment.count({ where: { parent_comment_id: rootId, is_deleted: false } }), 0);
+    assert.equal((await owner.posts.getPost(post.post_id)).comments_count, 3);
+    await assert.rejects(like(viewer, replies[1].comment_id), { status: 404 });
+    await assert.rejects(viewer.session.request(`/v1/comments/${replies[1].comment_id}`, { auth: true }), { status: 404 });
+    await assert.rejects(update(owner, rootId, 'Không khôi phục'), { status: 404 });
+    await assert.rejects(owner.comments.create(post.post_id, { content: 'Gốc đã xóa', parentId: rootId }), { status: 400 });
+    // Post owner can moderate another user's comment; UI milestone exposes own comments only.
+    assert.equal((await remove(owner, roots[1].comment_id)).data.deleted_count, 1);
+    console.log('PASS: owner edit/delete, non-owner 403, comment LIKE persistence, reply-only delete, whole-thread soft delete and exact counts.');
+
+    // Deliberately fail after the bulk update in this process only: transaction
+    // must roll back both the root and its replies, with their content retained.
+    const CommentService = serverRequire('./modules/content/services/comment.service');
+    const rollbackRoot = await owner.comments.create(post.post_id, { content: 'Rollback root' });
+    await owner.comments.create(post.post_id, { content: 'Rollback reply', parentId: rollbackRoot.comment_id });
+    models.Comment.addHook('afterBulkUpdate', 'commentIntegrationRollback', () => { throw new Error('intentional rollback'); });
+    try {
+      await assert.rejects(CommentService.deleteComment(rollbackRoot.comment_id, { userId: owner.userId, role: 'USER' }), /intentional rollback/);
+    } finally { models.Comment.removeHook('afterBulkUpdate', 'commentIntegrationRollback'); }
+    assert.equal((await owner.comments.list(post.post_id, rollbackRoot.comment_id)).total, 1);
+    assert.equal((await models.Comment.findByPk(rollbackRoot.comment_id)).is_deleted, false);
+    await remove(owner, rollbackRoot.comment_id);
+    console.log('PASS: forced failure rolls back the entire thread deletion.');
+
+    for (let i = 0; i < 3; i++) {
+      const root = await owner.comments.create(post.post_id, { content: `Concurrent root ${i}` });
+      const [created, deleted] = await Promise.allSettled([
+        owner.comments.create(post.post_id, { content: 'Concurrent reply', parentId: root.comment_id }), remove(owner, root.comment_id),
+      ]);
+      assert.equal(deleted.status, 'fulfilled');
+      if (created.status === 'fulfilled') assert.equal((await models.Comment.findByPk(created.value.comment_id)).is_deleted, true);
+      else assert.ok([400, 404].includes(created.reason.status));
+      assert.equal(await models.Comment.count({ where: { parent_comment_id: root.comment_id, is_deleted: false } }), 0);
+    }
+    console.log('PASS: concurrent create/delete leaves no live orphan replies (three real HTTP races).');
+
     for (const visibility of ['FRIENDS', 'PRIVATE']) {
       const hidden = await owner.posts.createPost({ content: `Privacy ${marker} ${visibility}`, files: [], visibility });
       const hiddenComment = await owner.comments.create(hidden.post_id, { content: 'Chỉ người được phép xem' });
       await assert.rejects(viewer.comments.list(hidden.post_id, null), { status: 404 });
       await assert.rejects(viewer.comments.list(hidden.post_id, hiddenComment.comment_id), { status: 404 });
       await assert.rejects(viewer.comments.create(hidden.post_id, { content: 'Không được phép' }), { status: 404 });
+      await assert.rejects(update(viewer, hiddenComment.comment_id, 'Không được phép'), { status: 404 });
+      await assert.rejects(remove(viewer, hiddenComment.comment_id), { status: 404 });
+      await assert.rejects(like(viewer, hiddenComment.comment_id), { status: 404 });
+      await assert.rejects(viewer.session.request(`/v1/comments/${hiddenComment.comment_id}`, { auth: true }), { status: 404 });
       await assert.rejects(owner.session.request(`/v1/posts/${post.post_id}/comments`, {
         auth: true, method: 'POST', body: { content: 'Sai bài', parent_comment_id: hiddenComment.comment_id },
       }), { status: 400 });
+      if (visibility === 'FRIENDS') {
+        const friendship = await models.Friendship.create({ user_id_1: owner.userId, user_id_2: viewer.userId });
+        try {
+          assert.equal((await viewer.session.request(`/v1/comments/${hiddenComment.comment_id}`, { auth: true })).data.comment_id, hiddenComment.comment_id);
+          assert.equal((await like(viewer, hiddenComment.comment_id)).data.is_liked, true);
+          await assert.rejects(update(viewer, hiddenComment.comment_id, 'Không phải chủ'), { status: 403 });
+        } finally { await friendship.destroy(); }
+      }
     }
+    const blockedComment = await viewer.comments.create(post.post_id, { content: 'Comment from a blocked author' });
+    const block = await models.UserBlock.create({ blocker_id: owner.userId, blocked_id: viewer.userId });
+    try {
+      await assert.rejects(owner.session.request(`/v1/comments/${blockedComment.comment_id}`, { auth: true }), { status: 404 });
+      await assert.rejects(like(owner, blockedComment.comment_id), { status: 404 });
+      // Post owners retain moderation rights, including blocked authors.
+      assert.equal((await remove(owner, blockedComment.comment_id)).data.deleted_count, 1);
+    } finally { await block.destroy(); }
     await owner.session.request(`/v1/posts/${post.post_id}`, { auth: true, method: 'DELETE' });
     await assert.rejects(owner.comments.list(post.post_id, null), { status: 404 });
     await assert.rejects(owner.comments.create(post.post_id, { content: 'Bài đã bị xóa' }), { status: 404 });
+    await assert.rejects(update(owner, boundary.comment_id, 'Bài đã bị xóa'), { status: 404 });
+    await assert.rejects(remove(owner, boundary.comment_id), { status: 404 });
     console.log('PASS: visibility, mismatched parent and deleted post block reads/writes as expected.');
   } finally {
     try {
@@ -110,6 +193,8 @@ async function main() {
         const ids = accounts.map(account => account.userId);
         // Cross-schema user_id fields lack FKs: explicitly clean only this run.
         await models.Post.destroy({ where: { user_id: { [Op.in]: ids } } });
+        await models.Friendship.destroy({ where: { user_id_1: { [Op.in]: ids }, user_id_2: { [Op.in]: ids } } });
+        await models.UserBlock.destroy({ where: { blocker_id: { [Op.in]: ids }, blocked_id: { [Op.in]: ids } } });
         await models.UserNotificationSetting.destroy({ where: { user_id: { [Op.in]: ids } } });
         for (const account of accounts) assert.equal(await models.Account.destroy({ where: { account_id: account.accountId, email: account.email } }), 1);
         assert.equal(await models.Comment.count({ where: { user_id: { [Op.in]: ids } } }), 0);

@@ -93,12 +93,12 @@ const buildVisiblePostWhere = (userId, { friendIds, blockedIds }) => {
  * @param {Post} post
  * @param {string} viewerId
  */
-const canViewPost = async (post, viewerId) => {
+const canViewPost = async (post, viewerId, options = {}) => {
   if (!post || post.is_deleted) return false;
   if (post.user_id === viewerId) return true;
-  if (await isBlockedEither(post.user_id, viewerId)) return false;
+  if (await isBlockedEither(post.user_id, viewerId, options)) return false;
   if (post.visibility === 'PUBLIC') return true;
-  if (post.visibility === 'FRIENDS') return areFriends(post.user_id, viewerId);
+  if (post.visibility === 'FRIENDS') return areFriends(post.user_id, viewerId, options);
   return false; // PRIVATE
 };
 

@@ -1,6 +1,6 @@
 # PROJECT STATUS — Matching Social Network
 
-Cập nhật: **2026-11-02**. Thay đổi gần nhất: **đặt Thích và Bình luận cùng hàng**.
+Cập nhật: **2026-11-03**. Đang thực hiện: **sửa/xóa/thích bình luận**; backend đã kiểm thử.
 Đây là trạng thái workspace local, không phải xác nhận code đã được đẩy lên GitHub.
 
 ## 1. Mục tiêu & Tech Stack
@@ -50,6 +50,10 @@ Các mục dưới đây đã được kiểm tra trong quá trình phát triể
 - **Đồng bộ comment/feed:** lấy tổng bình luận từ bài (gồm replies), nút thử lại
   khi đồng bộ lỗi; bài mất quyền/đã xóa được bỏ và không xuất hiện lại từ request
   feed cũ. Request cũ bị hủy khi rời trang/đổi tài khoản.
+- **Backend comment actions:** xóa mềm cả gốc và replies trong transaction; serialize
+  create/edit/delete/LIKE theo bài, kiểm tra quyền và parent còn hoạt động. Có GET
+  một comment để xác nhận trạng thái sau lỗi mạng. Integration local thật đã pass
+  cả rollback, quyền user/friend/block và thao tác đồng thời.
 
 Backend của nhóm đã có các module account/auth, friend, content, conversation,
 search, notification, dating, advertisement và ai_data. Báo cáo của nhóm ở
@@ -59,10 +63,10 @@ của các module khác hoặc triển khai đầy đủ giao diện cho chúng.
 
 ## 3. Trạng thái hiện tại
 
-**Vừa chỉnh sửa:** đưa nút Bình luận lên cùng hàng với Thích, hai nút có chiều rộng
-bằng nhau; bỏ dòng Bình luận riêng và câu ghi chú trong hàng thao tác. Panel vẫn
-mở bên dưới, nút có trạng thái mở/thu gọn cho trình đọc màn hình. Đã kiểm tra lint,
-build, mở/thu gọn và căn hàng trên desktop/mobile 390px, không tràn ngang.
+**Vừa kiểm chứng:** bản sửa backend xóa cả hội thoại, locking và quyền comment,
+GET detail; xem `docs/backend_docs/COMMENT_THREAD_FIX.md`. Integration qua API/DB
+thật đã pass, fixture đã dọn. Frontend sửa/xóa/thích đã có code, unit tests mới và
+lint/build qua; đang kiểm tra browser trước khi ghi Done và chốt commit frontend.
 
 **Mốc tính năng gần nhất:** panel bình luận/trả lời trong `/feed`, phân trang riêng theo
 page, form chọn đích trả lời, draft theo tài khoản/bài, đồng bộ tổng từ server,
@@ -94,6 +98,7 @@ Gửi → POST /posts/:id/comments → giữ comment thật, tải lại trang 1
 | `npm.cmd run build` | Pass |
 | `npm.cmd run test:feed:integration` | Pass qua Vite proxy và backend/DB thật: text/ảnh/ảnh-only, ba quyền xem, cursor không trùng, LIKE/unlike, đọc lại, 404 |
 | `npm.cmd run test:comments:integration` | Pass: hai user, root/reply phân trang, reply-to-reply, Unicode 2.000, tổng gồm replies, quyền xem/gửi và deleted 404 |
+| Integration mở rộng 2026-11-03 | Pass: GET detail, edit/delete/LIKE, 403/404, FRIENDS/block/moderation, cascade soft delete, rollback cưỡng bức, 24 toggle đồng thời và 3 create/delete races; đã dọn fixture |
 | Dọn dữ liệu integration | Đã xóa tài khoản/bài/media chỉ của lần chạy và kiểm tra không còn user/post tạm |
 | Chrome mốc feed | Form rỗng, đăng bài chữ, thích/bỏ thích, reload giữ bài/trạng thái; mobile 390px không tràn ngang |
 | Chrome mốc comments | Chặn rỗng, gửi comment + hai replies, đọc lại từ trang mới còn tổng 3; draft giữ khi thu gọn/mở lại, mobile 390px không tràn ngang; viewport đã reset |
@@ -107,20 +112,22 @@ tạm riêng, không dùng tài khoản demo này và không reset DB. Fixture �
 
 ### Git và phạm vi
 
-- Nhánh hiện tại: **`codex/frontend-comments`**, kế thừa feed `1908776`, auth
+- Nhánh hiện tại: **`codex/frontend-comment-actions`**, kế thừa comments/bố cục
+  `bab30d8`, feed `1908776`, auth
   `913c3a0` và setup `f1a0667`.
 - Backend nền của Đức: `DucPM88` tại `fd49bb7`. `main` local vẫn tại `7dfa885`.
 - Mốc comments `927f529` và bản sửa bố cục được lưu bằng commit local; xem hash
   mới nhất bằng `git log -1`.
   **Chưa push và chưa merge vào main.** Chưa kiểm tra remote mới trong lượt này.
-- Không chỉnh backend/migrations. `ml/` và `docs/Speed Dating Data.csv` vẫn là
+- Task hiện tại có sửa backend comment/permission helpers theo phạm vi được duyệt,
+  tách commit riêng; không sửa migrations. `ml/` và `docs/Speed Dating Data.csv` vẫn là
   công việc AI chưa commit, không đưa vào commit frontend.
 - AI đã có code/artifacts/report Phase 1 và Phase 2 trong workspace. Chưa chạy lại
   training/evaluation ở mốc frontend này; chưa tích hợp inference vào backend.
 
 ### Phần còn thiếu và giới hạn
 
-- Chưa sửa/xóa/thích bình luận. Chia sẻ bài chỉ hiển thị số đếm; chưa sửa/xóa bài,
+- Frontend sửa/xóa/thích bình luận đang chờ kiểm tra browser. Chia sẻ bài chỉ hiển thị số đếm; chưa sửa/xóa bài,
   lưu bài, upload video, reaction khác LIKE hoặc realtime feed/comments.
 - Comment API dùng offset: có thể lệch trang khi người khác thêm/xóa đồng thời;
   đã dedup, reset trang khi chính mình gửi và có nút làm mới. Reply vừa gửi ngoài
@@ -187,10 +194,9 @@ matching-social-network/
 
 ## 5. Các bước tiếp theo (Next Steps)
 
-1. **Mốc frontend tiếp theo đề xuất: quản lý bình luận.** Sửa/xóa bình luận của
-   chính mình và thích/bỏ thích bình luận, UI theo quyền backend, xác nhận xóa,
-   cập nhật số đếm và kiểm tra request chồng nhau. Lên phạm vi để người dùng duyệt
-   trước khi tạo nhánh tính năng mới từ mốc comments.
+1. **Đang làm: quản lý bình luận.** Hoàn tất kiểm tra browser cho menu chủ comment,
+   editor, dialog xóa và LIKE; xác nhận số đếm/reload/mobile, cập nhật Done rồi lưu
+   commit frontend riêng. Backend đã qua kiểm thử ở mốc hiện tại.
 2. Bổ sung sửa/xóa bài của chính mình; tiếp đó sửa hồ sơ, UI bạn bè, chat và dating
    theo ưu tiên được duyệt. Thống nhất contract/quyền ảnh với backend.
 3. Người dùng có thể kiểm tra thủ công chọn/preview/gỡ ảnh tại `/feed` với fixture
