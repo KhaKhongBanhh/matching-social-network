@@ -9,6 +9,7 @@ import { friendsMemory } from '../friends/friendsRuntime.js'
 import { createFriendsService } from '../friends/friendsService.js'
 import { RelationshipActions, RelationshipLabel, UnfriendDialog } from '../friends/RelationshipControls.jsx'
 import ProfileCover from './ProfileCover.jsx'
+import ProfilePosts from './ProfilePosts.jsx'
 import { GENDERS, websiteUrl } from './profileValidation.js'
 import { createUserProfileService } from './userProfileService.js'
 import { createUserProfileStore, visibleMember } from './userProfileStore.js'
@@ -75,6 +76,7 @@ function MemberWorkspace({ viewerId, targetId, request }) {
       {member.visibility.can_view_bio && <section className="member-bio" aria-label="Giới thiệu"><h2>Giới thiệu</h2><p>{member.bio || missing}</p></section>}
     </div>
     {member.visibility.can_view_details ? <MemberDetails member={member} /> : <section className="my-profile-card member-limited"><Icon name="lock" size={24} /><div><h2>{member.checkingAccess ? 'Đang xác nhận quyền xem' : 'Thông tin hiển thị giới hạn'}</h2><p>{member.checkingAccess ? 'Chi tiết sẽ hiển thị theo trạng thái đã xác nhận.' : 'Thành viên này giới hạn người có thể xem thông tin chi tiết.'}</p></div></section>}
+    {!member.checkingAccess && !busy && !uncertain && <ProfilePosts userId={targetId} />}
     {confirming && <UnfriendDialog target={confirming} relationship={relation} busy={busy} error={actionError} uncertain={uncertain}
       onCancel={() => setConfirming(null)} onConfirm={() => confirmAction('unfriend')} onCheck={() => confirmAction('check')} />}
   </section>

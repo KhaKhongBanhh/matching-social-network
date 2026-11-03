@@ -11,7 +11,7 @@ export const uncertainWrite = error => error?.code !== 'RETRY_REQUIRED'
   && (error?.status === 0 || ['NETWORK_ERROR', 'TIMEOUT', 'INVALID_RESPONSE'].includes(error?.code))
 
 /** One controller per mounted user's feed. No shared post cache between accounts. */
-export function createFeedStore(service, pageSize = 10) {
+export function createFeedStore(service, pageSize = 10, { clearOnRefresh = false } = {}) {
   let state = { posts: [], status: 'idle', loadingMore: false, hasNext: false, cursor: null,
     error: null, moreError: null, creating: false, busyPosts: {}, postErrors: {}, uncertainPosts: {},
     postActionErrors: {}, postActionUncertain: {}, notice: null }
@@ -39,7 +39,7 @@ export function createFeedStore(service, pageSize = 10) {
     const job = { mode, controller: newController(), created: [], updates: new Map(), commentCounts: new Map(), removed: new Set() }
     const cursor = mode === 'more' ? state.cursor : null
     read = job
-    publish(mode === 'more' ? { loadingMore: true, moreError: null } : { status: 'loading', loadingMore: false, error: null, moreError: null })
+    publish(mode === 'more' ? { loadingMore: true, moreError: null } : { status: 'loading', loadingMore: false, error: null, moreError: null, ...(clearOnRefresh ? { posts: [] } : {}) })
     job.promise = (async () => {
       try {
         const page = await service.getFeed({ cursor, limit: pageSize, signal: job.controller.signal })
@@ -53,7 +53,7 @@ export function createFeedStore(service, pageSize = 10) {
           ...(mode === 'refresh' ? { postErrors: {}, uncertainPosts: {} } : {}) })
       } catch (error) {
         if (!active || read !== job || job.controller.signal.aborted || error.name === 'AbortError') return
-        publish(mode === 'more' ? { loadingMore: false, moreError: error } : { status: 'error', error })
+        publish(error.status === 404 && clearOnRefresh ? { posts: [], status: 'error', error, loadingMore: false, hasNext: false } : mode === 'more' ? { loadingMore: false, moreError: error } : { status: 'error', error })
       } finally {
         controllers.delete(job.controller)
         if (read === job) read = null

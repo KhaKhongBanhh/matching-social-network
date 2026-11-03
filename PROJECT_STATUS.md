@@ -1,6 +1,6 @@
 # PROJECT STATUS — Matching Social Network
 
-Cập nhật: **2026-11-04**. Đã hoàn thành và kiểm thử local **xem hồ sơ thành viên**.
+Cập nhật: **2026-11-04**. Đã triển khai **bài viết trên hồ sơ**; unit/integration pass, browser lượt này bị tắt.
 Đây là trạng thái workspace local, không phải xác nhận code đã được đẩy lên GitHub.
 
 ## 1. Mục tiêu & Tech Stack
@@ -126,6 +126,18 @@ Mốc frontend này kiểm tra lại auth/feed liên quan; chưa xác nhận l�
 của các module khác hoặc triển khai đầy đủ giao diện cho chúng.
 
 ## 3. Trạng thái hiện tại
+
+**Mốc profile-posts (2026-11-04):** nhánh `codex/frontend-profile-posts` từ
+`f15392a`. Thêm `ProfilePosts`, `PostCollection`, `profilePostsService` và ba tests.
+Hồ sơ mình/thành viên có bài theo tác giả, page pagination/dedup, thích/bình luận/
+sửa/xóa qua card hiện có. Thay đổi quan hệ unmount danh sách, tải lại quyền sau
+xác nhận; refresh xóa nội dung cũ, 404 khi tải thêm xóa cả danh sách.
+175 tests client, lint/build và user-profile integration mở rộng pass. API thật
+kiểm tra PUBLIC/FRIENDS/PRIVATE, self, pagination, accept/unfriend/block bằng ba
+fixture đã dọn. Không sửa backend/schema/dependency. Browser kiểm tra lượt này
+chưa thực hiện được vì local browser use bị tắt trong Work settings.
+Task kế tiếp đã duyệt: trang chi tiết bài viết. Chưa push/merge.
+
 
 **Mốc hiện tại — user profile:** branch `codex/frontend-user-profile` từ
 `6c6dda4`. Backend `5dd8274` đọc visibility/relationship cùng transaction,
@@ -329,7 +341,7 @@ nội dung/quyền/media/LIKE/comments của hai bài có sẵn.
 
 ### Git và phạm vi
 
-- Nhánh hiện tại: **`codex/frontend-user-profile`**, kế thừa `6c6dda4`, `d8bd388`, `440ce88`, `8131c4d`, `d926689`, `e63f20d`, `2390d49` và comments/bố cục
+- Nhánh hiện tại: **`codex/frontend-profile-posts`**, kế thừa `f15392a`, `6c6dda4`, `d8bd388`, `440ce88`, `8131c4d`, `d926689`, `e63f20d`, `2390d49` và comments/bố cục
   `bab30d8`, feed `1908776`, auth
   `913c3a0` và setup `f1a0667`.
 - Backend nền của Đức: `DucPM88` tại `fd49bb7`. `main` local vẫn tại `7dfa885`.
@@ -381,7 +393,7 @@ nội dung/quyền/media/LIKE/comments của hai bài có sẵn.
   Offset có thể dịch khi người khác ghi; đã dedup/reset sau mutation và có Làm mới.
   Khóa User serialize cả các cặp khác chung user; chưa có unique DB constraint mới
   hoặc cleanup duplicate legacy, writer trực tiếp ngoài service không được bảo vệ.
-- Hồ sơ thành viên chưa có danh sách bài viết. Quyền lấy tại thời điểm API đọc;
+- Hồ sơ thành viên đã có danh sách bài viết phân trang. Quyền lấy tại thời điểm API đọc;
   thay đổi từ tab/thiết bị khác cần làm mới. URL ảnh `/uploads` đã biết vẫn công khai.
 - Tin nhắn, hẹn hò, tìm kiếm tổng hợp và thông báo hiện là trang khung.
 - Draft mất khi reload/đóng tab; không lưu vào localStorage hoặc server.

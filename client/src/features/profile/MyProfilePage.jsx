@@ -7,6 +7,7 @@ import ProfileMediaPanel from './ProfileMediaPanel.jsx'
 import { createProfileStore } from './profileStore.js'
 import { GENDERS, websiteUrl } from './profileValidation.js'
 import ProfileEditor from './ProfileEditor.jsx'
+import ProfilePosts from './ProfilePosts.jsx'
 import ProfileDetailsPanel from './ProfileDetailsPanel.jsx'
 import { createProfileDetailsService } from './profileDetailsService.js'
 import { detailFieldErrors } from './profileDetailsValidation.js'
@@ -51,6 +52,7 @@ function ProfileWorkspace({ account, user, profile, updateUserMedia, reloadUser,
     </div>
     <ProfileDetailsPanel profile={profile} draft={detailsDraft} values={detailsValues} store={detailsStore} state={detailsState} disabled={values.editing || state.busy || mediaState.busy} />
     <div className="my-profile-card profile-account-card"><h2>Thông tin tài khoản</h2><dl className="profile-fields"><div><dt>Tên tài khoản</dt><dd>@{account.username}</dd></div><div><dt>Email</dt><dd>{account.email}</dd></div><div><dt>Xác thực email</dt><dd>{account.is_email_verified ? 'Đã xác thực' : 'Chưa xác thực'}</dd></div></dl></div>
+    <ProfilePosts userId={user.user_id} />
   </section>
 }
 

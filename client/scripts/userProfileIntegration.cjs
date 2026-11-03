@@ -123,10 +123,27 @@ async function main() {
       await privacy('PRIVATE'); await store.reload(); assert.equal(Object.hasOwn(store.getSnapshot().profile, 'bio'), false);
     } finally { store.dispose(); }
     console.log('PASS: frontend service/store load authorized profile, accept/unfriend refresh details, and discard hidden fields.');
+    const { createProfilePostsService } = await import('../src/features/feed/profilePostsService.js');
+    const timeline = createProfilePostsService({ request: (...args) => a.session.request(...args) }, b.userId);
+    const ownTimeline = createProfilePostsService({ request: (...args) => b.session.request(...args) }, b.userId);
+    for (const visibility of ['PUBLIC', 'FRIENDS', 'PRIVATE']) await models.Post.create({ user_id: b.userId, content: `Timeline ${visibility}`, visibility });
+    assert.deepEqual((await timeline.getFeed()).posts.map(p => p.visibility), ['PUBLIC']);
+    assert.equal((await ownTimeline.getFeed()).posts.length, 3);
+    const invite = await send(); const connected = await accept(invite);
+    const first = await timeline.getFeed({ limit: 1 });
+    const second = await timeline.getFeed({ cursor: first.cursor, limit: 1 });
+    assert.equal(first.hasNext, true); assert.equal(second.hasNext, false);
+    assert.notEqual(first.posts[0].post_id, second.posts[0].post_id);
+    assert.deepEqual(new Set([...first.posts, ...second.posts].map(p => p.visibility)), new Set(['PUBLIC', 'FRIENDS']));
+    await unfriend(connected);
+    assert.deepEqual((await timeline.getFeed()).posts.map(p => p.visibility), ['PUBLIC']);
+    await block(); await assert.rejects(timeline.getFeed(), { status: 404 }); await unblock();
+    console.log('PASS: profile timelines preserve independent post privacy, own/private, friendship, pagination and block checks.');
   } finally {
     try {
       for (const session of sessions) await session.logout();
       const ids = fixtures.map(row => row.userId), inIds = { [Op.in]: ids };
+      await models.Post.destroy({ where: { user_id: inIds } });
       await models.FriendRequest.destroy({ where: { [Op.or]: [{ sender_id: inIds }, { receiver_id: inIds }] } });
       await models.Friendship.destroy({ where: { [Op.or]: [{ user_id_1: inIds }, { user_id_2: inIds }] } });
       await models.UserBlock.destroy({ where: { [Op.or]: [{ blocker_id: inIds }, { blocked_id: inIds }] } });
