@@ -1,6 +1,6 @@
 # PROJECT STATUS — Matching Social Network
 
-Cập nhật: **2026-11-04**. Đã triển khai **Tìm kiếm**; unit/integration pass, nghiệm thu browser còn chờ.
+Cập nhật: **2026-11-04**. Đang triển khai hộp thư frontend từ `9be14db`. Đã tái hiện lỗi chỉ đọc được 2/5 tin trùng timestamp. Bản sửa API đã pass integration cho phân trang, quyền thành viên, số chưa đọc và ẩn preview sau xóa lịch sử. UI đang làm.
 Đây là trạng thái workspace local, không phải xác nhận code đã được đẩy lên GitHub.
 
 ## 1. Mục tiêu & Tech Stack

@@ -97,7 +97,7 @@ const sendMediaMessage = asyncHandler(async (req, res) => {
  * POST /api/v1/conversations/:id/read
  */
 const markAsRead = asyncHandler(async (req, res) => {
-  const data = await ConversationService.markAsRead(req.params.id, req.user.userId);
+  const data = await ConversationService.markAsRead(req.params.id, req.user.userId, req.body?.message_ids);
   return ApiResponse.success(res, 200, 'Success', data);
 });
 

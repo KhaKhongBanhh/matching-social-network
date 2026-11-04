@@ -32,13 +32,14 @@ class MessageService {
 
     // Cursor-based: lấy messages cũ hơn cursor
     if (cursor) {
-      const cursorMessage = await Message.findByPk(cursor, { attributes: ['created_at'] });
-      if (cursorMessage) {
-        whereClause.created_at = {
-          ...(whereClause.created_at || {}),
-          [Op.lt]: cursorMessage.created_at,
-        };
-      }
+      const anchor = await Message.findOne({
+        where: { ...whereClause, message_id: cursor }, attributes: ['message_id'],
+      });
+      if (!anchor) throw ApiError.badRequest('Con trỏ tin nhắn không hợp lệ');
+      // Compare in PostgreSQL to retain timestamp precision and break ties by ID.
+      whereClause[Op.and] = sequelize.literal(
+        `("Message"."created_at", "Message"."message_id") < (SELECT created_at, message_id FROM "conversation"."messages" WHERE message_id = ${sequelize.escape(cursor)})`,
+      );
     }
 
     const messages = await Message.findAll({
@@ -47,7 +48,7 @@ class MessageService {
         { model: User, as: 'sender', attributes: USER_BASIC_ATTRIBUTES },
         { model: MessageAttachment, as: 'attachments' },
       ],
-      order: [['created_at', 'DESC']],
+      order: [['createdAt', 'DESC'], ['message_id', 'DESC']],
       limit: limit + 1,
     });
 

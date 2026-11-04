@@ -210,15 +210,15 @@ class ConversationService {
         as: 'members',
         include: [{ model: User, as: 'user', attributes: USER_BASIC_ATTRIBUTES }],
       }],
-      order: [['updated_at', 'DESC']],
+      order: [['updatedAt', 'DESC'], ['conversation_id', 'DESC']],
       limit,
       offset,
     });
 
     // Lấy last_message và unread_count cho mỗi conversation
     const items = await Promise.all(conversations.map(async (conv) => {
-      const lastMessage = await getLastMessage(conv.conversation_id);
       const clearedAt = clearedAtMap.get(conv.conversation_id);
+      const lastMessage = await getLastMessage(conv.conversation_id, clearedAt);
       const unreadCount = await getUnreadCount(conv.conversation_id, userId, clearedAt);
 
       // other_member cho DIRECT
@@ -406,28 +406,36 @@ class ConversationService {
   /**
    * Đánh dấu đã đọc (REST fallback)
    */
-  static async markAsRead(conversationId, userId) {
-    await requireMembership(conversationId, userId);
-
-    // Lấy tin nhắn mới nhất từ người khác
-    const latestMessage = await Message.findOne({
-      where: {
-        conversation_id: conversationId,
-        sender_id: { [Op.ne]: userId },
-      },
-      order: [['created_at', 'DESC']],
-      attributes: ['message_id'],
+  static async markAsRead(conversationId, userId, messageIds) {
+    return sequelize.transaction(async transaction => {
+      const member = await ConversationMember.findOne({
+        where: { conversation_id: conversationId, user_id: userId },
+        transaction, lock: transaction.LOCK.UPDATE,
+      });
+      if (!member) throw ApiError.notFound('Cuộc hội thoại không tồn tại');
+      const scoped = messageIds !== undefined;
+      if (scoped && (!Array.isArray(messageIds) || messageIds.length > 50 ||
+        messageIds.some(id => typeof id !== 'string' || !id || id.length > 50))) {
+        throw ApiError.badRequest('Danh sách tin nhắn không hợp lệ');
+      }
+      const where = { conversation_id: conversationId, sender_id: { [Op.ne]: userId } };
+      if (member.cleared_at) where.createdAt = { [Op.gt]: member.cleared_at };
+      if (scoped) where.message_id = { [Op.in]: messageIds };
+      const rows = await Message.findAll({
+        where, attributes: ['message_id'], order: [['createdAt', 'DESC'], ['message_id', 'DESC']],
+        limit: scoped ? 50 : 1, transaction,
+      });
+      const ids = rows.map(row => row.message_id);
+      const existing = await MessageReadReceipt.findAll({
+        where: { user_id: userId, message_id: { [Op.in]: ids } }, attributes: ['message_id'], transaction,
+      });
+      const seen = new Set(existing.map(row => row.message_id));
+      await MessageReadReceipt.bulkCreate(ids.filter(id => !seen.has(id)).map(id => ({
+        message_id: id, user_id: userId,
+      })), { transaction });
+      return scoped ? { marked: ids.length > 0, message_ids: ids }
+        : ids.length ? { marked: true, message_id: ids[0] } : { marked: false };
     });
-
-    if (!latestMessage) return { marked: false };
-
-    // Tạo read receipt nếu chưa có
-    await MessageReadReceipt.findOrCreate({
-      where: { message_id: latestMessage.message_id, user_id: userId },
-      defaults: { message_id: latestMessage.message_id, user_id: userId },
-    });
-
-    return { marked: true, message_id: latestMessage.message_id };
   }
 
   /**

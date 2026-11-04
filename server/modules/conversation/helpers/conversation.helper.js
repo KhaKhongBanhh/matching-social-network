@@ -104,7 +104,7 @@ const formatMessage = (message) => {
   if (!message) return null;
   return {
     message_id: message.message_id,
-    content: message.content,
+    content: message.is_deleted ? null : message.content,
     type: message.type,
     sender_id: message.sender_id,
     sender: message.sender ? {
@@ -112,7 +112,7 @@ const formatMessage = (message) => {
       full_name: message.sender.full_name,
       avatar_url: message.sender.avatar_url,
     } : null,
-    attachments: (message.attachments || []).map((a) => ({
+    attachments: (message.is_deleted ? [] : message.attachments || []).map((a) => ({
       attachment_id: a.attachment_id,
       url: a.url,
       file_name: a.file_name,
@@ -127,15 +127,15 @@ const formatMessage = (message) => {
 /**
  * Lấy tin nhắn cuối cùng của conversation
  */
-const getLastMessage = async (conversationId) => {
+const getLastMessage = async (conversationId, clearedAt = null) => {
   const message = await Message.findOne({
-    where: { conversation_id: conversationId },
+    where: { conversation_id: conversationId, ...(clearedAt ? { createdAt: { [Op.gt]: clearedAt } } : {}) },
     include: [{
       model: User,
       as: 'sender',
       attributes: USER_BASIC_ATTRIBUTES,
     }],
-    order: [['created_at', 'DESC']],
+    order: [['createdAt', 'DESC'], ['message_id', 'DESC']],
   });
   return message ? formatMessage(message) : null;
 };
@@ -157,6 +157,7 @@ const getUnreadCount = async (conversationId, userId, clearedAt = null) => {
   if (totalMessages === 0) return 0;
 
   const readMessages = await MessageReadReceipt.count({
+    distinct: true, col: 'message_id',
     where: { user_id: userId },
     include: [{
       model: Message,
