@@ -28,6 +28,8 @@ router.delete('/:id/reject', conversationController.rejectMessageRequest);
 
 // ----- Messages -----
 router.get('/:id/messages', cursorPaginationValidator, validate, conversationController.getMessages);
+router.post('/:id/messages', conversationController.sendTextMessage);
+router.get('/:id/messages/by-client-id/:clientId', conversationController.lookupTextMessage);
 router.post('/:id/messages/media', upload.array('files', 5), sendMediaValidator, validate, conversationController.sendMediaMessage);
 
 // ----- Read & Clear -----

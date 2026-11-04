@@ -15,6 +15,10 @@ module.exports = (sequelize) => {
       type: DataTypes.STRING(50),
       allowNull: false,
     },
+    client_message_id: {
+      type: DataTypes.STRING(36),
+      allowNull: true,
+    },
     content: {
       type: DataTypes.TEXT,
       allowNull: true,

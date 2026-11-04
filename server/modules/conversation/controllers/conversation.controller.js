@@ -1,5 +1,6 @@
 const ConversationService = require('../services/conversation.service');
 const MessageService = require('../services/message.service');
+const TextMessageService = require('../services/textMessage.service');
 const ApiResponse = require('../../../utils/ApiResponse');
 const asyncHandler = require('../../../utils/asyncHandler');
 const { parsePagination, parseCursorPagination } = require('../../../utils/pagination');
@@ -79,9 +80,22 @@ const getMessages = asyncHandler(async (req, res) => {
 });
 
 /**
- * Gửi media message qua REST
- * POST /api/v1/conversations/:id/messages/media
+ * Gửi tin nhắn văn bản qua REST
+ * POST /api/v1/conversations/:id/messages
  */
+const sendTextMessage = asyncHandler(async (req, res) => {
+  const result = await TextMessageService.send(req.params.id, req.user.userId, req.body);
+  res.setHeader('Cache-Control', 'no-store');
+  return ApiResponse.success(res, result.created ? 201 : 200, 'Đã gửi tin nhắn.', result.data);
+});
+
+const lookupTextMessage = asyncHandler(async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const data = await TextMessageService.lookup(req.params.id, req.user.userId, req.params.clientId);
+  return res.status(200).json({ success: true, message: 'Success', data });
+});
+
+/** Gửi tệp đính kèm qua REST; giữ contract hiện có. */
 const sendMediaMessage = asyncHandler(async (req, res) => {
   const data = await MessageService.sendMediaMessage(
     req.params.id,
@@ -132,6 +146,8 @@ module.exports = {
   rejectMessageRequest,
   getMessages,
   sendMediaMessage,
+  sendTextMessage,
+  lookupTextMessage,
   markAsRead,
   clearChat,
   getMedia,
