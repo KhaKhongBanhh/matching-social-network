@@ -16,7 +16,22 @@ function validateMessage(message) {
 
 export function createMessageService(api) {
   const get = (path, options) => api.request(`/v1/conversations${path}`, { auth: true, ...options })
+  function ownMessage(data, id, userId, pending) {
+    validateMessage(data)
+    if (data.conversation_id !== id || data.sender_id !== userId || data.client_message_id !== pending.key ||
+      data.content !== pending.content || data.type !== 'TEXT' || data.is_deleted) throw invalid()
+    return data
+  }
   return {
+    async send(id, userId, pending, signal) {
+      const { data } = await get(`/${encodeURIComponent(id)}/messages`, { method: 'POST',
+        body: { content: pending.content, client_message_id: pending.key }, signal })
+      return ownMessage(data, id, userId, pending)
+    },
+    async lookup(id, userId, pending, signal) {
+      const { data } = await get(`/${encodeURIComponent(id)}/messages/by-client-id/${encodeURIComponent(pending.key)}`, { signal })
+      return data === null ? null : ownMessage(data, id, userId, pending)
+    },
     async inbox(page = 1, signal) {
       const result = await get('', { query: { page, limit: 15 }, signal })
       if (!Array.isArray(result?.data) || result.meta?.current_page !== page || typeof result.meta?.has_next !== 'boolean') throw invalid()

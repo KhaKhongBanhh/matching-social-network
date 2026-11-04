@@ -21,6 +21,7 @@
     "test:notifications:integration": "node scripts/notificationsIntegration.cjs",
     "test:search:integration": "node scripts/searchIntegration.cjs",
     "test:inbox:integration": "node scripts/inboxIntegration.cjs",
+    "test:messages:integration": "node scripts/messageSendIntegration.cjs",
     "preview": "vite preview"
   },
   "dependencies": {

@@ -6,6 +6,8 @@ import { resolveMediaUrl } from '../../services/mediaUrl.js'
 import { useAuth } from '../auth/useAuth.js'
 import { createInboxReader } from './inboxReader.js'
 import { createMessageService, messagePath } from './messageService.js'
+import MessageComposer from './MessageComposer.jsx'
+import { messageDrafts } from './messageRuntime.js'
 import './messages.css'
 
 const formatter = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeStyle: 'short' })
@@ -61,7 +63,10 @@ function Thread({ service, id, viewerId }) {
     const [page, detail] = await Promise.all([service.history(id, cursor, signal), cursor ? null : service.detail(id, signal)])
     return { ...page, detail }
   }, message => message.message_id, true), [service, id])
-  const state = useReader(reader), viewport = useRef(null), previous = useRef(null)
+  const state = useReader(reader), viewport = useRef(null), previous = useRef(null), sent = useRef(false)
+  const draft = useMemo(() => messageDrafts.forThread(viewerId, id), [viewerId, id])
+  const composer = useSyncExternalStore(draft.subscribe, draft.getSnapshot)
+  const sending = ['sending', 'checking'].includes(composer.phase)
   const [receipt, setReceipt] = useState(null)
   const batch = state.batch
   useEffect(() => {
@@ -81,9 +86,10 @@ function Thread({ service, id, viewerId }) {
     const box = viewport.current
     if (!box || !batch) return
     const before = previous.current
-    box.scrollTop = before ? before.top + box.scrollHeight - before.height : box.scrollHeight
+    box.scrollTop = sent.current ? box.scrollHeight : before ? before.top + box.scrollHeight - before.height : box.scrollHeight
+    sent.current = false
     previous.current = null
-  }, [batch])
+  }, [batch, state.items])
   function older() {
     const box = viewport.current
     previous.current = { height: box.scrollHeight, top: box.scrollTop }
@@ -92,16 +98,18 @@ function Thread({ service, id, viewerId }) {
   const pendingRead = batch?.length > 0 && receipt?.batch !== batch
   const failedRead = receipt?.batch === batch && receipt?.failed
   return <section className="messages-page"><Link className="text-link" to="/messages">← Về hộp thư</Link>
-    <header><h1>{state.detail ? identity(state.detail, viewerId).name : 'Hội thoại'}</h1><Button variant="secondary" onClick={() => { previous.current = null; void reader.refresh() }}>Làm mới</Button></header>
+    <header><h1>{state.detail ? identity(state.detail, viewerId).name : 'Hội thoại'}</h1><Button variant="secondary" disabled={sending} onClick={() => { previous.current = null; void reader.refresh() }}>Làm mới</Button></header>
     <Status state={state} reader={reader} />
     {state.status === 'ready' && <>
-      {state.next !== null && <Button variant="secondary" onClick={older} disabled={state.loadingMore || pendingRead || failedRead}>{state.loadingMore ? 'Đang tải…' : 'Tải tin cũ hơn'}</Button>}
+      {state.next !== null && <Button variant="secondary" onClick={older} disabled={sending || state.loadingMore || pendingRead || failedRead}>{state.loadingMore ? 'Đang tải…' : 'Tải tin cũ hơn'}</Button>}
       {state.moreError && <p role="alert">Chưa tải được tin cũ. Hãy thử lại.</p>}
       {failedRead && <p role="alert">Chưa xác nhận trạng thái đã đọc. Hãy làm mới để kiểm tra lại.</p>}
       <div className="thread-scroll" ref={viewport} role="region" aria-label="Lịch sử tin nhắn" tabIndex={0}
         onScroll={event => { if (previous.current) previous.current.top = event.currentTarget.scrollTop }}>
         {state.items.length ? <ol className="thread-messages">{state.items.map(message => <Bubble key={message.message_id} message={message} own={message.sender_id === viewerId} />)}</ol> : <p>Hội thoại chưa có tin nhắn.</p>}
       </div>
+      <MessageComposer service={service} id={id} viewerId={viewerId} disabled={state.loadingMore}
+        onConfirmed={message => { sent.current = true; previous.current = null; reader.mergeConfirmed(message) }} />
     </>}
   </section>
 }

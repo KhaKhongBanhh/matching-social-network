@@ -33,6 +33,17 @@ export function createInboxReader(readPage, keyOf, prepend = false) {
     } finally { if (controller === job) controller = null }
   }
   return { subscribe: fn => { listeners.add(fn); return () => listeners.delete(fn) }, getSnapshot: () => state,
+    mergeConfirmed(item) {
+      if (!active || state.status !== 'ready') return
+      const items = [...state.items]
+      const existing = items.findIndex(row => keyOf(row) === keyOf(item))
+      if (existing !== -1) items[existing] = item
+      else {
+        const after = items.findIndex(row => Date.parse(row.created_at) > Date.parse(item.created_at))
+        items.splice(after === -1 ? items.length : after, 0, item)
+      }
+      publish({ items })
+    },
     start: () => { active = true; return load() }, refresh: () => load(), more: () => load(true),
     dispose: () => { active = false; controller?.abort(); controller = null } }
 }
