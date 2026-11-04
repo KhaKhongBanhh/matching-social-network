@@ -1,18 +1,19 @@
+const { getOrCreateDirectLocked } = require('../../conversation/helpers/directConversation.helper');
+const { notifyConversation } = require('../../conversation/helpers/conversationEvents');
 const { Op } = require('sequelize');
-const { sequelize, models } = require('../../../utils/modelRegistry');
+const { models } = require('../../../utils/modelRegistry');
 const ApiError = require('../../../utils/ApiError');
 const NotificationService = require('../../notification/services/notification.service');
-const { isBlockedEither } = require('../../friend/helpers/friend.helper');
+const { isBlockedEither, withUserPair } = require('../../friend/helpers/friend.helper');
 const {
   MATCH_USER_ATTRIBUTES,
   requireDatingProfile,
-  findDirectConversationId,
   orderedPair,
 } = require('../helpers/dating.helper');
 
 const {
   DatingProfile, DatingMatch, SwipeInteraction,
-  Conversation, ConversationMember, Message, User,
+  Conversation, Message, User,
 } = models;
 
 class SwipeService {
@@ -52,7 +53,9 @@ class SwipeService {
     }
 
     // 3. RIGHT / SUPER -> ghi nhận + kiểm tra match trong 1 transaction
-    const result = await sequelize.transaction(async (transaction) => {
+    const result = await withUserPair(userId, swipedId, async (transaction) => {
+      if (await isBlockedEither(userId, swipedId, { transaction })) throw ApiError.notFound('Không tìm thấy người dùng này trong hẹn hò');
+      if (await SwipeInteraction.findOne({ where: { swiper_id: userId, swiped_id: swipedId }, transaction })) throw ApiError.conflict('Bạn đã swipe người này trước đó');
       await SwipeInteraction.create({ swiper_id: userId, swiped_id: swipedId, direction }, { transaction });
 
       const reciprocal = await SwipeInteraction.findOne({
@@ -73,16 +76,7 @@ class SwipeService {
       });
       if (!match.is_active) await match.update({ is_active: true, matched_at: new Date() }, { transaction });
 
-      // Dùng lại conversation DIRECT nếu 2 người đã có (VD: đã là bạn bè), nếu không tạo mới
-      let conversationId = await findDirectConversationId(userId, swipedId, { transaction });
-      if (!conversationId) {
-        const conversation = await Conversation.create({ type: 'DIRECT', created_by: userId }, { transaction });
-        await ConversationMember.bulkCreate([
-          { conversation_id: conversation.conversation_id, user_id: userId, role: 'MEMBER' },
-          { conversation_id: conversation.conversation_id, user_id: swipedId, role: 'MEMBER' },
-        ], { transaction });
-        conversationId = conversation.conversation_id;
-      }
+      const { conversationId } = await getOrCreateDirectLocked(userId, swipedId, transaction);
 
       await Message.create({
         conversation_id: conversationId,
@@ -91,10 +85,15 @@ class SwipeService {
         type: 'SYSTEM',
       }, { transaction });
 
+      const conversation = await Conversation.findByPk(conversationId, { transaction });
+      conversation.changed('updatedAt', true);
+      await conversation.save({ fields: ['updatedAt'], transaction });
       return { isMatch: true, match, conversationId };
-    });
+    }, true);
 
     if (!result.isMatch) return { is_match: false };
+
+    await notifyConversation(result.conversationId);
 
     // 4. Notification cho cả 2 (fire-and-forget, sau khi commit)
     const me = await User.findByPk(userId, { attributes: MATCH_USER_ATTRIBUTES });

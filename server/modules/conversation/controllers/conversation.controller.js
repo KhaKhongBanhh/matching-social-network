@@ -10,6 +10,7 @@ const { parsePagination, parseCursorPagination } = require('../../../utils/pagin
  * POST /api/v1/conversations
  */
 const createConversation = asyncHandler(async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
   const data = await ConversationService.createConversation(req.user.userId, req.body);
   return ApiResponse.success(res, 201, 'Đã tạo cuộc hội thoại.', data);
 });

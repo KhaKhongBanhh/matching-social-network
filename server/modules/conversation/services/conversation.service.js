@@ -1,9 +1,11 @@
+const { getOrCreateDirectLocked } = require('../helpers/directConversation.helper');
 const { notifyUsers, notifyConversation } = require('../helpers/conversationEvents');
 const { Op, fn, col, literal } = require('sequelize');
 const { models, sequelize } = require('../../../utils/modelRegistry');
 const ApiError = require('../../../utils/ApiError');
 const {
   areFriends,
+  withUserPair,
   isBlockedEither,
   USER_BASIC_ATTRIBUTES,
 } = require('../../friend/helpers/friend.helper');
@@ -37,68 +39,17 @@ class ConversationService {
    * Tạo DIRECT conversation (chat 1:1)
    */
   static async createDirect(userId, participantId) {
-    if (userId === participantId) {
-      throw ApiError.badRequest('Không thể tạo conversation với chính mình');
-    }
-
-    // Kiểm tra participant tồn tại
-    const participant = await User.findByPk(participantId, { attributes: ['user_id'] });
-    if (!participant) {
-      throw ApiError.notFound('Người dùng không tồn tại');
-    }
-
-    // Kiểm tra block status
-    const blocked = await isBlockedEither(userId, participantId);
-    if (blocked) {
-      throw ApiError.forbidden('Không thể tạo cuộc hội thoại với người dùng này');
-    }
-
-    // Kiểm tra đã có DIRECT conversation chưa
-    const existingMemberships = await ConversationMember.findAll({
-      where: { user_id: { [Op.in]: [userId, participantId] } },
-      attributes: ['conversation_id', 'user_id'],
-      raw: true,
-    });
-
-    // Group theo conversation_id, tìm conversation có cả 2 user
-    const convCounts = {};
-    for (const m of existingMemberships) {
-      convCounts[m.conversation_id] = (convCounts[m.conversation_id] || new Set()).add(m.user_id);
-    }
-
-    for (const [convId, userSet] of Object.entries(convCounts)) {
-      if (userSet.size === 2 && userSet.has(userId) && userSet.has(participantId)) {
-        // Kiểm tra conversation đó có phải DIRECT không
-        const existing = await Conversation.findOne({
-          where: { conversation_id: convId, type: 'DIRECT' },
-        });
-        if (existing) {
-          // Trả về conversation cũ kèm members
-          return ConversationService.getConversationDetail(existing.conversation_id, userId);
-        }
+    if (userId === participantId) throw ApiError.badRequest('Không thể nhắn tin với chính mình');
+    const result = await withUserPair(userId, participantId, async transaction => {
+      if (await isBlockedEither(userId, participantId, { transaction })) {
+        throw ApiError.forbidden('Không thể mở hội thoại với người dùng này');
       }
-    }
-
-    // Tạo mới
-    const transaction = await sequelize.transaction();
-    try {
-      const conversation = await Conversation.create({
-        type: 'DIRECT',
-        created_by: userId,
-      }, { transaction });
-
-      await ConversationMember.bulkCreate([
-        { conversation_id: conversation.conversation_id, user_id: userId, role: 'MEMBER' },
-        { conversation_id: conversation.conversation_id, user_id: participantId, role: 'MEMBER' },
-      ], { transaction });
-
-      await transaction.commit();
-
-      return ConversationService.getConversationDetail(conversation.conversation_id, userId);
-    } catch (error) {
-      await transaction.rollback();
-      throw error;
-    }
+      const { conversationId, created } = await getOrCreateDirectLocked(userId, participantId, transaction);
+      const data = await ConversationService.getConversationDetail(conversationId, userId, { transaction });
+      return { data, created };
+    }, true);
+    if (result.created) await notifyConversation(result.data.conversation_id);
+    return result.data;
   }
 
   /**
@@ -157,8 +108,9 @@ class ConversationService {
   /**
    * Lấy chi tiết 1 conversation
    */
-  static async getConversationDetail(conversationId, userId) {
+  static async getConversationDetail(conversationId, userId, { transaction } = {}) {
     const conversation = await Conversation.findByPk(conversationId, {
+      transaction,
       include: [{
         model: ConversationMember,
         as: 'members',
