@@ -54,7 +54,7 @@ function Inbox({ service, viewerId }) {
   return <section className="messages-page"><p className="eyebrow">HỘP THƯ</p><header><h1>Tin nhắn</h1><Button variant="secondary" onClick={reader.refresh}>Làm mới</Button></header>
     <ConnectionStatus syncing={state.syncing} error={state.syncError} retry={reader.synchronize} />
     <Status state={state} reader={reader} />
-    {state.status === 'ready' && !state.items.length && <p>Bạn chưa có hội thoại nào.</p>}
+    {state.status === 'ready' && !state.items.length && <div className="inbox-empty"><p>Bạn chưa có hội thoại nào.</p><Link className="button button--secondary" to="/friends?tab=search">Tìm người để nhắn tin</Link></div>}
     <ul className="inbox-list">{state.items.map(row => {
       const { name, url } = identity(row, viewerId)
       return <li key={row.conversation_id}><Link to={messagePath(row.conversation_id)}><Avatar name={name} url={url} />

@@ -8,6 +8,7 @@ import { useAuth } from '../auth/useAuth.js'
 import { friendsMemory } from '../friends/friendsRuntime.js'
 import { createFriendsService } from '../friends/friendsService.js'
 import { RelationshipActions, RelationshipLabel, UnfriendDialog } from '../friends/RelationshipControls.jsx'
+import StartDirectMessageButton from '../messages/StartDirectMessageButton.jsx'
 import ProfileCover from './ProfileCover.jsx'
 import ProfilePosts from './ProfilePosts.jsx'
 import { GENDERS, websiteUrl } from './profileValidation.js'
@@ -69,7 +70,9 @@ function MemberWorkspace({ viewerId, targetId, request }) {
       {member.visibility.can_view_details && <div className="profile-cover"><ProfileCover url={member.cover_url} name={name} emptyLabel="Chưa cung cấp ảnh bìa" /></div>}
       <div className="member-heading"><Avatar url={member.avatar_url} name={name} /><div><h1 ref={heading} tabIndex={-1}>{name}</h1>{member.username && <p className="member-username">@{member.username}</p>}<p className="member-relationship"><RelationshipLabel status={relation?.status} /></p></div></div>
       <div className="member-actions"><RelationshipActions user={member} relation={relation} busy={busy} uncertain={uncertain} onAction={act}
-        onUnfriend={event => { opener.current = event.currentTarget; setConfirming({ user: { user_id: targetId, full_name: name }, relationship: relation }) }} />{busy && <span role="status" className="member-muted">Đang xử lý…</span>}</div>
+        onUnfriend={event => { opener.current = event.currentTarget; setConfirming({ user: { user_id: targetId, full_name: name }, relationship: relation }) }} />
+        <StartDirectMessageButton targetId={targetId} name={name} relationship={relation?.status} disabled={busy || uncertain || member.checkingAccess} />
+        {busy && <span role="status" className="member-muted">Đang xử lý…</span>}</div>
       {state.notice && <p ref={notice} className="friend-notice" role="status" tabIndex={-1}><Icon name="check" size={17} />{state.notice}</p>}
       {actionError && <p className="friend-error" role="alert">{actionError.message}</p>}
       {(uncertain || actionError) && <div className="friend-error" role="alert"><p>{uncertain ? 'Thao tác chưa được xác nhận. Hãy kiểm tra trạng thái trước khi gửi tiếp.' : 'Bạn có thể kiểm tra lại trạng thái quan hệ.'}</p><Button variant="secondary" disabled={busy} onClick={() => act('check')}>Kiểm tra trạng thái</Button></div>}

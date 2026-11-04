@@ -9,6 +9,7 @@ import { friendsMemory } from './friendsRuntime.js'
 import { createFriendsService, FRIEND_TABS } from './friendsService.js'
 import { createFriendsStore } from './friendsStore.js'
 import { RelationshipActions, RelationshipLabel, UnfriendDialog } from './RelationshipControls.jsx'
+import StartDirectMessageButton from '../messages/StartDirectMessageButton.jsx'
 
 function Filters({ tab, view, busy, store }) {
   const id = useId(), [query, setQuery] = useState(view.query), [sort, setSort] = useState(view.sort), [error, setError] = useState(null)
@@ -31,7 +32,9 @@ function FriendCard({ item, viewerId, relation, busy, error, uncertain, onAction
     <div className="friend-person"><UserProfileLink userId={user.user_id} viewerId={viewerId} className="user-profile-avatar-link" aria-label={`Xem hồ sơ ${user.full_name}`}><Avatar url={user.avatar_url} name={user.full_name} /></UserProfileLink><div><h2><UserProfileLink userId={user.user_id} viewerId={viewerId}>{user.full_name}</UserProfileLink></h2>{user.username && <p className="friend-username">@{user.username}</p>}<p className="friend-relationship"><RelationshipLabel status={relation.status} /></p></div></div>
     {user.bio && <p className="friend-bio">{user.bio}</p>}
     {item.message && <p className="friend-message">{item.message}</p>}
-    <div className="friend-card-actions"><RelationshipActions user={user} relation={relation} busy={busy} uncertain={uncertain} onAction={onAction} onUnfriend={onUnfriend} /></div>
+    <div className="friend-card-actions"><RelationshipActions user={user} relation={relation} busy={busy} uncertain={uncertain} onAction={onAction} onUnfriend={onUnfriend} />
+      <StartDirectMessageButton targetId={user.user_id} name={user.full_name} relationship={relation.status} disabled={busy || uncertain} />
+    </div>
     {error && <div className="friend-error" role="alert"><p>{error.message}</p>{!uncertain && <Button variant="secondary" disabled={busy} onClick={onCheck}>Kiểm tra trạng thái</Button>}</div>}
   </article></li>
 }

@@ -1,5 +1,8 @@
 # Tin nhắn: hộp thư, lịch sử và gửi văn bản
 
+Tạo/mở chat từ Bạn bè và hồ sơ đã có ở `FRONTEND_DIRECT_CONVERSATIONS.md`;
+task này giữ contract gửi/đọc/realtime của các phần trước.
+
 Mốc realtime tiếp theo đã triển khai ở `FRONTEND_MESSAGE_REALTIME.md`: nhận tin
 trực tiếp, tải bù và chỉ xác nhận tin thực sự hiển thị tại tab có focus. Các mô tả
 dưới đây ghi lại phạm vi phần 1/2 trước mốc realtime.
