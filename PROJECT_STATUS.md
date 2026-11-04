@@ -1,6 +1,6 @@
 # PROJECT STATUS — Matching Social Network
 
-Cập nhật: **2026-11-04**. Đang triển khai hộp thư frontend từ `9be14db`. Đã tái hiện lỗi chỉ đọc được 2/5 tin trùng timestamp. Bản sửa API đã pass integration cho phân trang, quyền thành viên, số chưa đọc và ẩn preview sau xóa lịch sử. UI đang làm.
+Cập nhật **2026-11-04**. Đã triển khai hộp thư và đọc hội thoại. Unit, lint, build và integration pass. Nghiệm thu giao diện trên browser còn chờ.
 Đây là trạng thái workspace local, không phải xác nhận code đã được đẩy lên GitHub.
 
 ## 1. Mục tiêu & Tech Stack
@@ -20,6 +20,8 @@ kết bạn, nhắn tin và tìm người phù hợp. Tên giao diện tạm là
 ## 2. Chức năng đã hoàn thành (Done)
 
 Các mục dưới đây đã được kiểm tra trong quá trình phát triển frontend local:
+
+- **Tin nhắn phần 1.** Hộp thư hiện hội thoại cá nhân/nhóm, tin cuối và số chưa đọc. Trang hội thoại tải tin theo thứ tự cũ đến mới và đánh dấu trang đã tải. Unit và API đã kiểm thử.
 
 - **Tìm kiếm (code/API đã kiểm thử, browser còn chờ):** form và hai tab Mọi người/
   Bài viết, query/tab trên URL, phân trang/dedup/retry, điều hướng hồ sơ/chi tiết
@@ -137,7 +139,19 @@ của các module khác hoặc triển khai đầy đủ giao diện cho chúng.
 
 ## 3. Trạng thái hiện tại
 
-**Mốc hiện tại — search:** nhánh `codex/frontend-search` từ `a767dba`.
+**Mốc hiện tại — hộp thư.** Nhánh `codex/frontend-message-inbox` kế thừa `9be14db`.
+React hiển thị `/messages` và `/messages/:conversationId` qua route bảo vệ,
+có trạng thái tải, rỗng, thử lại và tải thêm. Mỗi tài khoản/hội thoại có reader riêng.
+Khi mở lại hộp thư, frontend lấy số chưa đọc từ API. Phần gửi tin là task sau.
+Backend `fc43e48` sửa lỗi phân trang chỉ trả 2/5 tin trùng timestamp và cho phép
+đánh dấu đúng batch đã tải. Client cũ vẫn dùng POST read không có body.
+197 tests frontend pass, lint/build pass. `npm.cmd run test:inbox:integration`
+pass với hai thành viên, một người ngoài, hai hội thoại. Đã kiểm tra cursor khác
+hội thoại, đánh dấu đồng thời, số chưa đọc và preview sau khi clear. Fixture đã
+dọn. Desktop/mobile và giữ vị trí cuộn chưa nghiệm thu vì browser bị tắt trong
+Work settings. Hai commit local, chưa push/merge.
+
+**Mốc trước — search:** nhánh `codex/frontend-search` từ `a767dba`.
 Backend `f368113` bỏ bio khỏi search user DTO/SELECT và thêm tie-break post_id
 khi phân trang bài trùng timestamp. Frontend `/search?q=...&type=users|posts`:
 form submit, hai tab, người dùng cơ bản/liên kết hồ sơ; bài dùng card hiện có,
@@ -346,7 +360,7 @@ Logout → xác nhận account/sid cookie → thu hồi row hiện tại → com
 
 | Kiểm tra | Kết quả |
 | --- | --- |
-| `npm.cmd test` trong client | **193/193 pass:** 7 search mới; 8 notifications mới; 3 profile-posts + 3 post-detail mới; 7 transport, 23 auth, 22 feed/media/draft, 19 comments/feed races, 11 comment actions, 13 post actions, 15 profile/session sync, 12 profile-media/session/author, 15 profile-details, 18 friends, 17 user profile (route/DTO/permissions/mutation/races) |
+| `npm.cmd test` trong client | **197/197 pass:** 4 inbox mới, 7 search; 8 notifications mới; 3 profile-posts + 3 post-detail mới; 7 transport, 23 auth, 22 feed/media/draft, 19 comments/feed races, 11 comment actions, 13 post actions, 15 profile/session sync, 12 profile-media/session/author, 15 profile-details, 18 friends, 17 user profile (route/DTO/permissions/mutation/races) |
 | `npm.cmd run lint` | Pass |
 | `npm.cmd run build` | Pass |
 | `npm.cmd run test:search:integration` 2026-11-04 | Pass guest/name/username/private fields/self/inactive, post visibility/deleted/paging/tied timestamp/wildcard/block hai chiều, frontend service/store/LIKE; cleanup scoped. Friends regression pass |
@@ -390,7 +404,7 @@ nội dung/quyền/media/LIKE/comments của hai bài có sẵn.
 
 ### Git và phạm vi
 
-- Nhánh hiện tại: **`codex/frontend-search`**, kế thừa `a767dba`, `0a52542`, `27bc32c`, `f15392a`, `6c6dda4`, `d8bd388`, `440ce88`, `8131c4d`, `d926689`, `e63f20d`, `2390d49` và comments/bố cục
+- Nhánh hiện tại: **`codex/frontend-message-inbox`**, kế thừa `9be14db`, `a767dba`, `0a52542`, `27bc32c`, `f15392a`, `6c6dda4`, `d8bd388`, `440ce88`, `8131c4d`, `d926689`, `e63f20d`, `2390d49` và comments/bố cục
   `bab30d8`, feed `1908776`, auth
   `913c3a0` và setup `f1a0667`.
 - Backend nền của Đức: `DucPM88` tại `fd49bb7`. `main` local vẫn tại `7dfa885`.
@@ -401,8 +415,7 @@ nội dung/quyền/media/LIKE/comments của hai bài có sẵn.
   Friends backend `3738335`, frontend `6c6dda4`; user-profile backend `5dd8274`,
   frontend là commit `feat(frontend): view member profiles and manage relationships`.
   **Chưa push và chưa merge vào main.** Chưa kiểm tra remote mới trong lượt này.
-- Task hiện tại thêm Tìm kiếm người/bài, kiểm thử/tài liệu và sửa backend search
-  về bio/thứ tự phân trang; không sửa migrations/dependencies.
+- Task hiện tại thêm hộp thư, đọc hội thoại, kiểm thử và sửa API phân trang/đã đọc; không sửa migrations/dependencies.
   `ml/` và `docs/Speed Dating Data.csv` vẫn là
   công việc AI chưa commit, không đưa vào commit frontend.
 - AI đã có code/artifacts/report Phase 1 và Phase 2 trong workspace. Chưa chạy lại
@@ -444,7 +457,7 @@ nội dung/quyền/media/LIKE/comments của hai bài có sẵn.
   hoặc cleanup duplicate legacy, writer trực tiếp ngoài service không được bảo vệ.
 - Hồ sơ thành viên đã có danh sách bài viết phân trang. Quyền lấy tại thời điểm API đọc;
   thay đổi từ tab/thiết bị khác cần làm mới. URL ảnh `/uploads` đã biết vẫn công khai.
-- Tin nhắn và hẹn hò hiện là trang khung. Tìm kiếm người/bài và Thông báo đã nối API;
+- Hẹn hò hiện là trang khung. Tin nhắn đã có hộp thư và đọc lịch sử. Tìm kiếm người/bài và Thông báo đã nối API;
   chưa realtime/push/cài đặt/xóa, chưa nghiệm thu browser ở mốc này.
 - Draft mất khi reload/đóng tab; không lưu vào localStorage hoặc server.
 - Backend chưa có idempotency key cho tạo bài/bình luận: khi mất response, kiểm
@@ -491,6 +504,7 @@ matching-social-network/
 │   │   │   │                         userProfileService/Store
 │   │   │   ├── friends/              FriendsPage, friends.css, friendsService/Store/Memory/Runtime
 │   │   │   │                         RelationshipControls, relationshipStore
+│   │   │   ├── messages/             MessagesPage, messageService, inboxReader, messages.css
 │   │   │   ├── search/               SearchPage, search.css, searchService, searchPeopleStore
 │   │   │   ├── notifications/        Provider/Bell/Page, context, service/store, notifications.css
 │   │   │   ├── home/                 Tổng quan, trang khung, 404
@@ -534,7 +548,7 @@ matching-social-network/
    pass local; chưa push/merge/deploy. Không có migration/reset token cần chạy.
 2. Khi browser được bật lại, nghiệm thu desktop/mobile theo checklist
    `FRONTEND_PROFILE_POSTS_AND_DETAIL.md`, `FRONTEND_NOTIFICATIONS.md` và
-   `FRONTEND_SEARCH.md`: timeline, chi tiết bài, thông báo và tìm kiếm. Sau đó lên plan task mới để người dùng duyệt.
+   `FRONTEND_SEARCH.md`: timeline, chi tiết bài, thông báo, tìm kiếm và hộp thư. Với hộp thư kiểm tra thêm vị trí cuộn khi tải tin cũ, đổi hội thoại, quay lại và reload số chưa đọc. Sau đó lên plan soạn/gửi tin văn bản để người dùng duyệt.
 3. Có thể kiểm tra lại `/feed` bằng hai bài demo có sẵn; tạo bài mới cho sửa/xóa.
    Fixture PNG ở `client/tests/fixtures/feed-sample.png`; không sửa dữ liệu có sẵn
    để làm fixture. Lỗi mạng/race đã kiểm tra ở unit/integration, chưa cắt mạng thật ở browser.

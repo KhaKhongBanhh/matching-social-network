@@ -55,11 +55,19 @@ async function main() {
     assert.deepEqual(ids, messages.map(m => m.message_id).sort(), 'all five tied messages must appear once in chronological ID order');
     await assert.rejects(history({ cursor:foreign.message_id }), { status:400 });
     const unread = async () => (await viewer.api('conversations')).data.find(row => row.conversation_id === id).unread_count;
+    const { createMessageService } = await import('../src/features/messages/messageService.js');
+    const { createInboxReader } = await import('../src/features/messages/inboxReader.js');
+    const service = createMessageService(viewer.session);
+    assert.ok((await service.inbox()).items.some(row => row.conversation_id === id));
+    assert.equal((await service.detail(id)).conversation_id, id);
+    const reader = createInboxReader((cursor, signal) => service.history(id, cursor, signal), row => row.message_id, true);
+    try { await reader.start(); assert.deepEqual(reader.getSnapshot().items.map(row => row.message_id), ids); }
+    finally { reader.dispose(); }
     assert.equal(await unread(), 5);
     const read = () => viewer.api(path+'/read', {method:'POST',body:{message_ids:ids.slice(2)}});
     await Promise.all([read(),read()]);
     assert.equal(await unread(), 2);
-    await viewer.api(path+'/read', {method:'POST',body:{message_ids:ids.slice(0,2)}});
+    await service.acknowledge(id, ids.slice(0,2));
     assert.equal(await unread(), 0);
     await viewer.api(path+'/messages', {method:'DELETE'});
     assert.equal((await history({})).data.length, 0);
