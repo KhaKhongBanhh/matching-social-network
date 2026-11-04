@@ -75,6 +75,12 @@ const paginationValidator = [
 ];
 
 const cursorPaginationValidator = [
+  query('after').optional().isString().isLength({ min: 1, max: 50 }).withMessage('after không hợp lệ'),
+  query('sync').optional().isIn(['1']).withMessage('sync không hợp lệ'),
+  query('cursor').custom((value, { req }) => {
+    if (value !== undefined && (req.query.after !== undefined || req.query.sync !== undefined)) throw new Error('Không dùng cursor cùng after/sync');
+    return true;
+  }),
   query('cursor')
     .optional()
     .isString().withMessage('cursor phải là chuỗi'),

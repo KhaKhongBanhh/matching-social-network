@@ -1,33 +1,13 @@
 const { Op } = require('sequelize');
-const { models, sequelize } = require('../../../utils/modelRegistry');
+const { models } = require('../../../utils/modelRegistry');
 const ApiError = require('../../../utils/ApiError');
-const { withUserPair, isBlockedEither, USER_BASIC_ATTRIBUTES } = require('../../friend/helpers/friend.helper');
+const { USER_BASIC_ATTRIBUTES } = require('../../friend/helpers/friend.helper');
 const { formatMessage } = require('../helpers/conversation.helper');
 const { validSendKey, validateText } = require('../helpers/textMessage.helper');
-const { Conversation, ConversationMember, Message, MessageAttachment, User } = models;
+const { ConversationMember, Message, MessageAttachment, User } = models;
 
-// DIRECT writes use the same ordered User locks as block/unblock, before locking
-// the conversation. Recheck membership under that lock; never trust the pre-read.
-async function withAccess(id, userId, work) {
-  if (typeof id !== 'string' || !id || id.length > 50) throw ApiError.notFound('Hội thoại không khả dụng');
-  const initial = await Conversation.findByPk(id, { attributes: ['type'] });
-  const initialMembers = initial ? await ConversationMember.findAll({ where: { conversation_id: id }, attributes: ['user_id'], raw: true }) : [];
-  if (!initialMembers.some(row => row.user_id === userId)) throw ApiError.notFound('Hội thoại không khả dụng');
-  const otherId = initialMembers.find(row => row.user_id !== userId)?.user_id;
-  async function locked(transaction) {
-    const conversation = await Conversation.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
-    const members = await ConversationMember.findAll({ where: { conversation_id: id }, attributes: ['user_id'], transaction, raw: true });
-    if (!conversation || !members.some(row => row.user_id === userId)) throw ApiError.notFound('Hội thoại không khả dụng');
-    if (conversation.type === 'DIRECT') {
-      if (!otherId || members.length !== 2 || !members.some(row => row.user_id === otherId)) throw ApiError.notFound('Hội thoại không khả dụng');
-      if (await isBlockedEither(userId, otherId, { transaction })) throw ApiError.forbidden('Không thể gửi tin nhắn trong hội thoại này');
-    }
-    return work(transaction, conversation);
-  }
-  return initial.type === 'DIRECT' && otherId
-    ? withUserPair(userId, otherId, locked, true)
-    : sequelize.transaction(locked);
-}
+const { withAccess } = require('../helpers/conversationAccess');
+const { notifyConversation } = require('../helpers/conversationEvents');
 const include = () => [
   { model: User, as: 'sender', attributes: USER_BASIC_ATTRIBUTES },
   { model: MessageAttachment, as: 'attachments' },
@@ -53,6 +33,7 @@ class TextMessageService {
     });
     // Side effects happen only after commit, once per newly created message.
     if (result.created) {
+      await notifyConversation(id);
       try { require('../../../sockets').getIO().to(`conversation:${id}`).emit('new_message', result.data); } catch { /* Socket may be unavailable. */ }
       try {
         const NotificationService = require('../../notification/services/notification.service');

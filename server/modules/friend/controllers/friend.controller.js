@@ -110,6 +110,7 @@ const unfriend = asyncHandler(async (req, res) => {
  */
 const blockUser = asyncHandler(async (req, res) => {
   const data = await FriendService.blockUser(req.user.userId, req.body.blocked_id);
+  require('../../conversation/helpers/conversationEvents').notifyUsers([req.user.userId, req.body.blocked_id], null, 'access');
   return ApiResponse.success(res, 201, 'Đã chặn người dùng.', data);
 });
 
@@ -119,6 +120,7 @@ const blockUser = asyncHandler(async (req, res) => {
  */
 const unblockUser = asyncHandler(async (req, res) => {
   const data = await FriendService.unblockUser(req.user.userId, req.params.blockedId);
+  require('../../conversation/helpers/conversationEvents').notifyUsers([req.user.userId, req.params.blockedId], null, 'access');
   return ApiResponse.success(res, 200, 'Đã bỏ chặn người dùng.', data);
 });
 

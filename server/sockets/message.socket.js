@@ -1,8 +1,10 @@
 const { models } = require('../utils/modelRegistry');
 const TextMessageService = require('../modules/conversation/services/textMessage.service');
+const ConversationService = require('../modules/conversation/services/conversation.service');
+const { withAccess } = require('../modules/conversation/helpers/conversationAccess');
 
 const {
-  ConversationMember, MessageReadReceipt,
+  ConversationMember,
 } = models;
 
 /**
@@ -44,16 +46,18 @@ module.exports = (io) => {
     });
 
     // ===== TYPING INDICATOR =====
-    socket.on('typing_start', (data) => {
+    socket.on('typing_start', async (data) => {
       if (!data || !data.conversation_id) return;
+      try { await withAccess(data.conversation_id, socket.userId, async () => {}); } catch { return; }
       socket.to(`conversation:${data.conversation_id}`).emit('user_typing', {
         conversation_id: data.conversation_id,
         user_id: socket.userId,
       });
     });
 
-    socket.on('typing_stop', (data) => {
+    socket.on('typing_stop', async (data) => {
       if (!data || !data.conversation_id) return;
+      try { await withAccess(data.conversation_id, socket.userId, async () => {}); } catch { return; }
       socket.to(`conversation:${data.conversation_id}`).emit('user_stop_typing', {
         conversation_id: data.conversation_id,
         user_id: socket.userId,
@@ -68,10 +72,9 @@ module.exports = (io) => {
         const { conversation_id, message_id } = data;
 
         // Tạo read receipt
-        await MessageReadReceipt.findOrCreate({
-          where: { message_id, user_id: socket.userId },
-          defaults: { message_id, user_id: socket.userId },
-        });
+        await withAccess(conversation_id, socket.userId, async () => {});
+        const result = await ConversationService.markAsRead(conversation_id, socket.userId, [message_id]);
+        if (!result.message_ids.includes(message_id)) return;
 
         // Notify others in conversation
         socket.to(`conversation:${conversation_id}`).emit('message_read', {

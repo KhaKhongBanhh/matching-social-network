@@ -9,6 +9,8 @@ const {
   determineMessageType,
 } = require('../helpers/conversation.helper');
 const { isBlockedEither, USER_BASIC_ATTRIBUTES } = require('../../friend/helpers/friend.helper');
+const { withAccess } = require('../helpers/conversationAccess');
+const { notifyConversation } = require('../helpers/conversationEvents');
 
 const {
   Conversation, ConversationMember, Message, MessageAttachment,
@@ -16,6 +18,25 @@ const {
 } = models;
 
 class MessageService {
+  static async syncMessages(conversationId, userId, { after, limit }) {
+    return withAccess(conversationId, userId, async transaction => {
+      const membership = await ConversationMember.findOne({ where: { conversation_id: conversationId, user_id: userId }, transaction });
+      const where = { conversation_id: conversationId };
+      if (membership.cleared_at) where.created_at = { [Op.gt]: membership.cleared_at };
+      if (after) {
+        if (!await Message.findOne({ where: { ...where, message_id: after }, attributes: ['message_id'], transaction })) {
+          throw ApiError.badRequest('Mốc đồng bộ không còn hợp lệ');
+        }
+        where[Op.and] = sequelize.literal(`("Message"."created_at", "Message"."message_id") > (SELECT created_at, message_id FROM "conversation"."messages" WHERE message_id = ${sequelize.escape(after)})`);
+      }
+      const rows = await Message.findAll({ where, transaction,
+        include: [{ model: User, as: 'sender', attributes: USER_BASIC_ATTRIBUTES }, { model: MessageAttachment, as: 'attachments' }],
+        order: [['createdAt', 'ASC'], ['message_id', 'ASC']], limit: limit + 1 });
+      const items = rows.slice(0, limit);
+      return { items: items.map(formatMessage), meta: { has_more: rows.length > limit, next_after: items.at(-1)?.message_id || after || null,
+        cleared_at: membership.cleared_at || null } };
+    });
+  }
   /**
    * Lấy lịch sử tin nhắn (cursor-based pagination)
    * GET /api/v1/conversations/:id/messages?cursor=<message_id>&limit=30
@@ -119,12 +140,11 @@ class MessageService {
       await MessageAttachment.bulkCreate(attachments, { transaction });
 
       // Cập nhật updated_at conversation
-      await Conversation.update(
-        { updated_at: new Date() },
-        { where: { conversation_id: conversationId }, transaction },
-      );
+      conversation.changed('updatedAt', true);
+      await conversation.save({ fields: ['updatedAt'], transaction });
 
       await transaction.commit();
+      await notifyConversation(conversationId);
 
       // Populate full message
       const fullMessage = await populateMessage(message.message_id);
@@ -139,7 +159,7 @@ class MessageService {
 
       return formatMessage(fullMessage);
     } catch (error) {
-      await transaction.rollback();
+      if (!transaction.finished) await transaction.rollback();
       throw error;
     }
   }

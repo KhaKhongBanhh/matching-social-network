@@ -71,11 +71,13 @@ const rejectMessageRequest = asyncHandler(async (req, res) => {
  */
 const getMessages = asyncHandler(async (req, res) => {
   const { cursor, limit } = parseCursorPagination(req.query, 30);
-  const { items, meta } = await MessageService.getMessages(
+  const sync = req.query.sync === '1' || req.query.after !== undefined;
+  const { items, meta } = await MessageService[sync ? 'syncMessages' : 'getMessages'](
     req.params.id,
     req.user.userId,
-    { cursor, limit },
+    { cursor, after: req.query.after, limit },
   );
+  res.setHeader('Cache-Control', 'no-store');
   return ApiResponse.success(res, 200, 'Success', items, meta);
 });
 

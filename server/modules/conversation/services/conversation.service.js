@@ -1,3 +1,4 @@
+const { notifyUsers, notifyConversation } = require('../helpers/conversationEvents');
 const { Op, fn, col, literal } = require('sequelize');
 const { models, sequelize } = require('../../../utils/modelRegistry');
 const ApiError = require('../../../utils/ApiError');
@@ -355,11 +356,10 @@ class ConversationService {
       type: 'SYSTEM',
     });
 
-    await Conversation.update(
-      { updated_at: new Date() },
-      { where: { conversation_id: conversationId } },
-    );
+    conversation.changed('updatedAt', true);
+    await conversation.save({ fields: ['updatedAt'] });
 
+    await notifyConversation(conversationId);
     return { conversation_id: conversationId, accepted: true };
   }
 
@@ -380,6 +380,7 @@ class ConversationService {
     }
 
     // Xóa conversation và tất cả dữ liệu liên quan
+    const recipients = await ConversationMember.findAll({ where: { conversation_id: conversationId }, attributes: ['user_id'], raw: true });
     const transaction = await sequelize.transaction();
     try {
       await MessageAttachment.destroy({
@@ -396,6 +397,7 @@ class ConversationService {
       await Conversation.destroy({ where: { conversation_id: conversationId }, transaction });
 
       await transaction.commit();
+      notifyUsers(recipients.map(row => row.user_id), conversationId, 'access');
       return { conversation_id: conversationId, rejected: true };
     } catch (error) {
       await transaction.rollback();
@@ -407,7 +409,7 @@ class ConversationService {
    * Đánh dấu đã đọc (REST fallback)
    */
   static async markAsRead(conversationId, userId, messageIds) {
-    return sequelize.transaction(async transaction => {
+    const result = await sequelize.transaction(async transaction => {
       const member = await ConversationMember.findOne({
         where: { conversation_id: conversationId, user_id: userId },
         transaction, lock: transaction.LOCK.UPDATE,
@@ -430,12 +432,15 @@ class ConversationService {
         where: { user_id: userId, message_id: { [Op.in]: ids } }, attributes: ['message_id'], transaction,
       });
       const seen = new Set(existing.map(row => row.message_id));
-      await MessageReadReceipt.bulkCreate(ids.filter(id => !seen.has(id)).map(id => ({
+      const fresh = ids.filter(id => !seen.has(id));
+      await MessageReadReceipt.bulkCreate(fresh.map(id => ({
         message_id: id, user_id: userId,
       })), { transaction });
-      return scoped ? { marked: ids.length > 0, message_ids: ids }
-        : ids.length ? { marked: true, message_id: ids[0] } : { marked: false };
+      return { changed: fresh.length > 0, data: scoped ? { marked: ids.length > 0, message_ids: ids }
+        : ids.length ? { marked: true, message_id: ids[0] } : { marked: false } };
     });
+    if (result.changed) notifyUsers([userId], conversationId, 'read');
+    return result.data;
   }
 
   /**
@@ -449,6 +454,7 @@ class ConversationService {
       { where: { conversation_id: conversationId, user_id: userId } },
     );
 
+    notifyUsers([userId], conversationId, 'reset');
     return { conversation_id: conversationId, cleared: true };
   }
 }

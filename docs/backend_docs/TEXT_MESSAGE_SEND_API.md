@@ -1,5 +1,8 @@
 # Gửi tin nhắn văn bản
 
+Phần realtime sau mốc này được mô tả ở `MESSAGE_REALTIME_API.md`, gồm socket
+authentication/lifetime, invalidation và forward sync. Contract gửi TEXT giữ nguyên.
+
 Triển khai local ngày 2026-11-04. Áp dụng migration
 `20260011_message_send_keys.js` **trước khi chạy backend mới**. Migration thêm
 `conversation.messages.client_message_id` nullable varchar(36), unique index
