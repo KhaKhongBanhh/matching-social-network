@@ -17,4 +17,6 @@
 .message-composer-actions, .message-recovery { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .message-composer-actions small { color: var(--muted); overflow-wrap: anywhere; }
 .message-composer p { margin: 0; }
+.message-connection { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-block: 12px; color: var(--muted); font-size: 13px; }
+.message-connection p { margin: 0 0 8px; }
 @media (max-width: 600px) { .inbox-list li > a { flex-wrap: wrap; } .inbox-meta { width: 100%; display: flex; justify-content: space-between; } .thread-scroll { padding: 10px; } }

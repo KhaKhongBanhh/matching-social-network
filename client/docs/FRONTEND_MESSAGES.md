@@ -1,5 +1,9 @@
 # Tin nhắn: hộp thư, lịch sử và gửi văn bản
 
+Mốc realtime tiếp theo đã triển khai ở `FRONTEND_MESSAGE_REALTIME.md`: nhận tin
+trực tiếp, tải bù và chỉ xác nhận tin thực sự hiển thị tại tab có focus. Các mô tả
+dưới đây ghi lại phạm vi phần 1/2 trước mốc realtime.
+
 Mốc 2026-11-04, nhánh `codex/frontend-message-send` từ `05eb217`.
 
 ## Phạm vi

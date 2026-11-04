@@ -1,7 +1,7 @@
 // Each mounted inbox/thread owns its requests. A new first page supersedes older reads.
 export function createInboxReader(readPage, keyOf, prepend = false) {
   let state = { status: 'idle', items: [], next: null, batch: null, detail: null, error: null, moreError: null, loadingMore: false }
-  let active = true, controller = null
+  let active = true, controller = null, pages = 0, dirty = false
   const listeners = new Set()
   function publish(changes) {
     state = { ...state, ...changes }
@@ -26,11 +26,34 @@ export function createInboxReader(readPage, keyOf, prepend = false) {
       })
       publish({ status: 'ready', items: prepend ? [...fresh, ...state.items] : [...state.items, ...fresh],
         detail: result.detail ?? state.detail, next: result.next, batch: fresh, loadingMore: false })
+      pages = more ? pages + 1 : 1
     } catch (error) {
       if (!active || controller !== job || job.signal.aborted) return
       if (!more || [403, 404].includes(error.status)) publish({ status: 'error', items: [], detail: null, batch: null, next: null, loadingMore: false, error })
       else publish({ loadingMore: false, moreError: error })
-    } finally { if (controller === job) controller = null }
+    } finally { if (controller === job) { controller = null; if (dirty && active) void synchronize() } }
+  }
+  async function synchronize() {
+    if (!active) return
+    dirty = true
+    if (controller || state.status !== 'ready') return
+    dirty = false
+    const job = new AbortController(); controller = job
+    publish({ syncing: true, syncError: null })
+    try {
+      let token = null, result, items = []
+      for (let index = 0; index < Math.max(pages, 1); index++) {
+        result = await readPage(token, job.signal)
+        items.push(...result.items); token = result.next
+        if (token === null) break
+      }
+      if (!active || controller !== job || job.signal.aborted) return
+      const known = new Set()
+      items = items.filter(row => { const key = keyOf(row); if (known.has(key)) return false; known.add(key); return true })
+      publish({ items, next: result.next, syncing: false })
+    } catch (error) {
+      if (active && controller === job && !job.signal.aborted) publish({ syncing: false, syncError: error })
+    } finally { if (controller === job) { controller = null; if (dirty && active) void synchronize() } }
   }
   return { subscribe: fn => { listeners.add(fn); return () => listeners.delete(fn) }, getSnapshot: () => state,
     mergeConfirmed(item) {
@@ -44,6 +67,6 @@ export function createInboxReader(readPage, keyOf, prepend = false) {
       }
       publish({ items })
     },
-    start: () => { active = true; return load() }, refresh: () => load(), more: () => load(true),
+    synchronize, start: () => { active = true; return load() }, refresh: () => load(), more: () => load(true),
     dispose: () => { active = false; controller?.abort(); controller = null } }
 }

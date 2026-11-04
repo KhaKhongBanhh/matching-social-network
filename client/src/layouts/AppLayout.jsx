@@ -5,9 +5,10 @@ import { navigation } from '../app/navigation.js'
 import UserMenu from '../features/auth/UserMenu.jsx'
 import NotificationProvider from '../features/notifications/NotificationProvider.jsx'
 import NotificationBell from '../features/notifications/NotificationBell.jsx'
+import MessageRealtimeProvider from '../features/messages/MessageRealtimeProvider.jsx'
 
 export default function AppLayout() {
-  return <NotificationProvider><div className="app-shell">
+  return <MessageRealtimeProvider><NotificationProvider><div className="app-shell">
     <a href="#main-content" className="skip-link">Đến nội dung chính</a>
     <aside className="sidebar">
       <Brand />
@@ -38,5 +39,5 @@ export default function AppLayout() {
       <main id="main-content" className="main-content" tabIndex={-1}><Outlet /></main>
       <footer className="app-footer"><span>gần. — Một chút gần hơn, mỗi ngày.</span><span>Bản giao diện đang phát triển</span></footer>
     </div>
-  </div></NotificationProvider>
+  </div></NotificationProvider></MessageRealtimeProvider>
 }

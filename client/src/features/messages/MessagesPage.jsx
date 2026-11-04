@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import Avatar from '../../components/ui/Avatar.jsx'
 import Button from '../../components/ui/Button.jsx'
@@ -8,6 +8,10 @@ import { createInboxReader } from './inboxReader.js'
 import { createMessageService, messagePath } from './messageService.js'
 import MessageComposer from './MessageComposer.jsx'
 import { messageDrafts } from './messageRuntime.js'
+import { createThreadReader } from './threadReader.js'
+import { createVisibleReads } from './visibleReads.js'
+import { createThreadViewport } from './threadViewport.js'
+import { MessageRealtimeContext } from './messageRealtimeContext.js'
 import './messages.css'
 
 const formatter = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeStyle: 'short' })
@@ -32,10 +36,23 @@ function Status({ state, reader }) {
   if (!state.error) return null
   return <div role="alert" className="feed-error"><p>{[403,404].includes(state.error.status) ? 'Hội thoại không khả dụng.' : 'Chưa tải được dữ liệu.'}</p><Button onClick={reader.refresh}>Thử lại</Button></div>
 }
+const offline = { status: 'offline' }
+const noSubscription = () => () => {}
+function ConnectionStatus({ syncing, error, retry }) {
+  const realtime = useContext(MessageRealtimeContext)
+  const connection = useSyncExternalStore(realtime?.subscribe || noSubscription, realtime?.getSnapshot || (() => offline))
+  const labels = { offline: 'Mất kết nối trực tiếp', connecting: 'Đang kết nối…', syncing: 'Đang đồng bộ…', connected: 'Đã kết nối trực tiếp' }
+  return <div className="message-connection"><span role="status">{syncing ? labels.syncing : labels[connection.status]}</span>
+    {connection.status === 'offline' && <Button variant="secondary" onClick={() => realtime?.reconnect()}>Kết nối lại</Button>}
+    {error && <div role="alert"><p>Chưa đồng bộ được dữ liệu mới.</p><Button variant="secondary" onClick={retry}>Đồng bộ lại</Button></div>}
+  </div>
+}
 function Inbox({ service, viewerId }) {
   const reader = useMemo(() => createInboxReader((page, signal) => service.inbox(page ?? 1, signal), row => row.conversation_id), [service])
-  const state = useReader(reader)
+  const state = useReader(reader), realtime = useContext(MessageRealtimeContext)
+  useEffect(() => realtime?.listen(() => reader.synchronize()), [realtime, reader])
   return <section className="messages-page"><p className="eyebrow">HỘP THƯ</p><header><h1>Tin nhắn</h1><Button variant="secondary" onClick={reader.refresh}>Làm mới</Button></header>
+    <ConnectionStatus syncing={state.syncing} error={state.syncError} retry={reader.synchronize} />
     <Status state={state} reader={reader} />
     {state.status === 'ready' && !state.items.length && <p>Bạn chưa có hội thoại nào.</p>}
     <ul className="inbox-list">{state.items.map(row => {
@@ -46,7 +63,7 @@ function Inbox({ service, viewerId }) {
       </Link></li>
     })}</ul>
     {state.moreError && <p role="alert">Chưa tải thêm được hội thoại.</p>}
-    {state.next !== null && <Button variant="secondary" onClick={reader.more} disabled={state.loadingMore}>Tải thêm hội thoại</Button>}
+    {state.next !== null && <Button variant="secondary" onClick={reader.more} disabled={state.loadingMore || state.syncing}>Tải thêm hội thoại</Button>}
   </section>
 }
 function Bubble({ message, own }) {
@@ -59,57 +76,63 @@ function Bubble({ message, own }) {
   </li>
 }
 function Thread({ service, id, viewerId }) {
-  const reader = useMemo(() => createInboxReader(async (cursor, signal) => {
-    const [page, detail] = await Promise.all([service.history(id, cursor, signal), cursor ? null : service.detail(id, signal)])
-    return { ...page, detail }
-  }, message => message.message_id, true), [service, id])
-  const state = useReader(reader), viewport = useRef(null), previous = useRef(null), sent = useRef(false)
+  const reader = useMemo(() => createThreadReader(service, id), [service, id])
+  const state = useReader(reader), viewport = useRef(null)
+  const scroll = useMemo(() => createThreadViewport(), [])
+  const scrollState = useSyncExternalStore(scroll.subscribe, scroll.getSnapshot)
+  const realtime = useContext(MessageRealtimeContext)
+  const reads = useMemo(() => createVisibleReads(service, id), [service, id])
+  const readState = useSyncExternalStore(reads.subscribe, reads.getSnapshot)
   const draft = useMemo(() => messageDrafts.forThread(viewerId, id), [viewerId, id])
   const composer = useSyncExternalStore(draft.subscribe, draft.getSnapshot)
   const sending = ['sending', 'checking'].includes(composer.phase)
-  const [receipt, setReceipt] = useState(null)
-  const batch = state.batch
-  useEffect(() => {
-    if (!batch?.length) return
-    const ids = batch.filter(item => item.sender_id !== viewerId).map(item => item.message_id)
-    const controller = new AbortController()
-    async function confirmRead() {
-      try {
-        if (ids.length) await service.acknowledge(id, ids, controller.signal)
-        if (!controller.signal.aborted) setReceipt({ batch, failed: false })
-      } catch { if (!controller.signal.aborted) setReceipt({ batch, failed: true }) }
-    }
-    void confirmRead()
-    return () => controller.abort()
-  }, [batch, service, id, viewerId])
+  const { version, kind, incomingTotal, status } = state
+  useEffect(() => { reads.activate(); return () => reads.dispose() }, [reads])
+  useEffect(() => realtime?.listen(event => {
+    if (event.kind === 'read' || (event.conversation_id && event.conversation_id !== id)) return
+    if (event.kind === 'reset') return reader.refresh()
+    return reader.sync()
+  }), [realtime, reader, id])
   useLayoutEffect(() => {
+    if (viewport.current && status === 'ready') scroll.apply(viewport.current, { kind, incomingTotal })
+  }, [version, status, kind, incomingTotal, scroll])
+  useEffect(() => {
     const box = viewport.current
-    if (!box || !batch) return
-    const before = previous.current
-    box.scrollTop = sent.current ? box.scrollHeight : before ? before.top + box.scrollHeight - before.height : box.scrollHeight
-    sent.current = false
-    previous.current = null
-  }, [batch, state.items])
-  function older() {
-    const box = viewport.current
-    previous.current = { height: box.scrollHeight, top: box.scrollTop }
-    void reader.more()
-  }
-  const pendingRead = batch?.length > 0 && receipt?.batch !== batch
-  const failedRead = receipt?.batch === batch && receipt?.failed
+    if (!box || state.status !== 'ready') return
+    let frame = null
+    const byId = new Map(state.items.map(row => [row.message_id, row]))
+    function scan() {
+      frame = null
+      if (document.visibilityState !== 'visible' || !document.hasFocus()) return
+      const root = box.getBoundingClientRect(), ids = []
+      for (const node of box.querySelectorAll('[data-message-id]')) {
+        if (byId.get(node.dataset.messageId)?.sender_id === viewerId) continue
+        const rect = node.getBoundingClientRect()
+        if (rect.bottom > Math.max(root.top, 0) && rect.top < Math.min(root.bottom, innerHeight)) ids.push(node.dataset.messageId)
+      }
+      void reads.visible(ids)
+    }
+    function schedule() { if (frame === null) frame = requestAnimationFrame(scan) }
+    schedule(); box.addEventListener('scroll', schedule); window.addEventListener('scroll', schedule)
+    window.addEventListener('resize', schedule); window.addEventListener('focus', schedule); document.addEventListener('visibilitychange', schedule)
+    return () => { if (frame !== null) cancelAnimationFrame(frame); box.removeEventListener('scroll', schedule); window.removeEventListener('scroll', schedule)
+      window.removeEventListener('resize', schedule); window.removeEventListener('focus', schedule); document.removeEventListener('visibilitychange', schedule) }
+  }, [state.items, state.status, viewerId, reads])
   return <section className="messages-page"><Link className="text-link" to="/messages">← Về hộp thư</Link>
-    <header><h1>{state.detail ? identity(state.detail, viewerId).name : 'Hội thoại'}</h1><Button variant="secondary" disabled={sending} onClick={() => { previous.current = null; void reader.refresh() }}>Làm mới</Button></header>
+    <header><h1>{state.detail ? identity(state.detail, viewerId).name : 'Hội thoại'}</h1><Button variant="secondary" disabled={sending} onClick={reader.refresh}>Làm mới</Button></header>
+    <ConnectionStatus syncing={state.syncing} error={state.syncError} retry={reader.sync} />
     <Status state={state} reader={reader} />
     {state.status === 'ready' && <>
-      {state.next !== null && <Button variant="secondary" onClick={older} disabled={sending || state.loadingMore || pendingRead || failedRead}>{state.loadingMore ? 'Đang tải…' : 'Tải tin cũ hơn'}</Button>}
+      {state.next !== null && <Button variant="secondary" onClick={reader.more} disabled={sending || state.loadingMore || state.syncing}>{state.loadingMore ? 'Đang tải…' : 'Tải tin cũ hơn'}</Button>}
       {state.moreError && <p role="alert">Chưa tải được tin cũ. Hãy thử lại.</p>}
-      {failedRead && <p role="alert">Chưa xác nhận trạng thái đã đọc. Hãy làm mới để kiểm tra lại.</p>}
+      {readState.error && <div role="alert"><p>{readState.error}</p><Button variant="secondary" onClick={reads.retry}>Thử xác nhận đã đọc</Button></div>}
       <div className="thread-scroll" ref={viewport} role="region" aria-label="Lịch sử tin nhắn" tabIndex={0}
-        onScroll={event => { if (previous.current) previous.current.top = event.currentTarget.scrollTop }}>
+        onScroll={event => scroll.capture(event.currentTarget)}>
         {state.items.length ? <ol className="thread-messages">{state.items.map(message => <Bubble key={message.message_id} message={message} own={message.sender_id === viewerId} />)}</ol> : <p>Hội thoại chưa có tin nhắn.</p>}
       </div>
+      {scrollState.newCount > 0 && <Button variant="secondary" onClick={() => scroll.latest(viewport.current)}>{scrollState.newCount} tin mới · Xem tin mới</Button>}
       <MessageComposer service={service} id={id} viewerId={viewerId} disabled={state.loadingMore}
-        onConfirmed={message => { sent.current = true; previous.current = null; reader.mergeConfirmed(message) }} />
+        onConfirmed={reader.mergeConfirmed} />
     </>}
   </section>
 }

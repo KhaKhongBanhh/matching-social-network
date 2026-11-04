@@ -319,10 +319,46 @@ export function createAuthSession({
     return logoutPromise
   }
 
+  // Tokens are passed only to the socket transport's auth callback, never to
+  // React snapshots or a public token getter. The same refresh flight serves HTTP.
+  function openRealtime(factory) {
+    const epoch = generation
+    let usedToken = null, closed = false
+    const socket = factory({ auth: done => {
+      if (closed || epoch !== generation || snapshot.status !== 'authenticated') return done({})
+      usedToken = accessToken
+      done({ token: usedToken })
+    } })
+    const stop = () => {
+      if (closed) return
+      closed = true; listeners.delete(observe); socket.disconnect()
+    }
+    const observe = () => { if (epoch !== generation || snapshot.status !== 'authenticated') stop() }
+    listeners.add(observe)
+    return { socket, close: stop,
+      async refreshAuth() {
+        if (closed) throw cancelled()
+        try {
+          assertCurrent(epoch)
+          if (snapshot.status !== 'authenticated') throw cancelled()
+          if (accessToken === usedToken) await refresh(epoch)
+          assertCurrent(epoch)
+          if (closed || snapshot.status !== 'authenticated') throw cancelled()
+        } catch (error) {
+          if (epoch === generation && !closed) {
+            if (isUnauthorized(error)) becomeGuest()
+            else publish({ status: 'error', ...emptyIdentity, error })
+          }
+          throw error
+        }
+      },
+    }
+  }
+
   return {
     getSnapshot: () => snapshot,
     subscribe: listener => { listeners.add(listener); return () => listeners.delete(listener) },
-    restore, login, logout, request,
+    restore, login, logout, request, openRealtime,
     updateUser: (changes, options) => currentUserRequest('PUT', changes, options),
     reloadUser: options => currentUserRequest('GET', undefined, options),
     updateProfile: (changes, options) => currentProfileRequest('PUT', changes, options),

@@ -23,6 +23,14 @@ export function createMessageService(api) {
     return data
   }
   return {
+    async newer(id, after, signal) {
+      const result = await get(`/${encodeURIComponent(id)}/messages`, { query: { sync: '1', after, limit: 30 }, signal })
+      if (!Array.isArray(result?.data) || typeof result.meta?.has_more !== 'boolean') throw invalid()
+      const items = result.data.map(validateMessage), next = result.meta.next_after
+      if ((items.length && next !== items.at(-1).message_id) || (result.meta.has_more && (!validProfileId(next) || next === after || !items.length))) throw invalid()
+      if (!items.length && next !== (after || null)) throw invalid()
+      return { items, after: next, more: result.meta.has_more }
+    },
     async send(id, userId, pending, signal) {
       const { data } = await get(`/${encodeURIComponent(id)}/messages`, { method: 'POST',
         body: { content: pending.content, client_message_id: pending.key }, signal })

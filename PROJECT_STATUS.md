@@ -1,6 +1,6 @@
 # PROJECT STATUS — Matching Social Network
 
-Cập nhật **2026-11-04**. Đã triển khai hộp thư, đọc lịch sử và gửi tin văn bản có chống trùng. 206 client tests, lint/build, integration và browser tin nhắn desktop/mobile pass. Browser các mốc search/notifications/timeline/post-detail còn chờ.
+Cập nhật **2026-11-04**. Tin nhắn đã nhận realtime, tải bù và xác nhận đọc theo vùng hiển thị/focus. 216 client tests, 5 backend message/socket tests, lint/build, integration và browser desktop/mobile pass. Browser search/notifications/timeline/post-detail còn chờ.
 Đây là trạng thái workspace local, không phải xác nhận code đã được đẩy lên GitHub.
 
 ## 1. Mục tiêu & Tech Stack
@@ -11,7 +11,7 @@ kết bạn, nhắn tin và tìm người phù hợp. Tên giao diện tạm là
 | Phần | Công nghệ đang dùng |
 | --- | --- |
 | Frontend | React 19, JavaScript/JSX, Vite 8, React Router 7, CSS thuần, SVG icons |
-| State/API frontend | React Context, useSyncExternalStore, fetch, AbortController, FormData; chưa dùng Redux hoặc thư viện UI |
+| State/API frontend | React Context, useSyncExternalStore, fetch, AbortController, FormData, socket.io-client 4.8.3; chưa dùng Redux hoặc thư viện UI |
 | Backend | Node.js, Express 5, Sequelize 6, PostgreSQL, Socket.IO; JWT, cookie-parser, bcryptjs, Multer, sharp 0.35.5, Nodemailer |
 | Development | Docker Compose PostgreSQL 16; DB localhost:5433, API :3000, Vite :5173 |
 | AI thử nghiệm riêng | Python, pandas/NumPy, scikit-learn, XGBoost; artifacts/report trong ml/, chưa nối backend |
@@ -20,6 +20,15 @@ kết bạn, nhắn tin và tìm người phù hợp. Tên giao diện tạm là
 ## 2. Chức năng đã hoàn thành (Done)
 
 Các mục dưới đây đã được kiểm tra trong quá trình phát triển frontend local:
+
+- **Tin nhắn phần 3 — realtime.** Một socket/tab/phiên, auth nội bộ và dùng chung
+  refresh với HTTP; ngắt khi logout/đổi user/JWT hết hạn. Invalidation tối thiểu
+  sau commit, REST forward sync tải hết trang và dedup/merge với gửi tin; inbox
+  tự đồng bộ preview/thứ tự/unread. Giữ anchor khi đọc cũ, nút tin mới; chỉ ACK
+  tin giao vùng đọc/viewport ở tab visible và có focus. Integration thật tải bù
+  75 tin trùng timestamp, token expiry/reconnect, block/membership và read giữa
+  hai kết nối cùng user pass. Browser hai tài khoản, Chrome nền/foreground và
+  mobile đã nghiệm thu; không migration mới.
 
 - **Tin nhắn phần 1 + 2.** Hộp thư cá nhân/nhóm, preview/số chưa đọc; đọc và tải thêm lịch sử, xác nhận đúng batch. Gửi TEXT 1–5.000 Unicode code points, Enter/Shift+Enter, draft RAM riêng user/hội thoại, chỉ xóa sau xác nhận. REST/socket dùng chung service; UUID + unique DB chống trùng, tra cứu/retry cùng mã sau mất response. Browser desktop/mobile đã nghiệm thu gửi, draft, cuộn, reload và unread; unit/API integration pass.
 
@@ -151,7 +160,7 @@ hội thoại, đánh dấu đồng thời, số chưa đọc và preview sau kh
 dọn. Desktop/mobile và giữ vị trí cuộn chưa nghiệm thu vì browser bị tắt trong
 Work settings. Hai commit local, chưa push/merge.
 
-**Mốc hiện tại — gửi tin văn bản.** Nhánh `codex/frontend-message-send` từ
+**Mốc trước — gửi tin văn bản.** Nhánh `codex/frontend-message-send` từ
 `05eb217`. REST `POST /api/v1/conversations/:id/messages` và GET
 `/:id/messages/by-client-id/:clientId`, service TEXT chung REST/socket. Kiểm tra
 1–5.000 Unicode code points sau trim, UUID v4, membership/block hai chiều;
@@ -178,7 +187,43 @@ console warn/error. Đã logout, reset viewport và dọn toàn bộ fixture ri�
 demo/AI giữ nguyên. Mất mạng/IME mô phỏng ở unit/integration, chưa cắt mạng hoặc
 dùng bộ gõ IME thật ở browser. Chi tiết `client/docs/FRONTEND_MESSAGES.md` và
 `docs/backend_docs/TEXT_MESSAGE_SEND_API.md`. Backend ở commit `556a293`;
-frontend lưu commit riêng `feat(frontend): compose and safely retry text messages`.
+frontend ở commit `3f71a81` (`feat(frontend): compose and safely retry text messages`).
+Chưa push/merge/deploy.
+
+**Mốc hiện tại — nhận tin realtime.** Nhánh `codex/frontend-message-realtime`
+ từ `3f71a81`. Backend xác thực HS256/claims/account active/user mapping và role
+ từ DB, timer ngắt socket tại access JWT expiry. Event `conversation_changed`
+ chỉ chứa conversation_id/kind về room user sau commit; TEXT/media/SYSTEM, read
+ (chỉ receipt mới), clear, block/unblock/reject đều có hint thích hợp. Giữ event
+ legacy; typing/read cũ kiểm tra quyền. Forward GET `messages?sync=1&after=...`
+ so tuple timestamp/ID trong DB, kiểm tra membership/block/account, phân trang
+ ASC; cursor mất/cleared trả 400 để rebase. Chính sách đọc lịch sử cũ sau block
+ giữ nguyên; mới dừng live route 403. Không migration mới.
+
+Frontend thêm `socket.io-client` 4.8.3 và proxy WebSocket `/socket.io`; một kết
+nối/tab/phiên, adapter token bên trong auth session, shared refresh, generation
+chặn dữ liệu cũ và cleanup StrictMode/logout. `threadReader` serialize các read,
+gộp event lúc đang tải, tải hết trang forward, cursor chỉ từ server (không nhảy
+qua tin bỏ lỡ theo ID từ POST), merge/dedup giữ draft/pending key. Inbox đồng bộ
+âm thầm mọi trang đã tải; count từ API. Scroll giữ DOM anchor khi đọc cũ, tự xuống
+cuối khi thích hợp và có nút tin mới. ACK chỉ tin của người khác giao viewport/
+vùng đọc khi document visible và có focus; lỗi có retry, read lặp không echo loop.
+
+**216/216 client tests** (10 mới), **5/5 backend message/socket tests**, lint/build
+pass. Realtime integration WebSocket thật qua Vite/DB: DIRECT/GROUP/outsider,
+75 tin trùng timestamp sau disconnect, dedup/REST race, read giữa hai kết nối cùng
+user, block/unblock, clear/rebase, mất member, token 3 giây expiry→refresh→reconnect,
+logout/inactive. Hồi quy gửi tin/inbox/auth pass; một lượt auth bị nodemon restart
+lúc sửa source, chạy lại backend ổn định đã pass toàn bộ. Browser hai phiên độc lập
+127.0.0.1/localhost: nhận tức thì, giữ draft, đọc cũ giữ offset 17px với nút tin mới,
+inbox preview/unread live. Chrome focus thực tế ở inbox: receipt tin ở hội thoại
+nền 0; đưa vùng đọc lên foreground thành 1. Mobile 390×844 nhận/trả lời nhóm một
+bản không reload, tải cũ 30→60 giữ anchor -88px, không tràn ngang/warn/error.
+Đã logout/reset viewport/đóng tab/dọn fixture riêng và khôi phục đăng nhập demo;
+giữ demo/AI. Chưa cắt mạng OS trong browser; reconnect/expiry đã kiểm tra socket
+thật trong integration. Hợp đồng `docs/backend_docs/MESSAGE_REALTIME_API.md`,
+chi tiết `client/docs/FRONTEND_MESSAGE_REALTIME.md`. Backend commit `d01e6cc`;
+frontend lưu commit riêng `feat(frontend): receive messages live and recover missed history`.
 Chưa push/merge/deploy.
 
 **Mốc trước — search:** nhánh `codex/frontend-search` từ `a767dba`.
@@ -230,7 +275,7 @@ chưa thực hiện được vì local browser use bị tắt trong Work setting
 Task trang chi tiết bài viết đã triển khai ở mốc trên. Chưa push/merge.
 
 
-**Mốc hiện tại — user profile:** branch `codex/frontend-user-profile` từ
+**Mốc trước — user profile:** branch `codex/frontend-user-profile` từ
 `6c6dda4`. Backend `5dd8274` đọc visibility/relationship cùng transaction,
 dùng chung khóa User với Bạn bè; API `no-store`, 404 chung khi block hai chiều/
 inactive/missing, không trả email/phone/role/password. Frontend lưu commit riêng:
@@ -390,10 +435,12 @@ Logout → xác nhận account/sid cookie → thu hồi row hiện tại → com
 
 | Kiểm tra | Kết quả |
 | --- | --- |
-| `npm.cmd test` trong client | **206/206 pass:** 9 message-send mới; 4 inbox, 7 search; 8 notifications; 3 profile-posts + 3 post-detail; 7 transport, 23 auth, 22 feed/media/draft, 19 comments/feed races, 11 comment actions, 13 post actions, 15 profile/session sync, 12 profile-media/session/author, 15 profile-details, 18 friends, 17 user profile |
+| `npm.cmd test` trong client | **216/216 pass:** 10 realtime mới, 9 message-send; 4 inbox, 7 search; 8 notifications; 3 profile-posts + 3 post-detail; 7 transport, 23 auth, 22 feed/media/draft, 19 comments/feed races, 11 comment actions, 13 post actions, 15 profile/session sync, 12 profile-media/session/author, 15 profile-details, 18 friends, 17 user profile |
 | `npm.cmd run lint` | Pass |
 | `npm.cmd run build` | Pass |
-| `server: npm.cmd run test:messages:unit` 2026-11-04 | 2/2 pass: Unicode/text/key/type và tương thích validation socket legacy |
+| `server: npm.cmd run test:messages:unit` 2026-11-04 | 5/5 pass: 2 text/legacy validation, 3 socket HS256/claims/identity/role/lifetime |
+| `npm.cmd run test:realtime:integration` 2026-11-04 | Pass WebSocket thật qua Vite/PostgreSQL: 75 tin tied timestamp catch-up, DIRECT/GROUP/outsider, cursor/dedup/REST race, same-user read/no loop, block/history policy, clear/rebase, member removal, expiry/shared refresh/reconnect/logout/inactive. Fixture đã dọn |
+| Browser realtime 2026-11-04 | Hai phiên độc lập nhận DIRECT/GROUP tức thì, draft/anchor/nút tin mới, inbox live; Chrome background receipt 0→foreground 1. Desktop 1280×900/mobile 390×844, 30→60 giữ -88px, không tràn ngang; mobile không warn/error. Đã reset/logout/dọn fixture/khôi phục demo |
 | `npm.cmd run test:messages:integration` 2026-11-04 | Pass DB/API thật: validation/guest/outsider/block, tám concurrent POST cùng key chỉ một tin/notification, unique index bypass service, key scoping/conflict, rollback tin/timestamp, lost-response reconciliation, socket adapter legacy, inbox order/preview. Fixture đã dọn |
 | Hồi quy inbox/auth 2026-11-04 sau message-send | Pass lại tied timestamp/cursor/receipts/unread/clear và login/restore/shared refresh/logout/replay 401 |
 | Browser inbox/message-send 2026-11-04 | Pass desktop 1280×900/mobile 390×844: login-return, phân trang 30→60 giữ anchor -88px, gửi cá nhân/nhóm, Enter/Shift+Enter, validation, draft navigation/account isolation, reload một bản, scroll, inbox order/preview, nhận/trả lời và unread 37→21. Form mobile 335px, không tràn ngang/warn/error. Đã logout/reset viewport/dọn đúng fixture |
@@ -438,7 +485,7 @@ nội dung/quyền/media/LIKE/comments của hai bài có sẵn.
 
 ### Git và phạm vi
 
-- Nhánh hiện tại: **`codex/frontend-message-send`**, từ `05eb217` (inbox), `fc43e48` (backend inbox), kế thừa `9be14db`, `a767dba`, `0a52542`, `27bc32c`, `f15392a`, `6c6dda4`, `d8bd388`, `440ce88`, `8131c4d`, `d926689`, `e63f20d`, `2390d49` và comments/bố cục
+- Nhánh hiện tại: **`codex/frontend-message-realtime`**, từ `3f71a81` (frontend send), `556a293` (backend send), `05eb217` (inbox), `fc43e48` (backend inbox), kế thừa `9be14db`, `a767dba`, `0a52542`, `27bc32c`, `f15392a`, `6c6dda4`, `d8bd388`, `440ce88`, `8131c4d`, `d926689`, `e63f20d`, `2390d49` và comments/bố cục
   `bab30d8`, feed `1908776`, auth
   `913c3a0` và setup `f1a0667`.
 - Backend nền của Đức: `DucPM88` tại `fd49bb7`. `main` local vẫn tại `7dfa885`.
@@ -449,10 +496,11 @@ nội dung/quyền/media/LIKE/comments của hai bài có sẵn.
   Friends backend `3738335`, frontend `6c6dda4`; user-profile backend `5dd8274`,
   frontend là commit `feat(frontend): view member profiles and manage relationships`.
   **Chưa push và chưa merge vào main.** Chưa kiểm tra remote mới trong lượt này.
-- Task hiện tại thêm gửi TEXT/tra cứu chống trùng, composer/recovery và kiểm thử;
-  thêm một migration đã chạy local, không thêm dependencies.
-  Backend commit local `556a293`; frontend là commit
-  `feat(frontend): compose and safely retry text messages`.
+- Task hiện tại thêm realtime/auth socket/forward sync/read visibility/inbox sync;
+  không migration mới. Thêm socket.io-client 4.8.3 và cập nhật client lockfile.
+  Mốc gửi TEXT trước: backend `556a293`, frontend `3f71a81`. Mốc realtime lưu
+  backend `d01e6cc` và frontend commit `feat(frontend): receive messages live and recover missed history`;
+  chưa push/merge.
   `ml/` và `docs/Speed Dating Data.csv` vẫn là
   công việc AI chưa commit, không đưa vào commit frontend.
 - AI đã có code/artifacts/report Phase 1 và Phase 2 trong workspace. Chưa chạy lại
@@ -495,9 +543,11 @@ nội dung/quyền/media/LIKE/comments của hai bài có sẵn.
 - Hồ sơ thành viên đã có danh sách bài viết phân trang. Quyền lấy tại thời điểm API đọc;
   thay đổi từ tab/thiết bị khác cần làm mới. URL ảnh `/uploads` đã biết vẫn công khai.
 - Hẹn hò hiện là trang khung. Tin nhắn đã có hộp thư, lịch sử và gửi TEXT được
-  nghiệm thu browser. Chưa tạo hội thoại mới/nhận realtime/typing/read-status người
-  nhận/upload/sửa/thu hồi tin. Key gửi giữ RAM, reload mất key chưa xác nhận;
+  nghiệm thu browser, có nhận realtime/tải bù. Chưa tạo hội thoại mới/typing/read-status
+  người nhận/upload/sửa/thu hồi tin. Key gửi giữ RAM, reload mất key chưa xác nhận;
   notification/socket side effects best-effort sau commit, chưa có durable outbox.
+  Writer DB ngoài service cần focus/reconnect/Làm mới; JWT stateless và revoke ở
+  nơi khác không ngắt socket tức thì trước TTL. Chưa cấu hình multi-node adapter.
   Tìm kiếm và Thông báo đã nối API nhưng browser vẫn chờ; chưa realtime/push/cài đặt/xóa.
 - Draft mất khi reload/đóng tab; không lưu vào localStorage hoặc server.
 - Backend chưa có idempotency key cho tạo bài/bình luận: khi mất response, kiểm
@@ -547,6 +597,7 @@ matching-social-network/
 │   │   │   │                         RelationshipControls, relationshipStore
 │   │   │   ├── messages/             MessagesPage, messageService, inboxReader, messages.css
 │   │   │   │                         MessageComposer, messageSender, messageDrafts, messageRuntime
+│   │   │   │                         MessageRealtimeProvider, messageRealtime/Context, threadReader, threadViewport, visibleReads
 │   │   │   ├── search/               SearchPage, search.css, searchService, searchPeopleStore
 │   │   │   ├── notifications/        Provider/Bell/Page, context, service/store, notifications.css
 │   │   │   ├── home/                 Tổng quan, trang khung, 404
@@ -564,14 +615,14 @@ matching-social-network/
 │   │   │   ├── services/             auth, refreshSession, settings, profileMedia và service khác
 │   │   │   └── helpers/              profileImage.helper.js: validation, decode/crop, owned path
 │   │   ├── friend/                   friend.service.js, friend.helper.js: khóa cặp, đọc quan hệ, lists
-│   │   ├── conversation/             textMessage.service/helper, REST send/lookup, model key
+│   │   ├── conversation/             textMessage.service/helper, conversationAccess/Events, REST send/lookup/sync
 │   │   └── search/services/          search.service.js: user search + stable ID tie-break
 │   ├── database/migrations/          11 migrations, gồm 20260011_message_send_keys.js
 │   ├── database/mock_data/           Script mock riêng của backend
 │   ├── middlewares/                 profileImageUpload.middleware.js và middleware khác
 │   ├── utils/                       fileStorage.js và utility khác
-│   ├── config/, sockets/
-│   ├── tests/                        token.helper.test.cjs, profileImage.test.cjs, profileDetails.test.cjs, textMessage.test.cjs, backend/stress
+│   ├── config/, sockets/             socketAuth: access identity/lifetime, message/notification/call handlers
+│   ├── tests/                        token.helper.test.cjs, profileImage.test.cjs, profileDetails.test.cjs, textMessage.test.cjs, socketAuth.test.cjs, backend/stress
 │   └── uploads/                      File runtime, không phải source frontend
 ├── docs/
 │   ├── backend_docs/, backend_todo/, DucPM88/
@@ -593,8 +644,9 @@ matching-social-network/
    `FRONTEND_PROFILE_POSTS_AND_DETAIL.md`, `FRONTEND_NOTIFICATIONS.md` và
    `FRONTEND_SEARCH.md`: timeline, chi tiết bài, thông báo và tìm kiếm. Browser đã
    dùng được trong mốc message-send; hộp thư/gửi tin/cuộn/unread đã nghiệm thu.
-   Task tiếp đề xuất: lên plan Tin nhắn phần 3 — nhận tin realtime trong hội thoại
-   đã có; tạo hội thoại mới và gửi media vẫn là các task riêng.
+   Tin nhắn phần 3 realtime đã hoàn thành local. Task tiếp đề xuất: lên plan phần 4
+   tạo/mở hội thoại cá nhân từ Bạn bè hoặc hồ sơ, chống tạo DIRECT trùng. Gửi media,
+   typing và Đã xem vẫn là các task riêng.
 3. Có thể kiểm tra lại `/feed` bằng hai bài demo có sẵn; tạo bài mới cho sửa/xóa.
    Fixture PNG ở `client/tests/fixtures/feed-sample.png`; không sửa dữ liệu có sẵn
    để làm fixture. Lỗi mạng/race đã kiểm tra ở unit/integration, chưa cắt mạng thật ở browser.

@@ -13,6 +13,7 @@ export default defineConfig(({ mode }) => {
       proxy: {
         '/api': { target, changeOrigin: true },
         '/uploads': { target, changeOrigin: true },
+        '/socket.io': { target, changeOrigin: true, ws: true },
       },
     },
   }

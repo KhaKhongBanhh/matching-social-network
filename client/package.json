@@ -22,12 +22,14 @@
     "test:search:integration": "node scripts/searchIntegration.cjs",
     "test:inbox:integration": "node scripts/inboxIntegration.cjs",
     "test:messages:integration": "node scripts/messageSendIntegration.cjs",
+    "test:realtime:integration": "node scripts/messageRealtimeIntegration.cjs",
     "preview": "vite preview"
   },
   "dependencies": {
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
-    "react-router-dom": "^7.18.5"
+    "react-router-dom": "^7.18.5",
+    "socket.io-client": "4.8.3"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
