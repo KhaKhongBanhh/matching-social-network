@@ -145,6 +145,7 @@ async function main() {
       for (const session of sessions) await session.logout();
       await models.Conversation.destroy({ where: { created_by: { [Op.in]: fixtures.map(row=>row.userId) } } });
       const userIds=fixtures.map(row=>row.userId);
+      await models.Notification.destroy({ where: { recipient_id: { [Op.in]: userIds } } });
       await models.DatingMatch.destroy({where:{user_id_1:{[Op.in]:userIds},user_id_2:{[Op.in]:userIds}}});
       await models.SwipeInteraction.destroy({where:{swiper_id:{[Op.in]:userIds},swiped_id:{[Op.in]:userIds}}});
       await models.DatingProfile.destroy({where:{user_id:{[Op.in]:userIds}}});

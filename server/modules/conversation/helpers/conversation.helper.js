@@ -146,6 +146,7 @@ const getLastMessage = async (conversationId, clearedAt = null) => {
 const getUnreadCount = async (conversationId, userId, clearedAt = null) => {
   const messageWhere = {
     conversation_id: conversationId,
+    is_deleted: false,
     sender_id: { [Op.ne]: userId },
   };
   if (clearedAt) {

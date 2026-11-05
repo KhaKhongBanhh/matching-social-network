@@ -173,7 +173,22 @@ const leaveGroup = asyncHandler(async (req, res) => {
   return ApiResponse.success(res, 200, 'Đã rời nhóm.', data);
 });
 
+const recallMessage = asyncHandler(async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const data = await require('../services/messageRecall.service').recall(req.params.id, req.user.userId, req.params.messageId);
+  return ApiResponse.success(res, 200, 'Đã thu hồi tin nhắn.', data);
+});
+const getRecalledMessages = asyncHandler(async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  let ids;
+  try { ids = JSON.parse(req.query.message_ids); }
+  catch { throw require('../../../utils/ApiError').badRequest('Danh sách tin không hợp lệ'); }
+  const data = await require('../services/messageRecall.service').recalled(req.params.id, req.user.userId, ids);
+  return ApiResponse.success(res, 200, 'Success', data);
+});
+
 module.exports = {
+  recallMessage, getRecalledMessages,
   renameGroup, leaveGroup,
   getReadStatus,
   downloadAttachment,

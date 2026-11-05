@@ -18,12 +18,27 @@ export function createMessageService(api) {
   const get = (path, options) => api.request(`/v1/conversations${path}`, { auth: true, ...options })
   function ownMessage(data, id, userId, pending) {
     validateMessage(data)
-    if (data.conversation_id !== id || data.sender_id !== userId || data.client_message_id !== pending.key ||
-      (data.content || '') !== pending.content || data.is_deleted ||
+    if (data.conversation_id !== id || data.sender_id !== userId || data.client_message_id !== pending.key) throw invalid()
+    if (pending.files?.length ? !['IMAGE', 'FILE', 'VIDEO'].includes(data.type) : data.type !== 'TEXT') throw invalid()
+    if (data.is_deleted === true) {
+      if (data.content !== null || data.attachments.length) throw invalid()
+      return data // A send acknowledged after recall is committed, not retryable.
+    }
+    if ((data.content || '') !== pending.content ||
       (pending.files?.length ? !['IMAGE', 'FILE', 'VIDEO'].includes(data.type) || data.attachments.length !== pending.files.length : data.type !== 'TEXT')) throw invalid()
     return data
   }
   return {
+    async recall(id, messageId, signal) {
+      const { data } = await get(`/${encodeURIComponent(id)}/messages/${encodeURIComponent(messageId)}/recall`, { method: 'POST', signal })
+      if (data?.conversation_id !== id || data.message_id !== messageId || data.is_deleted !== true) throw invalid()
+      return data
+    },
+    async recalled(id, ids, signal) {
+      const { data } = await get(`/${encodeURIComponent(id)}/messages/recalled`, { query: { message_ids: JSON.stringify(ids) }, signal })
+      if (!Array.isArray(data) || new Set(data).size !== data.length || data.some(value => !ids.includes(value))) throw invalid()
+      return data
+    },
     async renameGroup(id, payload, signal) {
       const { data } = await get(`/${encodeURIComponent(id)}/group`, { method: 'PATCH', body: payload, signal })
       if (data?.conversation_id !== id || data.type !== 'GROUP' || data.name !== payload.name.trim().normalize('NFC')) throw invalid()

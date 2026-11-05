@@ -37,12 +37,18 @@ class TextMessageService {
       try { require('../../../sockets').getIO().to(`conversation:${id}`).emit('new_message', result.data); } catch { /* Socket may be unavailable. */ }
       try {
         const NotificationService = require('../../notification/services/notification.service');
-        const members = await ConversationMember.findAll({ where: { conversation_id: id, user_id: { [Op.ne]: userId } }, attributes: ['user_id'], raw: true });
-        for (const member of members) {
-          await NotificationService.notify({ recipientId: member.user_id, senderId: userId, type: 'MESSAGE',
-            title: '{sender} đã gửi tin nhắn cho bạn', body: payload.content.slice(0, 100),
-            data: { conversation_id: id, message_id: result.data.message_id } });
-        }
+        // Serialize notification creation with recall so a late send side effect
+        // cannot recreate the withdrawn preview after recall redacts it.
+        await withAccess(id, userId, async transaction => {
+          const current = await Message.findByPk(result.data.message_id, { transaction });
+          if (!current || current.is_deleted) return;
+          const members = await ConversationMember.findAll({ where: { conversation_id: id, user_id: { [Op.ne]: userId } }, attributes: ['user_id'], raw: true, transaction });
+          for (const member of members) {
+            await NotificationService.notify({ recipientId: member.user_id, senderId: userId, type: 'MESSAGE',
+              title: '{sender} đã gửi tin nhắn cho bạn', body: payload.content.slice(0, 100),
+              data: { conversation_id: id, message_id: result.data.message_id } });
+          }
+        });
       } catch { /* Notification failure must not turn a committed send into a failure. */ }
     }
     return result;

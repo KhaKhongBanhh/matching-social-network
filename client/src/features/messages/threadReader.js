@@ -4,9 +4,15 @@ export function createThreadReader(service, id) {
   let state = { status: 'idle', items: [], detail: null, next: null, loadingMore: false, syncing: false,
     error: null, moreError: null, syncError: null, kind: 'first', version: 0, incomingTotal: 0 }
   let active = false, controller = null, operation = null, dirty = false, after = null, serverItems = [], epoch = 0, rebases = 0, detailController = null
-  const confirmed = new Map(), listeners = new Set()
+  const confirmed = new Map(), listeners = new Set(), recalled = new Set()
   const publish = changes => { state = { ...state, ...changes }; listeners.forEach(fn => fn()) }
   function data(kind, changes = {}) {
+    const redact = row => {
+      if (row.is_deleted) recalled.add(row.message_id)
+      return recalled.has(row.message_id) ? { ...row, is_deleted: true, content: null, attachments: [] } : row
+    }
+    serverItems = serverItems.map(redact)
+    for (const [key, row] of confirmed) confirmed.set(key, redact(row))
     const items = [...serverItems], known = new Set(items.map(row => row.message_id))
     for (const [key, row] of confirmed) {
       if (known.has(key)) { confirmed.delete(key); continue }
@@ -59,6 +65,21 @@ export function createThreadReader(service, id) {
       catch (error) { if (current()) unavailable(error) }
     })
   }
+  const recallKey = () => state.items.filter(row => !row.is_deleted).map(row => row.message_id).join(',')
+  async function reconcileRecalls(signal, current) {
+    if (service.recalled) {
+      const ids = state.items.filter(row => !row.is_deleted).map(row => row.message_id), changed = []
+      for (let index = 0; index < ids.length; index += 50) {
+        const rows = await service.recalled(id, ids.slice(index, index + 50), signal)
+        if (!current()) return null
+        changed.push(...rows)
+      }
+      if (changed.some(key => !recalled.has(key))) {
+        changed.forEach(key => recalled.add(key)); data('changed')
+      }
+    }
+    return recallKey()
+  }
   function drain() {
     if (!active || state.status !== 'ready' || !dirty) return Promise.resolve()
     if (operation) return operation.then(drain)
@@ -67,6 +88,8 @@ export function createThreadReader(service, id) {
       try {
         do {
           dirty = false
+          const checkedRecalls = await reconcileRecalls(signal, current)
+          if (!current()) return
           let more
           do {
             const page = await service.newer(id, after, signal)
@@ -79,6 +102,8 @@ export function createThreadReader(service, id) {
             if (fresh.length) data('incoming', { incomingTotal: state.incomingTotal + fresh.filter(row => !displayed.has(row.message_id)).length })
             more = page.more
           } while (more && current())
+          if (recallKey() !== checkedRecalls) await reconcileRecalls(signal, current)
+
         } while (dirty && current())
       } catch (error) {
         if (!current()) return
@@ -106,6 +131,7 @@ export function createThreadReader(service, id) {
           const known = new Set(serverItems.map(row => row.message_id))
           serverItems = [...page.items.filter(row => !known.has(row.message_id)), ...serverItems]
           data('older', { next: page.next, loadingMore: false })
+          dirty = true // Reconcile recalls committed while this old page loaded.
         } catch (error) {
           if (!current()) return
           if ([403, 404].includes(error.status)) unavailable(error)
@@ -114,6 +140,10 @@ export function createThreadReader(service, id) {
       })
     },
     mergeConfirmed(row) { if (!active || state.status !== 'ready') return; confirmed.set(row.message_id, row); data('own') },
+    mergeRecalled(ids) {
+      if (!active || state.status !== 'ready') return
+      ids.forEach(key => recalled.add(key)); data('changed')
+    },
     dispose() { active = false; detailController?.abort(); detailController = null; epoch++; dirty = false; controller?.abort(); controller = null; operation = null },
   }
 }

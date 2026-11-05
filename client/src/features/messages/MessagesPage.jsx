@@ -1,4 +1,5 @@
 import GroupManagement from './GroupManagement.jsx'
+import MessageRecall from './MessageRecall.jsx'
 import { managementDraftFor } from './groupManagementRuntime.js'
 import TypingIndicator from './TypingIndicator.jsx'
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
@@ -89,10 +90,11 @@ function Inbox({ service, viewerId, user, selectedId }) {
     <div className="inbox-footer"><Icon name="lock" size={13} /><span>Những câu chuyện, chỉ giữa chúng ta.</span></div>
   </section>
 }
-function Bubble({ message, own, service, conversationId, receipt, group }) {
+function Bubble({ message, own, service, conversationId, viewerId, receipt, group, onRecalled }) {
   if (message.type === 'SYSTEM') return <li className="message-system" data-message-id={message.message_id}><p>{preview(message)}</p><time dateTime={message.created_at}>{time(message.created_at)}</time></li>
   return <li className={`message-row${own ? ' mine' : ''}`} data-message-id={message.message_id}>
     {!own && <Avatar name={message.sender?.full_name || 'Thành viên'} url={message.sender?.avatar_url} />}
+    {own && ['TEXT', 'IMAGE', 'FILE'].includes(message.type) && <MessageRecall message={message} viewerId={viewerId} conversationId={conversationId} service={service} onRecalled={onRecalled} />}
     <div className="message-stack">{!own && group && <small className="message-sender">{message.sender?.full_name || 'Thành viên'}</small>}
       <div className={`message-bubble${message.is_deleted ? ' is-deleted' : ''}`}><p>{preview(message)}</p>
         {!message.is_deleted && message.attachments.map(file => <MessageAttachment key={file.attachment_id} file={file} service={service} conversationId={conversationId} />)}</div>
@@ -174,7 +176,7 @@ function Thread({ service, id, viewerId }) {
       if (document.visibilityState !== 'visible' || !document.hasFocus()) return
       const root = box.getBoundingClientRect(), ids = []
       for (const node of box.querySelectorAll('[data-message-id]')) {
-        if (byId.get(node.dataset.messageId)?.sender_id === viewerId) continue
+        if (byId.get(node.dataset.messageId)?.sender_id === viewerId || byId.get(node.dataset.messageId)?.is_deleted) continue
         const rect = node.getBoundingClientRect()
         if (rect.bottom > Math.max(root.top, 0) && rect.top < Math.min(root.bottom, innerHeight)) ids.push(node.dataset.messageId)
       }
@@ -199,7 +201,8 @@ function Thread({ service, id, viewerId }) {
           {receiptState.error && <div role="alert">Chưa tải được trạng thái đọc. <Button variant="secondary" onClick={receipts.refresh}>Thử tải trạng thái đọc</Button></div>}
           {readState.error && <div role="alert"><p>{readState.error}</p><Button variant="secondary" onClick={reads.retry}>Thử xác nhận đã đọc</Button></div>}
           <div className="thread-intro"><Avatar name={person.name} url={person.url} /><h3>{person.name}</h3><p>{state.detail?.type === 'GROUP' ? 'Một không gian để cùng chia sẻ.' : 'Mỗi kết nối, một câu chuyện.'}</p></div>
-          {state.items.length ? <ol className="thread-messages">{state.items.map(message => <Bubble receipt={receiptState.items[message.message_id]} group={state.detail?.type === 'GROUP'} service={service} conversationId={id} key={message.message_id} message={message} own={message.sender_id === viewerId} />)}</ol> : <p className="thread-no-messages">Gửi lời chào đầu tiên nhé!</p>}
+          {state.items.length ? <ol className="thread-messages">{state.items.map(message => <Bubble receipt={receiptState.items[message.message_id]} group={state.detail?.type === 'GROUP'} service={service} conversationId={id} viewerId={viewerId} key={message.message_id} message={message} own={message.sender_id === viewerId}
+            onRecalled={ids => { reader.mergeRecalled(ids); void reader.sync(); requestAnimationFrame(() => viewport.current?.focus({ preventScroll: true })) }} />)}</ol> : <p className="thread-no-messages">Gửi lời chào đầu tiên nhé!</p>}
         </div>
         {scrollState.newCount > 0 && <Button className="thread-new-messages" variant="secondary" onClick={() => scroll.latest(viewport.current)}>{scrollState.newCount} tin mới · Xem tin mới</Button>}
         <TypingIndicator id={id} viewerId={viewerId} detail={state.detail} />

@@ -1,6 +1,6 @@
 # PROJECT STATUS — Matching Social Network
 
-Cập nhật **2026-11-05**. Đã nghiệm thu Tin nhắn trên giao diện mới bằng hai phiên độc lập, desktop/mobile: TEXT/media, typing/read/unread, cuộn, tạo/đổi tên/rời nhóm/chuyển quyền và mất kết nối/gửi lại. 249 client tests, 9 backend tests, bảy integration, lint/build pass. Đã sửa cleanup notification fixture, chạy lại kiểm thử và xác nhận toàn bộ số lượng dữ liệu chính về baseline; API hoạt động, phiên mẫu được giữ.
+Cập nhật **2026-11-06**. Đã triển khai và nghiệm thu thu hồi tin nhắn TEXT/ảnh/PDF: chỉ sender còn quyền được thao tác, placeholder và inbox/unread cập nhật, tệp không tải mới sau recall. 257 client tests, 9 backend tests, mười integration, lint/build pass; browser hai phiên desktop/mobile pass. Dữ liệu thử đã dọn về baseline, API/DB hoạt động. **Ưu tiên task kế tiếp theo người dùng: Hẹn hò**, lên plan ngay sau task này.
 Đây là trạng thái workspace local, không phải xác nhận code đã được đẩy lên GitHub.
 
 ## Môi trường đã dựng lại 2026-11-05
@@ -76,7 +76,67 @@ kết bạn, nhắn tin và tìm người phù hợp. Tên giao diện tạm là
 | AI thử nghiệm riêng | Python, pandas/NumPy, scikit-learn, XGBoost; artifacts/report trong ml/, chưa nối backend |
 | Kiểm tra frontend | ESLint, Node test runner, Vite production build, HTTP integration, Chrome/in-app browser desktop và mobile |
 
-## Mốc hiện tại — nghiệm thu Tin nhắn trên giao diện mới
+## Mốc hiện tại — thu hồi tin nhắn
+
+Người dùng duyệt plan và yêu cầu thực hiện, đồng thời hỏi khi nào đến Hẹn hò.
+Đã chốt ưu tiên chuyển sang lên plan Hẹn hò ngay sau hoàn tất task này, chưa tự
+triển khai Hẹn hò/AI trước khi duyệt phạm vi. Nhánh `codex/message-recall` từ
+`51e921c`. API doc: `docs/backend_docs/MESSAGE_RECALL_API.md`; frontend/QA doc:
+`client/docs/FRONTEND_MESSAGE_RECALL.md`.
+
+POST /conversations/:id/messages/:messageId/recall dùng is_deleted sẵn có, không
+migration/dependency. Active sender + current membership, tin sau cleared_at,
+TEXT/IMAGE/FILE; SYSTEM và tin người khác không được thu hồi kể cả ADMIN. DIRECT
+kế thừa policy ghi (block/peer inactive từ chối). Khóa ordered User pair rồi
+Conversation như send, GROUP chung Conversation lock với leave. Repeated POST
+200 cùng tombstone, chỉ hint đầu tiên sau commit, không thêm SYSTEM/reorder.
+Notification body được redact cùng transaction; send notification serialize
+qua cùng lock để side effect trễ không khôi phục preview. Payload gốc/fingerprint/
+private file giữ server-side theo soft recall/idempotency; DTO null content,
+attachments=[], media list/download loại tin recall; unread không đếm tombstone.
+
+GET messages/recalled batch tối đa 50 ID, kiểm tra đầy đủ phạm vi/membership/
+active/cleared, trả IDs đã recall. Read theo policy history nên vẫn dùng được khi
+DIRECT bị block. Client thực hiện cho mọi trang đã tải khi hint/focus/reconnect,
+trước forward sync và sau load-more; cache tombstone monotonic chặn late GET/ACK
+khôi phục nội dung, giữ cursor/trang/draft/anchor. Send lookup/replay tombstone
+được xác nhận đúng identity/key/type, không kẹt uncertain.
+
+UI menu ⋯ trên tin mình → Thu hồi → dialog, focus Giữ tin nhắn, Escape hủy khi
+không busy. State recall RAM theo user/thread/message, logout xóa. Mất response
+khóa POST và yêu cầu Kiểm tra trạng thái trước khi xác nhận lại; abort khi rời
+trang vẫn giữ pending. Thành công unmount media/revoke blob, ẩn read receipt và
+menu; hai phía/tabs nhận hint recall và REST xác minh, inbox tự sync.
+
+257/257 client unit (8 mới), 9/9 backend unit, mười integration recall/inbox/
+messages/media/realtime/receipts/typing/groups/group-management/direct pass.
+Recall integration kiểm tra tám POST đồng thời chỉ một hint/user, DIRECT/GROUP
+TEXT/PNG/PDF, tải/list bị chặn, permission foreign/outsider/SYSTEM/cleared/left/
+inactive/block, rollback, lost committed response, delayed notification race,
+lookup/replay và loaded-old reconciliation. Lint/build/diff check pass. DIRECT
+integration được sửa dọn Notification theo fixture IDs; đã dọn đúng năm record
+của lần chạy phát hiện và rerun pass, không dọn orphan cũ ngoài baseline.
+
+Browser IAB + Edge, 1280×900 và 390×844: hủy/confirm PDF, PNG, TEXT cũ và GROUP;
+preview/placeholder/tệp/receipt/menu đúng sau realtime và reload. Giữ 67 rows đã
+tải và anchor phía nhận -4.203125px trước/sau recall tin trang cũ; draft sender/
+recipient/group còn nguyên. Mobile menu/dialog trong viewport. Dừng API trước
+confirm → chưa rõ kết quả → restart API → check chưa recall → confirm lại thành
+công. API hiện chạy node index.js/NODE_ENV=test (exec session 99184), healthy.
+Đã logout/đóng tab thử, reset viewport và giữ phiên mẫu. Ảnh ở visualization:
+message-recall-mobile-confirm.png, message-recall-mobile-result.png,
+message-recall-desktop-result.png.
+
+Baseline cuối khớp Account22/User20/Post25/Conversation15/Message30/
+MessageAttachment5/Friendship20/Notification33; private file fixture và harness
+đã dọn. Không đổi ml/CSV. Giới hạn: đã tải/in-flight blob/download và nội dung
+đã thấy không thể thu hồi; offline recipient hội tụ khi resume, không tức thì;
+chưa thử IME/bàn phím ảo thiết bị thật, cắt mạng OS hoặc response loss sau commit
+bằng UI (unit/integration đã kiểm tra). Chưa sửa tin, message requests vẫn hoãn.
+Commit local với message `feat(messages): recall sent messages across clients`;
+chưa push/merge/deploy.
+
+## Mốc trước — nghiệm thu Tin nhắn trên giao diện mới
 
 Plan đã được người dùng duyệt. Nhánh local `codex/messages-ui-acceptance` từ
 `d8d5941`. Báo cáo chi tiết: `client/docs/FRONTEND_MESSAGES_ACCEPTANCE.md`;
@@ -329,6 +389,12 @@ Chưa có screenshot mới. Chi tiết `client/docs/FRONTEND_MESSAGE_ATTACHMENTS
 
 Các mục dưới đây đã được kiểm tra trong quá trình phát triển frontend local:
 
+- **Thu hồi tin nhắn (2026-11-06).** Menu/confirm TEXT/ảnh/PDF, sender-only,
+  active/current membership, realtime và catch-up mọi trang cũ, ẩn tệp/Đã xem,
+  preview/unread, pending recovery. 257 client + 9 backend tests, mười integration,
+  browser hai phiên desktop/mobile pass; soft recall/retention/giới hạn trong
+  FRONTEND_MESSAGE_RECALL.md và MESSAGE_RECALL_API.md.
+
 - **Nghiệm thu Tin nhắn sau redesign (2026-11-05).** Hai phiên browser, TEXT,
   PNG/PDF, typing/Đã xem/unread, draft/anchor/tin mới, GROUP create/rename/transfer/
   leave/multi-tab và offline/retry đã qua các ca ghi ở báo cáo nghiệm thu. Sửa
@@ -482,9 +548,9 @@ của các module khác hoặc triển khai đầy đủ giao diện cho chúng.
 
 ## 3. Trạng thái hiện tại
 
-**Hiện tại — nghiệm thu Tin nhắn.** Đã kiểm tra hai phiên trên giao diện Direct
-mới, sửa cleanup fixture và dọn đúng baseline. Báo cáo ghi rõ browser/API và giới
-hạn công cụ, không coi viewport là thiết bị thật. Các đoạn sau giữ lịch sử mốc cũ.
+**Hiện tại — thu hồi tin nhắn.** Đã triển khai và nghiệm thu API/UI trên nhánh
+local codex/message-recall. Xem mốc hiện tại và docs recall. **Task kế tiếp ưu tiên
+Hẹn hò**, lên plan để người dùng duyệt. Các đoạn sau là lịch sử mốc trước.
 
 **Mốc trước — hộp thư.** Nhánh `codex/frontend-message-inbox` kế thừa `9be14db`.
 React hiển thị `/messages` và `/messages/:conversationId` qua route bảo vệ,
@@ -824,6 +890,7 @@ Logout → xác nhận account/sid cookie → thu hồi row hiện tại → com
 | Browser thanh icon chung 2026-11-05 | Pass rail 80px/vị trí icon giữa Feed/Messages/Friends, tooltip hover/keyboard, active Profile mobile; 1440×900/390×844/320×740. Đã reset viewport và giữ tab Feed |
 | Nghiệm thu UI Tin nhắn 2026-11-05 sau redesign | Pass hai phiên IAB/Edge, 1280×900/390×844: TEXT/media/typing/read/unread/draft/anchor/GROUP/transfer/multi-tab/offline/retry; giới hạn trong FRONTEND_MESSAGES_ACCEPTANCE.md |
 | Hồi quy và cleanup 2026-11-05 sau nghiệm thu | 249 client + 9 backend tests và bảy integration pass; sửa cleanup notification, chạy lại bảy integration, baseline 8 model trước/sau khớp; API healthy |
+| Thu hồi 2026-11-06 | 257 client/9 backend tests + recall integration và chín hồi quy pass; races/permission/private media/redaction/rollback/old-loaded sync. Browser 1280×900/390×844, 67 rows/anchor/draft/reload/group/recovery pass; baseline khớp |
 | `npm.cmd run lint` | Pass |
 | `npm.cmd run build` | Pass |
 | `server: npm.cmd run test:messages:unit` 2026-11-05 | 9/9 pass: 4 media validation/storage, 2 text/legacy validation, 3 socket HS256/claims/identity/role/lifetime |
@@ -875,7 +942,7 @@ nội dung/quyền/media/LIKE/comments của hai bài có sẵn.
 
 ### Git và phạm vi
 
-- Nhánh hiện tại: **`codex/messages-ui-acceptance`** từ `d8d5941` (icon navigation); kế thừa `codex/unified-icon-navigation` từ `4e7a098` (Direct inbox); kế thừa `codex/instagram-direct-ui` từ `c88165d` (môi trường local); kế thừa `codex/group-management`, từ `332cbf5` (frontend typing), `d6abd6c` (backend typing), `c44de47` (frontend read-status), `918e3bc` (backend read-status), `7fbdd2a` (frontend group), `1c1e428` (backend group), `a9de388` (frontend attachments), `26b5bb4` (backend attachments), `2afc7f9` (frontend DIRECT), `ad58873` (backend DIRECT), `4d47bf1` (frontend realtime), `d01e6cc` (backend realtime), `3f71a81` (frontend send), `556a293` (backend send), `05eb217` (inbox), `fc43e48` (backend inbox), kế thừa `9be14db`, `a767dba`, `0a52542`, `27bc32c`, `f15392a`, `6c6dda4`, `d8bd388`, `440ce88`, `8131c4d`, `d926689`, `e63f20d`, `2390d49` và comments/bố cục
+- Nhánh hiện tại: **`codex/message-recall`** từ `51e921c` (message UI acceptance); kế thừa `codex/messages-ui-acceptance` từ `d8d5941` (icon navigation); kế thừa `codex/unified-icon-navigation` từ `4e7a098` (Direct inbox); kế thừa `codex/instagram-direct-ui` từ `c88165d` (môi trường local); kế thừa `codex/group-management`, từ `332cbf5` (frontend typing), `d6abd6c` (backend typing), `c44de47` (frontend read-status), `918e3bc` (backend read-status), `7fbdd2a` (frontend group), `1c1e428` (backend group), `a9de388` (frontend attachments), `26b5bb4` (backend attachments), `2afc7f9` (frontend DIRECT), `ad58873` (backend DIRECT), `4d47bf1` (frontend realtime), `d01e6cc` (backend realtime), `3f71a81` (frontend send), `556a293` (backend send), `05eb217` (inbox), `fc43e48` (backend inbox), kế thừa `9be14db`, `a767dba`, `0a52542`, `27bc32c`, `f15392a`, `6c6dda4`, `d8bd388`, `440ce88`, `8131c4d`, `d926689`, `e63f20d`, `2390d49` và comments/bố cục
   `bab30d8`, feed `1908776`, auth
   `913c3a0` và setup `f1a0667`.
 - Backend nền của Đức: `DucPM88` tại `fd49bb7`. `main` local vẫn tại `7dfa885`.
@@ -886,7 +953,7 @@ nội dung/quyền/media/LIKE/comments của hai bài có sẵn.
   Friends backend `3738335`, frontend `6c6dda4`; user-profile backend `5dd8274`,
   frontend là commit `feat(frontend): view member profiles and manage relationships`.
   **Chưa push và chưa merge vào main.** Chưa kiểm tra remote mới trong lượt này.
-- Task hiện tại nghiệm thu UI Tin nhắn và sửa cleanup notification ở bảy script integration; cập nhật báo cáo/docs/status, không đổi code sản phẩm/schema/dependency. Mốc trước thống nhất icon navigation trên mọi trang AppLayout. Mốc trước thiết kế inbox/chat theo hướng Instagram Direct. Mốc trước thêm đổi tên/rời nhóm, chuyển ADMIN cuối và thu hồi room legacy.
+- Task hiện tại triển khai thu hồi tin nhắn backend/frontend và tests/docs, sửa cleanup notification script DIRECT; không migration/dependency. Mốc trước nghiệm thu UI Tin nhắn và sửa cleanup notification ở bảy script integration. Mốc trước thống nhất icon navigation trên mọi trang AppLayout. Mốc trước thiết kế inbox/chat theo hướng Instagram Direct. Mốc trước thêm đổi tên/rời nhóm, chuyển ADMIN cuối và thu hồi room legacy.
   Task Đang nhập trước đã có lease/TTL.
   Task Đã xem trước có unique receipts và migration 14 đã áp dụng local.
   Tạo nhóm trước đó có mã tạo chống trùng và migration 13.
@@ -939,7 +1006,7 @@ nội dung/quyền/media/LIKE/comments của hai bài có sẵn.
   thay đổi từ tab/thiết bị khác cần làm mới. URL ảnh `/uploads` đã biết vẫn công khai.
 - Hẹn hò hiện là trang khung. Tin nhắn đã có hộp thư, lịch sử và gửi TEXT được
   nghiệm thu browser, có nhận realtime/tải bù và mở DIRECT mới từ Friends/Profile.
-  Ảnh/PDF, tạo GROUP, Đã xem, typing và quản lý nhóm đã nghiệm thu các ca browser trong FRONTEND_MESSAGES_ACCEPTANCE.md; giới hạn upload Edge/thiết bị thật/race sâu được ghi riêng. Chưa sửa/thu hồi tin. Key gửi giữ RAM, reload mất key chưa xác nhận;
+  Ảnh/PDF, tạo GROUP, Đã xem, typing và quản lý nhóm đã nghiệm thu các ca browser trong FRONTEND_MESSAGES_ACCEPTANCE.md; giới hạn upload Edge/thiết bị thật/race sâu được ghi riêng. Thu hồi đã triển khai/nghiệm thu; chưa sửa nội dung tin. Key gửi giữ RAM, reload mất key chưa xác nhận;
   notification/socket side effects best-effort sau commit, chưa có durable outbox.
   Writer DB ngoài service cần focus/reconnect/Làm mới; JWT stateless và revoke ở
   nơi khác không ngắt socket tức thì trước TTL. Chưa cấu hình multi-node adapter.
@@ -995,6 +1062,7 @@ matching-social-network/
 │   │   │   │                         RelationshipControls, relationshipStore
 │   │   │   ├── messages/             MessagesPage, messageService, inboxReader, messages.css
 │   │   │   │                         MessageComposer, messageSender, messageDrafts, messageRuntime
+│   │   │   │                         MessageRecall, messageRecall, recallRuntime (thu hồi/pending)
 │   │   │   │                         MessageRealtimeProvider, messageRealtime/Context, threadReader, threadViewport, visibleReads
 │   │   │   │                         StartDirectMessageButton, directConversationService/Opener, direct-message.css
 │   │   │   │                         MessageAttachment, messageAttachments, multipart sender và Blob download
@@ -1043,10 +1111,11 @@ matching-social-network/
 
 ## 5. Các bước tiếp theo (Next Steps)
 
-1. **Người dùng xem báo cáo nghiệm thu Tin nhắn** tại
-   `client/docs/FRONTEND_MESSAGES_ACCEPTANCE.md` và ảnh kết quả; task đã xong trong
-   phạm vi ghi rõ. Chọn tính năng tiếp theo để lên plan (sửa/thu hồi tin hoặc các
-   phần hồ sơ/hẹn hò còn thiếu). Message requests vẫn hoãn theo chỉ dẫn trước.
+1. **Ưu tiên Hẹn hò ngay task kế tiếp**, theo yêu cầu người dùng sau khi hoàn tất
+   recall. Rà API dating/khung frontend và dữ liệu nhóm; lên plan hồ sơ hẹn hò,
+   khám phá/quẹt, tương hợp/mở chat để duyệt phạm vi. Giữ ml/CSV riêng; chưa nối AI
+   hoặc thay model trong lượt recall. Không chèn thêm task chat mới trước Hẹn hò;
+   message requests vẫn hoãn. Chưa có phê duyệt triển khai cụ thể Hẹn hò.
 2. **Review bản sửa auth với nhóm backend:** đọc `AUTH_REFRESH_TOKEN_FIX.md`, xác
    nhận rollout cookie cũ cần re-login, strict replay và access JWT TTL. Bản sửa đã
    pass local; chưa push/merge/deploy. Không có migration/reset token cần chạy.
