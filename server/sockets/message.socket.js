@@ -45,24 +45,7 @@ module.exports = (io) => {
       }
     });
 
-    // ===== TYPING INDICATOR =====
-    socket.on('typing_start', async (data) => {
-      if (!data || !data.conversation_id) return;
-      try { await withAccess(data.conversation_id, socket.userId, async () => {}); } catch { return; }
-      socket.to(`conversation:${data.conversation_id}`).emit('user_typing', {
-        conversation_id: data.conversation_id,
-        user_id: socket.userId,
-      });
-    });
-
-    socket.on('typing_stop', async (data) => {
-      if (!data || !data.conversation_id) return;
-      try { await withAccess(data.conversation_id, socket.userId, async () => {}); } catch { return; }
-      socket.to(`conversation:${data.conversation_id}`).emit('user_stop_typing', {
-        conversation_id: data.conversation_id,
-        user_id: socket.userId,
-      });
-    });
+    require('./typing.socket')(io, socket);
 
     // ===== MARK AS READ =====
     socket.on('mark_read', async (data) => {
