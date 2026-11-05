@@ -1,5 +1,9 @@
 # Tin nhắn phần 3 — realtime
 
+> Cập nhật 2026-11-05: các ca browser đã thực hiện và giới hạn còn lại được ghi
+> trong [báo cáo nghiệm thu giao diện mới](FRONTEND_MESSAGES_ACCEPTANCE.md).
+> Phần xác minh bên dưới giữ lịch sử của mốc triển khai ban đầu.
+
 Mốc 2026-11-04, `codex/frontend-message-realtime` từ `3f71a81`.
 Thêm duy nhất dependency trực tiếp `socket.io-client` 4.8.3, cập nhật lockfile;
 backend cùng phiên bản. Không có migration mới.

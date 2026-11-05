@@ -118,6 +118,7 @@ async function main() {
     const files = await models.MessageAttachment.findAll({ include: [{ model: models.Message, as: 'message', where: { conversation_id: { [Op.in]: convIds } } }] });
     for (const file of files) await serverRequire('./modules/conversation/helpers/privateAttachments').remove(file.url);
     await models.Conversation.destroy({ where: { conversation_id: { [Op.in]: convIds } } });
+    await models.Notification.destroy({ where: { recipient_id: { [Op.in]: fixtures.map(row => row.userId) } } });
     await models.Account.destroy({ where: { account_id: { [Op.in]: fixtures.map(row => row.accountId) } } });
     await sequelize.close();
   }

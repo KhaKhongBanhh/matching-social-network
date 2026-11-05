@@ -1,5 +1,9 @@
 # Trạng thái Đã xem
 
+> Cập nhật 2026-11-05: các ca browser đã thực hiện và giới hạn còn lại được ghi
+> trong [báo cáo nghiệm thu giao diện mới](FRONTEND_MESSAGES_ACCEPTANCE.md).
+> Phần xác minh bên dưới giữ lịch sử của mốc triển khai ban đầu.
+
 Ngày 2026-11-05, nhánh `codex/message-read-status` từ `7fbdd2a`.
 
 ## Hành vi

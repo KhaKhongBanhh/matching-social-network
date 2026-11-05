@@ -152,6 +152,7 @@ async function main() {
     const rows = await models.MessageAttachment.findAll({ include: [{ model: models.Message, as: 'message', where: { conversation_id: { [Op.in]: convIds } } }] });
     for (const url of new Set([...savedUrls, ...rows.map(row => row.url)])) await storage.remove(url).catch(() => {});
     await models.Conversation.destroy({ where: { conversation_id: { [Op.in]: convIds } } });
+    await models.Notification.destroy({ where: { recipient_id: { [Op.in]: fixtures.map(row => row.userId) } } });
     await models.Account.destroy({ where: { account_id: { [Op.in]: fixtures.map(user => user.accountId) } } });
     await sequelize.close();
   }

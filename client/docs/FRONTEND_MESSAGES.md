@@ -1,5 +1,9 @@
 # Tin nhắn: hộp thư, lịch sử và gửi văn bản
 
+> Cập nhật 2026-11-05: các ca browser đã thực hiện và giới hạn còn lại được ghi
+> trong [báo cáo nghiệm thu giao diện mới](FRONTEND_MESSAGES_ACCEPTANCE.md).
+> Phần xác minh bên dưới giữ lịch sử của mốc triển khai ban đầu.
+
 Tạo/mở chat từ Bạn bè và hồ sơ đã có ở `FRONTEND_DIRECT_CONVERSATIONS.md`;
 task này giữ contract gửi/đọc/realtime của các phần trước.
 

@@ -131,6 +131,7 @@ async function main() {
     try {
       for (const session of sessions) await session.logout();
       await models.Conversation.destroy({ where: { conversation_id: { [Op.in]: convIds } } });
+      await models.Notification.destroy({ where: { recipient_id: { [Op.in]: fixtures.map(row => row.userId) } } });
       for (const row of fixtures) {
         assert.equal(await models.Account.destroy({ where: { account_id: row.accountId, email: row.email } }), 1);
         assert.equal(await models.User.count({ where: { user_id: row.userId } }), 0);

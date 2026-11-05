@@ -111,6 +111,7 @@ async function main() {
     const storage = serverRequire('./modules/conversation/helpers/privateAttachments');
     for (const file of files) await storage.remove(file.url);
     await models.Conversation.destroy({ where: { conversation_id: { [Op.in]: ids } } });
+    await models.Notification.destroy({ where: { recipient_id: { [Op.in]: fixtures.map(row => row.userId) } } });
     await models.Account.destroy({ where: { account_id: { [Op.in]: fixtures.map(row => row.accountId) } } });
     await sequelize.close();
   }

@@ -1,6 +1,6 @@
 # PROJECT STATUS — Matching Social Network
 
-Cập nhật **2026-11-05**. Đã thống nhất thanh điều hướng chỉ có icon cho tất cả trang dùng AppLayout: rail 80px trên desktop, thanh icon dưới trên mobile, màu active/tooltip chung. Browser xác nhận qua nhiều trang và kích thước, lint/build pass. Giao diện Tin nhắn theo hướng Instagram Direct đã hoàn thành ở mốc trước; DB mẫu trên volume riêng vẫn hoạt động.
+Cập nhật **2026-11-05**. Đã nghiệm thu Tin nhắn trên giao diện mới bằng hai phiên độc lập, desktop/mobile: TEXT/media, typing/read/unread, cuộn, tạo/đổi tên/rời nhóm/chuyển quyền và mất kết nối/gửi lại. 249 client tests, 9 backend tests, bảy integration, lint/build pass. Đã sửa cleanup notification fixture, chạy lại kiểm thử và xác nhận toàn bộ số lượng dữ liệu chính về baseline; API hoạt động, phiên mẫu được giữ.
 Đây là trạng thái workspace local, không phải xác nhận code đã được đẩy lên GitHub.
 
 ## Môi trường đã dựng lại 2026-11-05
@@ -76,7 +76,59 @@ kết bạn, nhắn tin và tìm người phù hợp. Tên giao diện tạm là
 | AI thử nghiệm riêng | Python, pandas/NumPy, scikit-learn, XGBoost; artifacts/report trong ml/, chưa nối backend |
 | Kiểm tra frontend | ESLint, Node test runner, Vite production build, HTTP integration, Chrome/in-app browser desktop và mobile |
 
-## Mốc hiện tại — thống nhất thanh điều hướng chỉ có icon
+## Mốc hiện tại — nghiệm thu Tin nhắn trên giao diện mới
+
+Plan đã được người dùng duyệt. Nhánh local `codex/messages-ui-acceptance` từ
+`d8d5941`. Báo cáo chi tiết: `client/docs/FRONTEND_MESSAGES_ACCEPTANCE.md`;
+bảy tài liệu message cũ có note dẫn tới báo cáo, giữ nguyên lịch sử triển khai.
+
+Browser IAB + Edge có cookie/session độc lập, dùng ba account fixture riêng và
+thêm tab cùng account. Desktop 1280×900, mobile 390×844. Đã kiểm tra gửi TEXT hai
+chiều/Unicode/nhiều dòng, Enter/Shift+Enter, bản nháp theo hội thoại, khóa quá dài,
+chọn/gỡ/preview PNG/PDF, lỗi TXT, gửi ảnh/PDF DIRECT và PNG GROUP, reload một bản,
+ảnh lazy load khi vào vùng đọc. PDF tải được, SHA-256 khớp file gốc. Unread
+18→19→18 khi nhận rồi đọc; sender thấy Đã xem. DIRECT/GROUP typing và roster
+1 người đã xem = đúng peer. Phân trang 30→60 giữ anchor sai lệch <1px; nhận bốn
+tin khi đọc cũ không kéo xuống, nút tin mới về đúng đáy.
+
+Tạo nhóm ba người qua UI, validation một người, đổi tên realtime giữ draft;
+ADMIN cuối phải chọn successor; dialog mobile 358px/viewport390, focus Ở lại,
+Escape giữ bảng thông tin. ADMIN chuyển quyền/rời qua UI hai lần; cả hai tab actor
+về inbox, nhóm biến mất. ADMIN mới đổi tên được. URL cũ của người rời không còn
+composer. Người cuối rời qua API fixture xác nhận zero member và giữ lịch sử.
+
+Tạm dừng đúng API local để test offline; tin chờ giữ payload/khóa chỉnh sửa.
+Khởi động lại bằng node index.js với NODE_ENV=test (session exec 58780); socket
+kết nối lại nhưng không replay POST. Kiểm tra rồi Gửi lại cùng tin tạo đúng một
+bản. API hiện healthy, frontend/DB không bị reset. Không sửa code sản phẩm trong
+lượt này vì các ca chức năng đã pass.
+
+Phát hiện bảy integration cũ còn notification của fixture sau cleanup Account.
+Bổ sung Notification.destroy theo recipient IDs của chính fixtures ở messages,
+media, realtime, groups, receipts, typing, group-management. Đã chạy lại bảy
+integration sau sửa; toàn bộ pass, không còn phát sinh dư notification. 249/249
+client unit, 9/9 backend message/socket/media unit, ESLint, Vite build và git diff
+--check pass. Dọn đúng 34 notification và ba friendship của lượt thử đầu bằng
+UUID/marker đã xác minh, giữ toàn bộ bản ghi cũ ngoài baseline.
+
+Baseline trước/sau cuối: Account22/User20/Post25/Conversation15/Message30/
+MessageAttachment5/Friendship20/Notification33. Ba private file UI fixture và
+harness/PDF/TXT tạm/PDF tải xuống đã dọn; integration tự dọn các fixture còn lại.
+Đã logout/đóng tab thử, reset hai viewport, giữ nguyên phiên mẫu Nguyen Van Nam
+ở 127.0.0.1. Ảnh: messages-acceptance-mobile.png, messages-acceptance-group.png,
+messages-acceptance-transfer.png trong visualization session.
+
+Giới hạn: viewport chưa phải thiết bị/bàn phím ảo/IME thật; Edge automation chọn
+file bị yêu cầu quyền file URL, đã giữ nguyên quyền và dùng IAB để upload, Edge
+nhận ảnh/tải PDF. Download event của công cụ timeout nhưng file thực tải thành
+công, đã xác minh hash. API restart thay cho cắt mạng OS; mất response sau commit
+và các race sâu xác minh bằng integration. Last member leave bằng API, hai lần
+ADMIN transfer/leave bằng UI. Không mở lại Message requests đang hoãn, không thêm
+sửa/thu hồi/gọi thoại/video. Commit local với message
+`test(messages): verify redesigned inbox and clean fixture notifications`;
+chưa push/merge/deploy, giữ nguyên ml/CSV.
+
+## Mốc trước — thống nhất thanh điều hướng chỉ có icon
 
 Người dùng chọn phương án icon gọn trên toàn ứng dụng và đã duyệt triển khai.
 Nhánh local `codex/unified-icon-navigation` từ `4e7a098`. Đưa quy tắc sidebar từ
@@ -277,6 +329,12 @@ Chưa có screenshot mới. Chi tiết `client/docs/FRONTEND_MESSAGE_ATTACHMENTS
 
 Các mục dưới đây đã được kiểm tra trong quá trình phát triển frontend local:
 
+- **Nghiệm thu Tin nhắn sau redesign (2026-11-05).** Hai phiên browser, TEXT,
+  PNG/PDF, typing/Đã xem/unread, draft/anchor/tin mới, GROUP create/rename/transfer/
+  leave/multi-tab và offline/retry đã qua các ca ghi ở báo cáo nghiệm thu. Sửa
+  notification cleanup của bảy integration, chạy lại pass và đối chiếu baseline.
+  Chi tiết/giới hạn ở `client/docs/FRONTEND_MESSAGES_ACCEPTANCE.md`.
+
 - **Thanh điều hướng chỉ có icon thống nhất (2026-11-05).** AppLayout dùng chung
   rail 80px/tooltip/active cho desktop và thanh icon dưới trên mobile; không còn
   CSS sidebar riêng cho Tin nhắn. Browser chuyển trang/kích thước và lint/build
@@ -424,10 +482,9 @@ của các module khác hoặc triển khai đầy đủ giao diện cho chúng.
 
 ## 3. Trạng thái hiện tại
 
-**Hiện tại — thanh điều hướng chung.** Đã thống nhất icon rail trên mọi trang
-AppLayout và kiểm tra responsive; mốc Tin nhắn đã hoàn thành trước đó. Xem các
-mốc phía trên. Môi trường DB mới theo seed
-nhóm đang hoạt động. Các đoạn bên dưới giữ lịch sử từng mốc, không phải task mới.
+**Hiện tại — nghiệm thu Tin nhắn.** Đã kiểm tra hai phiên trên giao diện Direct
+mới, sửa cleanup fixture và dọn đúng baseline. Báo cáo ghi rõ browser/API và giới
+hạn công cụ, không coi viewport là thiết bị thật. Các đoạn sau giữ lịch sử mốc cũ.
 
 **Mốc trước — hộp thư.** Nhánh `codex/frontend-message-inbox` kế thừa `9be14db`.
 React hiển thị `/messages` và `/messages/:conversationId` qua route bảo vệ,
@@ -765,6 +822,8 @@ Logout → xác nhận account/sid cookie → thu hồi row hiện tại → com
 | Browser thiết kế Direct inbox 2026-11-05 | Pass tìm tên/lọc chưa đọc, DIRECT/GROUP, thông tin/thành viên, emoji, chọn/gỡ PNG, form tạo nhóm, Escape dialog; 1440×900/1024×768/390×844/320×740 không overflow. Không gửi tin/tệp mới hoặc thử hai phiên trong lượt UI này |
 | Hồi quy sau thiết kế Direct inbox 2026-11-05 | 249 client tests, test:messages:integration, test:group-management:integration pass; fixture scripts đã dọn |
 | Browser thanh icon chung 2026-11-05 | Pass rail 80px/vị trí icon giữa Feed/Messages/Friends, tooltip hover/keyboard, active Profile mobile; 1440×900/390×844/320×740. Đã reset viewport và giữ tab Feed |
+| Nghiệm thu UI Tin nhắn 2026-11-05 sau redesign | Pass hai phiên IAB/Edge, 1280×900/390×844: TEXT/media/typing/read/unread/draft/anchor/GROUP/transfer/multi-tab/offline/retry; giới hạn trong FRONTEND_MESSAGES_ACCEPTANCE.md |
+| Hồi quy và cleanup 2026-11-05 sau nghiệm thu | 249 client + 9 backend tests và bảy integration pass; sửa cleanup notification, chạy lại bảy integration, baseline 8 model trước/sau khớp; API healthy |
 | `npm.cmd run lint` | Pass |
 | `npm.cmd run build` | Pass |
 | `server: npm.cmd run test:messages:unit` 2026-11-05 | 9/9 pass: 4 media validation/storage, 2 text/legacy validation, 3 socket HS256/claims/identity/role/lifetime |
@@ -816,7 +875,7 @@ nội dung/quyền/media/LIKE/comments của hai bài có sẵn.
 
 ### Git và phạm vi
 
-- Nhánh hiện tại: **`codex/unified-icon-navigation`** từ `4e7a098` (Direct inbox); kế thừa `codex/instagram-direct-ui` từ `c88165d` (môi trường local); kế thừa `codex/group-management`, từ `332cbf5` (frontend typing), `d6abd6c` (backend typing), `c44de47` (frontend read-status), `918e3bc` (backend read-status), `7fbdd2a` (frontend group), `1c1e428` (backend group), `a9de388` (frontend attachments), `26b5bb4` (backend attachments), `2afc7f9` (frontend DIRECT), `ad58873` (backend DIRECT), `4d47bf1` (frontend realtime), `d01e6cc` (backend realtime), `3f71a81` (frontend send), `556a293` (backend send), `05eb217` (inbox), `fc43e48` (backend inbox), kế thừa `9be14db`, `a767dba`, `0a52542`, `27bc32c`, `f15392a`, `6c6dda4`, `d8bd388`, `440ce88`, `8131c4d`, `d926689`, `e63f20d`, `2390d49` và comments/bố cục
+- Nhánh hiện tại: **`codex/messages-ui-acceptance`** từ `d8d5941` (icon navigation); kế thừa `codex/unified-icon-navigation` từ `4e7a098` (Direct inbox); kế thừa `codex/instagram-direct-ui` từ `c88165d` (môi trường local); kế thừa `codex/group-management`, từ `332cbf5` (frontend typing), `d6abd6c` (backend typing), `c44de47` (frontend read-status), `918e3bc` (backend read-status), `7fbdd2a` (frontend group), `1c1e428` (backend group), `a9de388` (frontend attachments), `26b5bb4` (backend attachments), `2afc7f9` (frontend DIRECT), `ad58873` (backend DIRECT), `4d47bf1` (frontend realtime), `d01e6cc` (backend realtime), `3f71a81` (frontend send), `556a293` (backend send), `05eb217` (inbox), `fc43e48` (backend inbox), kế thừa `9be14db`, `a767dba`, `0a52542`, `27bc32c`, `f15392a`, `6c6dda4`, `d8bd388`, `440ce88`, `8131c4d`, `d926689`, `e63f20d`, `2390d49` và comments/bố cục
   `bab30d8`, feed `1908776`, auth
   `913c3a0` và setup `f1a0667`.
 - Backend nền của Đức: `DucPM88` tại `fd49bb7`. `main` local vẫn tại `7dfa885`.
@@ -827,7 +886,7 @@ nội dung/quyền/media/LIKE/comments của hai bài có sẵn.
   Friends backend `3738335`, frontend `6c6dda4`; user-profile backend `5dd8274`,
   frontend là commit `feat(frontend): view member profiles and manage relationships`.
   **Chưa push và chưa merge vào main.** Chưa kiểm tra remote mới trong lượt này.
-- Task hiện tại thống nhất icon navigation trên mọi trang AppLayout; chỉ frontend và PROJECT_STATUS, không migration/dependency mới. Mốc trước thiết kế inbox/chat theo hướng Instagram Direct. Mốc trước thêm đổi tên/rời nhóm, chuyển ADMIN cuối và thu hồi room legacy.
+- Task hiện tại nghiệm thu UI Tin nhắn và sửa cleanup notification ở bảy script integration; cập nhật báo cáo/docs/status, không đổi code sản phẩm/schema/dependency. Mốc trước thống nhất icon navigation trên mọi trang AppLayout. Mốc trước thiết kế inbox/chat theo hướng Instagram Direct. Mốc trước thêm đổi tên/rời nhóm, chuyển ADMIN cuối và thu hồi room legacy.
   Task Đang nhập trước đã có lease/TTL.
   Task Đã xem trước có unique receipts và migration 14 đã áp dụng local.
   Tạo nhóm trước đó có mã tạo chống trùng và migration 13.
@@ -880,7 +939,7 @@ nội dung/quyền/media/LIKE/comments của hai bài có sẵn.
   thay đổi từ tab/thiết bị khác cần làm mới. URL ảnh `/uploads` đã biết vẫn công khai.
 - Hẹn hò hiện là trang khung. Tin nhắn đã có hộp thư, lịch sử và gửi TEXT được
   nghiệm thu browser, có nhận realtime/tải bù và mở DIRECT mới từ Friends/Profile.
-  Ảnh/PDF đã có code/API tests, UI browser còn chờ. Tạo GROUP đã triển khai và qua integration, browser còn chờ. Đã xem đã có code/API tests, browser còn chờ. Typing đã triển khai và qua integration, browser còn chờ. Chưa sửa/thu hồi tin. Key gửi giữ RAM, reload mất key chưa xác nhận;
+  Ảnh/PDF, tạo GROUP, Đã xem, typing và quản lý nhóm đã nghiệm thu các ca browser trong FRONTEND_MESSAGES_ACCEPTANCE.md; giới hạn upload Edge/thiết bị thật/race sâu được ghi riêng. Chưa sửa/thu hồi tin. Key gửi giữ RAM, reload mất key chưa xác nhận;
   notification/socket side effects best-effort sau commit, chưa có durable outbox.
   Writer DB ngoài service cần focus/reconnect/Làm mới; JWT stateless và revoke ở
   nơi khác không ngắt socket tức thì trước TTL. Chưa cấu hình multi-node adapter.
@@ -984,10 +1043,10 @@ matching-social-network/
 
 ## 5. Các bước tiếp theo (Next Steps)
 
-1. **Người dùng xem thanh icon chung và giao diện Tin nhắn đã triển khai**
-   (ảnh desktop/mobile đã lưu). Sau đó tiếp tục nghiệm thu bằng hai tài khoản: gửi/nhận text và ảnh/PDF,
-   typing/Đã xem/scroll và thao tác ADMIN/leave đầy đủ trên bố cục mới. Chưa triển
-   khai Message requests theo chỉ dẫn hoãn trước đó.
+1. **Người dùng xem báo cáo nghiệm thu Tin nhắn** tại
+   `client/docs/FRONTEND_MESSAGES_ACCEPTANCE.md` và ảnh kết quả; task đã xong trong
+   phạm vi ghi rõ. Chọn tính năng tiếp theo để lên plan (sửa/thu hồi tin hoặc các
+   phần hồ sơ/hẹn hò còn thiếu). Message requests vẫn hoãn theo chỉ dẫn trước.
 2. **Review bản sửa auth với nhóm backend:** đọc `AUTH_REFRESH_TOKEN_FIX.md`, xác
    nhận rollout cookie cũ cần re-login, strict replay và access JWT TTL. Bản sửa đã
    pass local; chưa push/merge/deploy. Không có migration/reset token cần chạy.
@@ -995,8 +1054,8 @@ matching-social-network/
    `FRONTEND_PROFILE_POSTS_AND_DETAIL.md`, `FRONTEND_NOTIFICATIONS.md` và
    `FRONTEND_SEARCH.md`: timeline, chi tiết bài, thông báo và tìm kiếm. Browser đã
    dùng được trong mốc message-send; hộp thư/gửi tin/cuộn/unread đã nghiệm thu.
-   Tin nhắn phần 4 tạo/mở DIRECT đã hoàn thành local. Ảnh/PDF đã triển khai và
-   qua kiểm thử tự động. Browser Use đã bật; tiếp tục nghiệm thu hai phiên trên bố cục mới. Tạo nhóm đã có code/API tests, cần nghiệm thu browser. Đã xem đã triển khai và qua integration, cần nghiệm thu browser. Message requests hoãn theo yêu cầu. Typing và đổi tên/rời nhóm đã có code/integration, cần nghiệm thu browser.
+   Tin nhắn đã hoàn tất lượt nghiệm thu hai phiên trên bố cục mới theo báo cáo;
+   kiểm tra thiết bị/IME thật và upload từ Edge là giới hạn tùy môi trường còn lại.
 4. Có thể kiểm tra lại `/feed` bằng hai bài demo có sẵn; tạo bài mới cho sửa/xóa.
    Fixture PNG ở `client/tests/fixtures/feed-sample.png`; không sửa dữ liệu có sẵn
    để làm fixture. Lỗi mạng/race đã kiểm tra ở unit/integration, chưa cắt mạng thật ở browser.
