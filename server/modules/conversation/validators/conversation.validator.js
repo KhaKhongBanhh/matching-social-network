@@ -15,7 +15,7 @@ const createConversationValidator = [
 
   body('participant_ids')
     .if(body('type').equals('GROUP'))
-    .isArray({ min: 2 }).withMessage('GROUP cần ít nhất 2 participant_ids'),
+    .isArray({ min: 2, max: 49 }).withMessage('GROUP cần ít nhất 2 participant_ids'),
 
   body('participant_ids.*')
     .if(body('type').equals('GROUP'))

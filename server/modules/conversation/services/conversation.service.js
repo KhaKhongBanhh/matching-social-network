@@ -27,12 +27,13 @@ class ConversationService {
    * Tạo conversation (DIRECT hoặc GROUP)
    */
   static async createConversation(userId, body) {
-    const { type, participant_id, participant_ids, name } = body;
+    const { type, participant_id } = body;
 
     if (type === 'DIRECT') {
       return ConversationService.createDirect(userId, participant_id);
     }
-    return ConversationService.createGroup(userId, participant_ids, name);
+    if (type !== 'GROUP') throw ApiError.badRequest('Loại hội thoại không hợp lệ');
+    return require('./groupCreation.service').create(userId, body);
   }
 
   /**
@@ -56,53 +57,7 @@ class ConversationService {
    * Tạo GROUP conversation
    */
   static async createGroup(userId, participantIds, name) {
-    if (!participantIds || participantIds.length < 2) {
-      throw ApiError.badRequest('GROUP cần ít nhất 2 thành viên khác (tổng ít nhất 3)');
-    }
-
-    // Loại bỏ trùng lặp và loại bỏ chính mình
-    const uniqueIds = [...new Set(participantIds)].filter((id) => id !== userId);
-    if (uniqueIds.length < 2) {
-      throw ApiError.badRequest('GROUP cần ít nhất 2 thành viên khác ngoài bạn');
-    }
-
-    // Kiểm tra tất cả participants tồn tại
-    const existingUsers = await User.findAll({
-      where: { user_id: { [Op.in]: uniqueIds } },
-      attributes: ['user_id'],
-      raw: true,
-    });
-
-    if (existingUsers.length !== uniqueIds.length) {
-      throw ApiError.badRequest('Một số người dùng không tồn tại');
-    }
-
-    const transaction = await sequelize.transaction();
-    try {
-      const conversation = await Conversation.create({
-        type: 'GROUP',
-        name: name || null,
-        created_by: userId,
-      }, { transaction });
-
-      const members = [
-        { conversation_id: conversation.conversation_id, user_id: userId, role: 'ADMIN' },
-        ...uniqueIds.map((id) => ({
-          conversation_id: conversation.conversation_id,
-          user_id: id,
-          role: 'MEMBER',
-        })),
-      ];
-
-      await ConversationMember.bulkCreate(members, { transaction });
-
-      await transaction.commit();
-
-      return ConversationService.getConversationDetail(conversation.conversation_id, userId);
-    } catch (error) {
-      await transaction.rollback();
-      throw error;
-    }
+    return require('./groupCreation.service').create(userId, { participant_ids: participantIds, name });
   }
 
   /**
