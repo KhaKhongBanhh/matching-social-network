@@ -1,6 +1,6 @@
 # PROJECT STATUS — Matching Social Network
 
-Cập nhật **2026-11-05**. Đã thiết kế lại Tin nhắn theo hướng Instagram Direct do người dùng duyệt: thanh điều hướng gọn, danh sách hội thoại và khung chat đồng thời trên desktop; mobile tách danh sách/chat. Browser đã kiểm tra giao diện mới; 249 tests, lint/build và hai integration hồi quy pass. DB mẫu trên volume riêng vẫn hoạt động; nghiệm thu chi tiết các feature trước còn giới hạn như bên dưới.
+Cập nhật **2026-11-05**. Đã thống nhất thanh điều hướng chỉ có icon cho tất cả trang dùng AppLayout: rail 80px trên desktop, thanh icon dưới trên mobile, màu active/tooltip chung. Browser xác nhận qua nhiều trang và kích thước, lint/build pass. Giao diện Tin nhắn theo hướng Instagram Direct đã hoàn thành ở mốc trước; DB mẫu trên volume riêng vẫn hoạt động.
 Đây là trạng thái workspace local, không phải xác nhận code đã được đẩy lên GitHub.
 
 ## Môi trường đã dựng lại 2026-11-05
@@ -76,7 +76,38 @@ kết bạn, nhắn tin và tìm người phù hợp. Tên giao diện tạm là
 | AI thử nghiệm riêng | Python, pandas/NumPy, scikit-learn, XGBoost; artifacts/report trong ml/, chưa nối backend |
 | Kiểm tra frontend | ESLint, Node test runner, Vite production build, HTTP integration, Chrome/in-app browser desktop và mobile |
 
-## Mốc hiện tại — giao diện Tin nhắn theo hướng Instagram Direct
+## Mốc hiện tại — thống nhất thanh điều hướng chỉ có icon
+
+Người dùng chọn phương án icon gọn trên toàn ứng dụng và đã duyệt triển khai.
+Nhánh local `codex/unified-icon-navigation` từ `4e7a098`. Đưa quy tắc sidebar từ
+messages.css về App.css chung: rail desktop 80px, cùng logo/khoảng cách/icon,
+màu active tím. Tooltip tên xuất hiện khi hover hoặc focus bằng bàn phím;
+aria-label giữ tên cho trình đọc màn hình. Trang cá nhân dùng NavLink để active
+đúng trên desktop/mobile; giữ lối vào chẩn đoán API dạng icon ở môi trường DEV.
+Bỏ nội dung trang trí/chữ dài trong rail. Không thêm dependency hoặc API.
+
+Ở <=760px, mọi trang AppLayout dùng thanh icon cố định dưới, có safe-area và
+khoảng đệm để không che nội dung. Riêng màn hình chat giữ hành vi đã duyệt: ẩn
+thanh dưới để dành chỗ cho hội thoại và dùng nút quay lại. Message-specific CSS
+chỉ còn chiều cao/topbar/footer và bố cục inbox/chat, không còn bản sidebar riêng.
+Sửa min-width body theo chiều rộng khả dụng để không tràn ngang khi viewport
+320px có scrollbar desktop. Không đổi backend/schema hay dữ liệu mẫu/AI/CSV.
+
+Kiểm tra: ESLint, Vite production build, git diff --check pass. Không thêm hoặc
+chạy lại unit/integration cho lượt chỉnh layout này; 249 tests và hai integration
+ở mốc Tin nhắn trước là kết quả trước đó. Browser 1440×900: Bảng tin, Tin nhắn,
+Bạn bè cùng rail 80px và tọa độ icon 110/176/242/308/374px; active đổi đúng route,
+nhãn Bảng tin hiển thị khi focus bằng Tab và nhãn Bạn bè khi hover. Chuyển từ
+Tin nhắn về Bảng tin vẫn giữ rail chung sau khi CSS lazy load đã tải.
+390×844: Bạn bè có nav dưới cao 60px và khoảng đệm nội dung; Cá nhân active đúng.
+320×740: Profile không tràn ngang sau sửa min-width; inbox có app-body 680px +
+nav 60px, mở DIRECT thì nav ẩn và composer đáy 740px. Đây là kiểm tra viewport
+trình duyệt, chưa thay cho kiểm tra thiết bị thật. Đã reset viewport, giữ tab
+Bảng tin cho người dùng. Ảnh: unified-sidebar-desktop.png và unified-sidebar-mobile.png
+trong visualization session. Commit local với message
+`feat(frontend): unify icon navigation across app pages`; chưa push/merge/deploy.
+
+## Mốc trước — giao diện Tin nhắn theo hướng Instagram Direct
 
 Người dùng đã duyệt bố cục rồi yêu cầu triển khai. Nhánh local
 `codex/instagram-direct-ui` kế thừa `c88165d` trên group-management. Desktop có
@@ -246,6 +277,11 @@ Chưa có screenshot mới. Chi tiết `client/docs/FRONTEND_MESSAGE_ATTACHMENTS
 
 Các mục dưới đây đã được kiểm tra trong quá trình phát triển frontend local:
 
+- **Thanh điều hướng chỉ có icon thống nhất (2026-11-05).** AppLayout dùng chung
+  rail 80px/tooltip/active cho desktop và thanh icon dưới trên mobile; không còn
+  CSS sidebar riêng cho Tin nhắn. Browser chuyển trang/kích thước và lint/build
+  pass; giữ màn hình chat mobile toàn chiều cao.
+
 - **Giao diện Tin nhắn theo hướng Instagram Direct (2026-11-05).** Desktop có
   rail/inbox/chat song song, mobile chuyển riêng danh sách/chat; tìm tên/lọc chưa
   đọc, bong bóng tím, composer gọn/emoji/tệp và bảng thông tin hội thoại. Giữ các
@@ -388,8 +424,9 @@ của các module khác hoặc triển khai đầy đủ giao diện cho chúng.
 
 ## 3. Trạng thái hiện tại
 
-**Hiện tại — thiết kế Tin nhắn.** Đã triển khai và kiểm tra giao diện mới theo
-phê duyệt của người dùng; xem mốc hiện tại phía trên. Môi trường DB mới theo seed
+**Hiện tại — thanh điều hướng chung.** Đã thống nhất icon rail trên mọi trang
+AppLayout và kiểm tra responsive; mốc Tin nhắn đã hoàn thành trước đó. Xem các
+mốc phía trên. Môi trường DB mới theo seed
 nhóm đang hoạt động. Các đoạn bên dưới giữ lịch sử từng mốc, không phải task mới.
 
 **Mốc trước — hộp thư.** Nhánh `codex/frontend-message-inbox` kế thừa `9be14db`.
@@ -727,6 +764,7 @@ Logout → xác nhận account/sid cookie → thu hồi row hiện tại → com
 | `npm.cmd run test:group-management:integration` 2026-11-05 | Pass rename/leave/transfer, concurrent admins/send, lost responses, rollback, last member retention, REST/socket revocation |
 | Browser thiết kế Direct inbox 2026-11-05 | Pass tìm tên/lọc chưa đọc, DIRECT/GROUP, thông tin/thành viên, emoji, chọn/gỡ PNG, form tạo nhóm, Escape dialog; 1440×900/1024×768/390×844/320×740 không overflow. Không gửi tin/tệp mới hoặc thử hai phiên trong lượt UI này |
 | Hồi quy sau thiết kế Direct inbox 2026-11-05 | 249 client tests, test:messages:integration, test:group-management:integration pass; fixture scripts đã dọn |
+| Browser thanh icon chung 2026-11-05 | Pass rail 80px/vị trí icon giữa Feed/Messages/Friends, tooltip hover/keyboard, active Profile mobile; 1440×900/390×844/320×740. Đã reset viewport và giữ tab Feed |
 | `npm.cmd run lint` | Pass |
 | `npm.cmd run build` | Pass |
 | `server: npm.cmd run test:messages:unit` 2026-11-05 | 9/9 pass: 4 media validation/storage, 2 text/legacy validation, 3 socket HS256/claims/identity/role/lifetime |
@@ -778,7 +816,7 @@ nội dung/quyền/media/LIKE/comments của hai bài có sẵn.
 
 ### Git và phạm vi
 
-- Nhánh hiện tại: **`codex/instagram-direct-ui`** từ `c88165d` (môi trường local); kế thừa `codex/group-management`, từ `332cbf5` (frontend typing), `d6abd6c` (backend typing), `c44de47` (frontend read-status), `918e3bc` (backend read-status), `7fbdd2a` (frontend group), `1c1e428` (backend group), `a9de388` (frontend attachments), `26b5bb4` (backend attachments), `2afc7f9` (frontend DIRECT), `ad58873` (backend DIRECT), `4d47bf1` (frontend realtime), `d01e6cc` (backend realtime), `3f71a81` (frontend send), `556a293` (backend send), `05eb217` (inbox), `fc43e48` (backend inbox), kế thừa `9be14db`, `a767dba`, `0a52542`, `27bc32c`, `f15392a`, `6c6dda4`, `d8bd388`, `440ce88`, `8131c4d`, `d926689`, `e63f20d`, `2390d49` và comments/bố cục
+- Nhánh hiện tại: **`codex/unified-icon-navigation`** từ `4e7a098` (Direct inbox); kế thừa `codex/instagram-direct-ui` từ `c88165d` (môi trường local); kế thừa `codex/group-management`, từ `332cbf5` (frontend typing), `d6abd6c` (backend typing), `c44de47` (frontend read-status), `918e3bc` (backend read-status), `7fbdd2a` (frontend group), `1c1e428` (backend group), `a9de388` (frontend attachments), `26b5bb4` (backend attachments), `2afc7f9` (frontend DIRECT), `ad58873` (backend DIRECT), `4d47bf1` (frontend realtime), `d01e6cc` (backend realtime), `3f71a81` (frontend send), `556a293` (backend send), `05eb217` (inbox), `fc43e48` (backend inbox), kế thừa `9be14db`, `a767dba`, `0a52542`, `27bc32c`, `f15392a`, `6c6dda4`, `d8bd388`, `440ce88`, `8131c4d`, `d926689`, `e63f20d`, `2390d49` và comments/bố cục
   `bab30d8`, feed `1908776`, auth
   `913c3a0` và setup `f1a0667`.
 - Backend nền của Đức: `DucPM88` tại `fd49bb7`. `main` local vẫn tại `7dfa885`.
@@ -789,7 +827,7 @@ nội dung/quyền/media/LIKE/comments của hai bài có sẵn.
   Friends backend `3738335`, frontend `6c6dda4`; user-profile backend `5dd8274`,
   frontend là commit `feat(frontend): view member profiles and manage relationships`.
   **Chưa push và chưa merge vào main.** Chưa kiểm tra remote mới trong lượt này.
-- Task hiện tại thiết kế lại giao diện inbox/chat theo hướng Instagram Direct; chỉ frontend và PROJECT_STATUS, không migration/dependency mới. Mốc trước thêm đổi tên/rời nhóm, chuyển ADMIN cuối và thu hồi room legacy.
+- Task hiện tại thống nhất icon navigation trên mọi trang AppLayout; chỉ frontend và PROJECT_STATUS, không migration/dependency mới. Mốc trước thiết kế inbox/chat theo hướng Instagram Direct. Mốc trước thêm đổi tên/rời nhóm, chuyển ADMIN cuối và thu hồi room legacy.
   Task Đang nhập trước đã có lease/TTL.
   Task Đã xem trước có unique receipts và migration 14 đã áp dụng local.
   Tạo nhóm trước đó có mã tạo chống trùng và migration 13.
@@ -946,8 +984,8 @@ matching-social-network/
 
 ## 5. Các bước tiếp theo (Next Steps)
 
-1. **Người dùng duyệt giao diện Tin nhắn vừa triển khai** ở /messages (ảnh desktop/mobile
-   đã lưu). Sau đó tiếp tục nghiệm thu bằng hai tài khoản: gửi/nhận text và ảnh/PDF,
+1. **Người dùng xem thanh icon chung và giao diện Tin nhắn đã triển khai**
+   (ảnh desktop/mobile đã lưu). Sau đó tiếp tục nghiệm thu bằng hai tài khoản: gửi/nhận text và ảnh/PDF,
    typing/Đã xem/scroll và thao tác ADMIN/leave đầy đủ trên bố cục mới. Chưa triển
    khai Message requests theo chỉ dẫn hoãn trước đó.
 2. **Review bản sửa auth với nhóm backend:** đọc `AUTH_REFRESH_TOKEN_FIX.md`, xác

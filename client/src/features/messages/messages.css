@@ -1,17 +1,6 @@
 /* Direct inbox: a quiet navigation rail, conversation list and focused chat. */
-.app-shell--messages { grid-template-columns: 80px minmax(0, 1fr); background: #fff; }
-.app-shell--messages .sidebar { padding: 30px 12px 20px; align-items: center; }
-.app-shell--messages .sidebar > .brand { margin: 0 0 42px; }
-.app-shell--messages .brand > span:last-child { display: none; }
-.app-shell--messages .brand { font-size: 0; gap: 0; }
-.app-shell--messages .sidebar-label, .app-shell--messages .nav-item > span,
-.app-shell--messages .sidebar-note, .app-shell--messages .sidebar-caption,
-.app-shell--messages .dev-link, .app-shell--messages .topbar, .app-shell--messages .app-footer { display: none; }
-.app-shell--messages .primary-nav { gap: 16px; width: 100%; }
-.app-shell--messages .nav-item { padding: 13px; justify-content: center; border-radius: 15px; }
-.app-shell--messages .nav-item svg { width: 24px; height: 24px; }
-.app-shell--messages .nav-item.is-active { background: #f1edff; color: #7654c4; }
-.app-shell--messages .sidebar-bottom { width: 100%; }
+.app-shell--messages { background: #fff; }
+.app-shell--messages .topbar, .app-shell--messages .app-footer { display: none; }
 .app-shell--messages .app-body { height: 100dvh; min-height: 0; }
 .app-shell--messages .main-content { padding: 0; max-width: none; min-height: 0; display: flex; flex-direction: column; }
 .messages-layout { --message-purple: #7950ce; --message-muted: #85838d; --message-line: #efedf2; display: grid; grid-template-columns: 356px minmax(0, 1fr); height: 100%; flex: 1; min-height: 0; color: #26232d; }
@@ -157,12 +146,7 @@
 @media (min-width: 761px) and (max-width: 1000px) { .messages-layout { grid-template-columns: 300px minmax(0, 1fr); } .inbox-heading { padding-inline: 18px; } .thread-header { padding-inline: 20px; } .thread-scroll { padding-inline: 20px; } .message-composer { padding-inline: 16px; } }
 @media (max-width: 760px) {
   .app-shell--messages { display: block; min-height: 100dvh; }
-  .app-shell--messages .sidebar { position: fixed; z-index: 4; left: 0; right: 0; bottom: 0; top: auto; height: calc(60px + env(safe-area-inset-bottom)); padding: 0 10px env(safe-area-inset-bottom); border-top: 1px solid #efedf2; background: #fff; }
-  .app-shell--messages .sidebar > .brand, .app-shell--messages .sidebar-bottom { display: none; }
-  .app-shell--messages .primary-nav { display: flex; justify-content: space-around; gap: 0; padding: 5px 0; overflow: visible; }
-  .app-shell--messages .nav-item { padding: 11px; border-radius: 12px; }
-  .app-shell--messages .nav-item svg { width: 22px; height: 22px; }
-  .app-shell--messages .app-body { height: calc(100dvh - 60px - env(safe-area-inset-bottom)); }
+  .app-shell--messages .app-body { height: calc(100dvh - 60px - env(safe-area-inset-bottom)); padding-bottom: 0; }
   .app-shell--thread .sidebar { display: none; }
   .app-shell--thread .app-body { height: 100dvh; }
   .messages-layout { display: flex; }

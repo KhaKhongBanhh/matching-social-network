@@ -9,24 +9,22 @@ import MessageRealtimeProvider from '../features/messages/MessageRealtimeProvide
 
 export default function AppLayout() {
   const { pathname } = useLocation()
-  const messages = pathname === '/messages' || pathname.startsWith('/messages/')
-  const thread = messages && pathname !== '/messages' && pathname !== '/messages/new'
+  const route = pathname.replace(/\/+$/, '')
+  const messages = route === '/messages' || route.startsWith('/messages/')
+  const thread = messages && route !== '/messages' && route !== '/messages/new'
   return <MessageRealtimeProvider><NotificationProvider><div className={`app-shell${messages ? ' app-shell--messages' : ''}${thread ? ' app-shell--thread' : ''}`}>
     <a href="#main-content" className="skip-link">Đến nội dung chính</a>
     <aside className="sidebar">
       <Brand />
-      <p className="sidebar-label">KHÔNG GIAN CỦA BẠN</p>
       <nav className="primary-nav" aria-label="Điều hướng chính">
-        {navigation.map(item => <NavLink key={item.to} to={item.to} title={item.label} aria-label={item.label} end={item.to === '/'} className={({ isActive }) => `nav-item${isActive ? ' is-active' : ''}`}>
-          <Icon name={item.icon} /><span>{item.label}</span>
+        {navigation.map(item => <NavLink key={item.to} to={item.to} aria-label={item.label} end={item.to === '/'} className={({ isActive }) => `nav-item${isActive ? ' is-active' : ''}`}>
+          <Icon name={item.icon} /><span className="nav-label" aria-hidden="true">{item.label}</span>
         </NavLink>)}
-        <NavLink to="/profile" className="nav-item mobile-profile" aria-label="Cá nhân" title="Cá nhân"><Icon name="person" /><span>Cá nhân</span></NavLink>
+        <NavLink to="/profile" className={({ isActive }) => `nav-item mobile-profile${isActive ? ' is-active' : ''}`} aria-label="Cá nhân"><Icon name="person" /><span className="nav-label" aria-hidden="true">Cá nhân</span></NavLink>
       </nav>
       <div className="sidebar-bottom">
-        <div className="sidebar-note"><Icon name="spark" /><p>Kết nối thật.<br /><strong>Từ những điều giản dị.</strong></p></div>
-        <Link to="/profile" className="nav-item" aria-label="Trang cá nhân" title="Trang cá nhân"><Icon name="person" /><span>Trang cá nhân</span></Link>
-        <span className="sidebar-caption">Matching Social Network</span>
-        {import.meta.env.DEV && <Link className="dev-link" to="/dev/connection">Kiểm tra kết nối API</Link>}
+        <NavLink to="/profile" className={({ isActive }) => `nav-item${isActive ? ' is-active' : ''}`} aria-label="Trang cá nhân"><Icon name="person" /><span className="nav-label" aria-hidden="true">Trang cá nhân</span></NavLink>
+        {import.meta.env.DEV && <Link className="nav-item" to="/dev/connection" aria-label="Kiểm tra kết nối API"><Icon name="refresh" /><span className="nav-label" aria-hidden="true">Kiểm tra kết nối API</span></Link>}
       </div>
     </aside>
     <div className="app-body">
