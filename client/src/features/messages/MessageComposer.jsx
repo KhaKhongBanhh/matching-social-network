@@ -1,4 +1,6 @@
-import { useEffect, useId, useMemo, useRef, useSyncExternalStore } from 'react'
+import { MessageRealtimeContext } from './messageRealtimeContext.js'
+import { createTypingSender } from './typingState.js'
+import { useContext, useEffect, useId, useMemo, useRef, useSyncExternalStore } from 'react'
 import { validateAttachments } from './messageAttachments.js'
 import { SelectedAttachment } from './MessageAttachment.jsx'
 import Button from '../../components/ui/Button.jsx'
@@ -6,6 +8,13 @@ import { messageDrafts } from './messageRuntime.js'
 import { createMessageSender, shouldSendOnEnter, textLength } from './messageSender.js'
 
 export default function MessageComposer({ service, id, viewerId, disabled, onConfirmed }) {
+  const realtime = useContext(MessageRealtimeContext)
+  const typing = useMemo(() => createTypingSender(realtime, id), [realtime, id])
+  useEffect(() => {
+    const stop = () => typing.stop()
+    window.addEventListener('blur', stop); document.addEventListener('visibilitychange', stop)
+    return () => { typing.stop(); window.removeEventListener('blur', stop); document.removeEventListener('visibilitychange', stop) }
+  }, [typing])
   const draft = useMemo(() => messageDrafts.forThread(viewerId, id), [viewerId, id])
   const sender = useMemo(() => createMessageSender(service, id, viewerId, draft), [service, id, viewerId, draft])
   const state = useSyncExternalStore(draft.subscribe, draft.getSnapshot)
@@ -15,6 +24,7 @@ export default function MessageComposer({ service, id, viewerId, disabled, onCon
   async function submit(event) {
     event.preventDefault()
     if (disabled) return
+    typing.stop()
     const message = await sender.send()
     if (message) { onConfirmed(message); input.current?.focus() }
   }
@@ -27,7 +37,8 @@ export default function MessageComposer({ service, id, viewerId, disabled, onCon
     <textarea id={label} ref={input} rows={3} placeholder="Viết tin nhắn…" value={state.content}
       readOnly={disabled || busy || Boolean(state.pending)} aria-invalid={textLength(state.content.trim()) > 5000}
       aria-describedby={`${label}-help${state.error ? ` ${label}-error` : ''}`}
-      onChange={event => draft.set({ content: event.target.value, error: null, notice: null })}
+      onBlur={() => typing.stop()}
+      onChange={event => { draft.set({ content: event.target.value, error: null, notice: null }); if (document.visibilityState === 'visible' && document.hasFocus()) typing.input(event.target.value) }}
       onKeyDown={event => { if (shouldSendOnEnter(event)) { event.preventDefault(); if (!state.pending) event.currentTarget.form.requestSubmit() } }} />
     <label className="message-file-picker">Đính kèm ảnh hoặc PDF
       <input type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf"

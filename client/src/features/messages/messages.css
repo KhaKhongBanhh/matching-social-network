@@ -46,3 +46,5 @@
 .message-read-status { min-height: 1.4rem; font-size: .8rem; color: #475569; }
 .message-read-status ul { padding-left: 1rem; overflow-wrap: anywhere; }
 .thread-messages .message-read-status li { background: transparent; padding: .2rem 0; border: 0; }
+
+.typing-indicator { min-height: 1.5rem; color: #475569; font-size: .85rem; overflow-wrap: anywhere; }

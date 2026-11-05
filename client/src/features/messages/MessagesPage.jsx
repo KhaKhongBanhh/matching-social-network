@@ -1,3 +1,4 @@
+import TypingIndicator from './TypingIndicator.jsx'
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import Avatar from '../../components/ui/Avatar.jsx'
@@ -150,6 +151,7 @@ function Thread({ service, id, viewerId }) {
         {state.items.length ? <ol className="thread-messages">{state.items.map(message => <Bubble receipt={receiptState.items[message.message_id]} group={state.detail?.type === 'GROUP'} service={service} conversationId={id} key={message.message_id} message={message} own={message.sender_id === viewerId} />)}</ol> : <p>Hội thoại chưa có tin nhắn.</p>}
       </div>
       {scrollState.newCount > 0 && <Button variant="secondary" onClick={() => scroll.latest(viewport.current)}>{scrollState.newCount} tin mới · Xem tin mới</Button>}
+      <TypingIndicator id={id} viewerId={viewerId} detail={state.detail} />
       <MessageComposer service={service} id={id} viewerId={viewerId} disabled={state.loadingMore}
         onConfirmed={reader.mergeConfirmed} />
     </>}

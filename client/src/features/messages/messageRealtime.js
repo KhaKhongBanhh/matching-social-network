@@ -1,7 +1,9 @@
+import { createTypingState } from './typingState.js'
 import { validProfileId } from '../../services/userProfilePath.js'
 
 export function createMessageRealtime(session, socketFactory) {
   let state = { status: 'offline' }, active = false, connection = null, connected = false, pending = 0, authRetry = false, generation = 0
+  const typingState = createTypingState()
   const listeners = new Set(), consumers = new Set()
   function publish(status) { state = { status }; listeners.forEach(fn => fn()) }
   function update() { publish(!connected ? 'offline' : pending ? 'syncing' : 'connected') }
@@ -33,9 +35,17 @@ export function createMessageRealtime(session, socketFactory) {
         || !(validProfileId(event.conversation_id) || (event.kind === 'access' && event.conversation_id === null))) return
       invalidate(event)
     })
+    for (const [name, typing] of [['user_typing', true], ['user_stop_typing', false]]) {
+      socket.on(name, event => {
+        if (!current() || !validProfileId(event?.conversation_id) || !validProfileId(event.user_id) ||
+          typeof event.lease_id !== 'string' || event.lease_id.length > 50 || !event.lease_id ||
+          !Number.isFinite(event.expires_in_ms) || event.expires_in_ms <= 0) return
+        typingState.receive(event, typing)
+      })
+    }
     socket.on('connect', () => { if (current()) { expired = false; authRetry = false; connected = true; update(); invalidate() } })
     socket.on('session_expired', () => { if (current()) expired = true })
-    socket.on('disconnect', reason => { if (current()) { connected = false; update(); if (expired && reason === 'io server disconnect') void authorize() } })
+    socket.on('disconnect', reason => { if (current()) { connected = false; typingState.clear(); update(); if (expired && reason === 'io server disconnect') void authorize() } })
     socket.on('connect_error', error => {
       if (!current()) return
       connected = false; update()
@@ -45,9 +55,15 @@ export function createMessageRealtime(session, socketFactory) {
   }
   return {
     getSnapshot: () => state, subscribe: fn => { listeners.add(fn); return () => listeners.delete(fn) }, start,
+    typing(id, value) {
+      // Volatile events are dropped offline, never buffered/replayed after reconnect.
+      if (active && connected && validProfileId(id)) connection?.socket.volatile.emit(value ? 'typing_start' : 'typing_stop', { conversation_id: id })
+    },
+    listenTyping: typingState.subscribe,
+    typingUsers: typingState.users,
     listen(fn) { consumers.add(fn); return () => consumers.delete(fn) },
     resume: () => invalidate(),
     reconnect() { if (!active) return; authRetry = false; publish('connecting'); connection?.socket.connect(); invalidate() },
-    dispose() { active = false; generation++; connected = false; connection?.close(); connection?.socket.removeAllListeners(); connection = null; publish('offline') },
+    dispose() { typingState.clear(); active = false; generation++; connected = false; connection?.close(); connection?.socket.removeAllListeners(); connection = null; publish('offline') },
   }
 }
