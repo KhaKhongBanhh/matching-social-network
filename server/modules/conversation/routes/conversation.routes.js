@@ -21,6 +21,8 @@ router.get('/', paginationValidator, validate, conversationController.getConvers
 router.get('/requests', paginationValidator, validate, conversationController.getMessageRequests);
 
 // ----- Conversation -----
+router.patch('/:id/group', conversationController.renameGroup);
+router.post('/:id/leave', conversationController.leaveGroup);
 router.get('/:id', conversationController.getConversation);
 router.put('/:id/accept', conversationController.acceptMessageRequest);
 router.delete('/:id/reject', conversationController.rejectMessageRequest);

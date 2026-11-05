@@ -22,12 +22,18 @@ module.exports = (io) => {
           attributes: ['conversation_id'],
           raw: true,
         });
-        memberships.forEach((m) => {
-          socket.join(`conversation:${m.conversation_id}`);
-        });
+        const joined = [];
+        for (const member of memberships) {
+          try {
+            await withAccess(member.conversation_id, socket.userId, async () => {
+              await socket.join(`conversation:${member.conversation_id}`);
+              joined.push(member.conversation_id);
+            });
+          } catch { /* Membership or access may have changed since the list query. */ }
+        }
         socket.emit('joined_conversations', {
-          count: memberships.length,
-          conversation_ids: memberships.map((m) => m.conversation_id),
+          count: joined.length,
+          conversation_ids: joined,
         });
       } catch (error) {
         socket.emit('error', { message: 'Không thể join conversations' });

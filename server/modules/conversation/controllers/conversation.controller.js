@@ -162,7 +162,19 @@ const getReadStatus = asyncHandler(async (req, res) => {
   return ApiResponse.success(res, 200, 'Success', data);
 });
 
+const renameGroup = asyncHandler(async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const data = await require('../services/groupManagement.service').mutate(req.params.id, req.user.userId, 'rename', req.body || {});
+  return ApiResponse.success(res, 200, 'Đã đổi tên nhóm.', data);
+});
+const leaveGroup = asyncHandler(async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const data = await require('../services/groupManagement.service').mutate(req.params.id, req.user.userId, 'leave', req.body || {});
+  return ApiResponse.success(res, 200, 'Đã rời nhóm.', data);
+});
+
 module.exports = {
+  renameGroup, leaveGroup,
   getReadStatus,
   downloadAttachment,
   createConversation,
