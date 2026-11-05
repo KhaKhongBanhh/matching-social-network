@@ -322,6 +322,8 @@ class ConversationService {
         transaction, lock: transaction.LOCK.UPDATE,
       });
       if (!member) throw ApiError.notFound('Cuộc hội thoại không tồn tại');
+      const viewer = await User.findByPk(userId, { attributes: ['account_id'], transaction });
+      if (!viewer || !await models.Account.count({ where: { account_id: viewer.account_id, is_active: true }, transaction })) throw ApiError.notFound('Hội thoại không khả dụng');
       const scoped = messageIds !== undefined;
       if (scoped && (!Array.isArray(messageIds) || messageIds.length > 50 ||
         messageIds.some(id => typeof id !== 'string' || !id || id.length > 50))) {
@@ -331,7 +333,7 @@ class ConversationService {
       if (member.cleared_at) where.createdAt = { [Op.gt]: member.cleared_at };
       if (scoped) where.message_id = { [Op.in]: messageIds };
       const rows = await Message.findAll({
-        where, attributes: ['message_id'], order: [['createdAt', 'DESC'], ['message_id', 'DESC']],
+        where, attributes: ['message_id', 'sender_id'], order: [['createdAt', 'DESC'], ['message_id', 'DESC']],
         limit: scoped ? 50 : 1, transaction,
       });
       const ids = rows.map(row => row.message_id);
@@ -342,11 +344,21 @@ class ConversationService {
       const fresh = ids.filter(id => !seen.has(id));
       await MessageReadReceipt.bulkCreate(fresh.map(id => ({
         message_id: id, user_id: userId,
-      })), { transaction });
-      return { changed: fresh.length > 0, data: scoped ? { marked: ids.length > 0, message_ids: ids }
+      })), { transaction, ignoreDuplicates: true });
+      return { senders: [...new Set(rows.filter(row => fresh.includes(row.message_id)).map(row => row.sender_id))], changed: fresh.length > 0, data: scoped ? { marked: ids.length > 0, message_ids: ids }
         : ids.length ? { marked: true, message_id: ids[0] } : { marked: false } };
     });
-    if (result.changed) notifyUsers([userId], conversationId, 'read');
+    if (result.changed) {
+      notifyUsers([userId], conversationId, 'read');
+      try {
+        const conversation = await Conversation.findByPk(conversationId, { attributes: ['type'] });
+        const members = await ConversationMember.findAll({ where: { conversation_id: conversationId, user_id: { [Op.in]: result.senders } }, attributes: ['user_id'], raw: true });
+        for (const member of members) {
+          if (conversation?.type === 'DIRECT' && await isBlockedEither(userId, member.user_id)) continue;
+          notifyUsers([member.user_id], conversationId, 'receipts');
+        }
+      } catch { /* Reconcile receipt status after reconnect/focus if hints fail. */ }
+    }
     return result.data;
   }
 

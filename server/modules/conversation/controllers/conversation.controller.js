@@ -153,7 +153,17 @@ const downloadAttachment = asyncHandler(async (req, res, next) => {
   });
 });
 
+const getReadStatus = asyncHandler(async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  let ids;
+  try { ids = JSON.parse(req.query.message_ids); }
+  catch { throw require('../../../utils/ApiError').badRequest('Danh sách tin không hợp lệ'); }
+  const data = await require('../services/readStatus.service').get(req.params.id, req.user.userId, ids);
+  return ApiResponse.success(res, 200, 'Success', data);
+});
+
 module.exports = {
+  getReadStatus,
   downloadAttachment,
   createConversation,
   getConversations,

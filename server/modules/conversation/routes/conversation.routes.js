@@ -32,6 +32,7 @@ router.get('/:id/messages/by-client-id/:clientId', conversationController.lookup
 router.post('/:id/messages/media', upload, conversationController.sendMediaMessage);
 
 // ----- Read & Clear -----
+router.get('/:id/read-status', conversationController.getReadStatus);
 router.post('/:id/read', conversationController.markAsRead);
 router.delete('/:id/messages', conversationController.clearChat);
 
