@@ -1,7 +1,66 @@
 # PROJECT STATUS — Matching Social Network
 
-Cập nhật **2026-11-05**. Đã triển khai ADMIN đổi tên và thành viên rời nhóm, chuyển quyền ADMIN cuối, giữ nhóm rỗng, thu hồi REST/socket và đồng bộ nhiều tab. 249 client tests, lint/build, group-management integration và hồi quy realtime/read-status/group pass. Browser UI các task còn chờ Browser Use.
+Cập nhật **2026-11-05**. Môi trường local đã dựng lại theo dữ liệu mẫu của nhóm trên volume PostgreSQL mới riêng; đủ 14 migration/9 schema, frontend/backend/realtime hoạt động. Browser Use đã đăng nhập, xem feed và inbox thành công. Nghiệm thu UI chi tiết các task trước vẫn còn.
 Đây là trạng thái workspace local, không phải xác nhận code đã được đẩy lên GitHub.
+
+## Môi trường đã dựng lại 2026-11-05
+
+Người dùng đã duyệt dựng DB mới từ khung/mẫu của nhóm, giữ source local với các
+feature đã làm. Container `msn_postgres`, PostgreSQL 16-alpine, port 5433, volume
+mới `matching-social-network-rebuild-20261105_postgres_data`. Volume này thuộc
+Compose project `matching-social-network-rebuild-20261105`, dùng docker-compose.yml
+hiện có, không sửa cấu hình source. Lệnh bật lại từ thư mục repo:
+`docker compose -p matching-social-network-rebuild-20261105 up -d postgres`.
+
+Đã chạy đủ 14 migrations trên DB rỗng, xác nhận 9 schema và các unique index
+message_send/group_creation/read_receipt. Nhập cả 6 file SQL mock của nhóm trong
+một transaction, xác nhận 22 account/20 user, 20 friendship, 25 post/20 comment,
+15 conversation/30 message, 25 notification. Đây là dữ liệu mẫu mới, không phải
+khôi phục dữ liệu phát sinh trong DB cũ. Chưa xác định được kho DB cũ trước đó.
+Không chạy reset/prune/xóa volume hoặc sửa ml/CSV.
+
+Docker trước đó kẹt resource-saver/pause và lỗi DNS pull. Đã dừng riêng Docker
+Desktop, terminate đúng distro docker-desktop, sao lưu runtime run thêm tại
+C:/Users/asus/AppData/Local/Docker/run.codex-backup-20261105-rebuild và khởi động
+lại. Tải image postgres:16-alpine thành công sau khi thử lại kết nối registry.
+PostgreSQL healthy, Vite :5173 HTTP 200, API qua /api/health trả OK. Backend chạy
+node index.js với NODE_ENV=test (tắt SQL debug), không đổi .env hoặc secrets.
+
+Browser Use đã mở được login, đăng nhập tài khoản mẫu của nhóm, chuyển /feed và
+thấy bài mẫu; /messages hiển thị hội thoại, nhóm và Đã kết nối trực tiếp. Giữ tab
+đăng nhập này cho người dùng. Ảnh xác nhận ở visualization session:
+`restored-environment-inbox.png`. Đây là smoke test môi trường, chưa thay thế
+checklist nghiệm thu desktop/mobile chi tiết của các feature đã ghi phía dưới.
+Group-management integration chạy lại trên DB mới pass, dọn đúng fixture; giữ
+nguyên toàn bộ seed. Lượt dựng môi trường chỉ cập nhật PROJECT_STATUS, không thay
+mã nguồn hoặc kéo/ghi đè nhánh Git của nhóm. Chưa push/merge/deploy.
+
+## Lịch sử chẩn đoán trước khi dựng lại 2026-11-05
+
+Browser Use đã liệt kê được IAB/Chrome/Edge, không còn lỗi disabled. IAB mở trang
+local bị timeout webview attach; tab cũ còn ERR_CONNECTION_REFUSED. Chưa xác nhận
+đã nghiệm thu trực quan tính năng nào trong lượt kiểm tra này.
+
+Vite được chạy lại tại 127.0.0.1:5173, HTTP 200. Backend :3000 chưa chạy vì DB
+chưa truy cập được. Docker ban đầu dừng, khởi động lỗi OTel stale socket
+userAnalyticsOtlpHttp.sock. Đã dừng tiến trình lỗi, chuyển riêng thư mục runtime
+C:/Users/asus/AppData/Local/Docker/run thành hai bản sao lưu trong cùng thư mục:
+run.codex-backup-20261105-browser-check và run.codex-backup-20261105-browser-check-2.
+Không chạy reset/prune hoặc compose tạo DB mới trong lượt này.
+
+Engine có lúc trả version 28.0.1 nhưng docker ps/volume ls không thấy tài nguyên,
+sau đó lại mất pipe dockerDesktopLinuxEngine. Chưa xác nhận được kho dữ liệu DB cũ.
+Start-Process thường/Wait và native launch đều chưa giữ được Docker hoạt động;
+native launch báo không có targetable window. Cần mở Docker Desktop thủ công,
+xác nhận engine ổn định và tìm đúng volume/container msn_postgres trước khi chạy
+backend. Không thay source ứng dụng hay dữ liệu AI trong lượt kiểm tra.
+
+Kiểm tra tiếp sau ảnh Docker Desktop: engine đã phản hồi ổn định version 28.0.1,
+context desktop-linux và default đều không có container; containers=0/images=0,
+volume ls và compose ls -a rỗng. UI đang mở Compose app cũ báo không còn chạy.
+Ổ docker_data.vhdx hiện có tại AppData/Local/Docker/wsl/disk (~1.25 GB). Chưa xác
+định vì sao tài nguyên cũ không xuất hiện hoặc vị trí bản sao lưu DB. Chưa tạo DB
+mới để thay thế. Backend/nghiệm thu vẫn chờ xác minh kho dữ liệu cũ.
 
 ## 1. Mục tiêu & Tech Stack
 
@@ -860,7 +919,7 @@ Vite và kiểm thử thành công, không reset hoặc xóa volume PostgreSQL.
 Lượt message-send 2026-11-04 gặp lại cùng lỗi; đã chuyển riêng Docker/run sang
 `%LOCALAPPDATA%/Docker/run.codex-backup-20261104-message-send`, khởi động engine
 và dùng nguyên volume hiện tại. Migration mới chạy trước backend mới; API local
-đang chạy nodemon với NODE_ENV=test để tránh SQL debug trong khi kiểm thử.
+trước đó chạy nodemon với NODE_ENV=test; sau dựng lại dùng node index.js với cùng chế độ.
 
 ## Quy tắc duy trì file
 
