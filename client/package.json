@@ -23,6 +23,7 @@
     "test:inbox:integration": "node scripts/inboxIntegration.cjs",
     "test:messages:integration": "node scripts/messageSendIntegration.cjs",
     "test:realtime:integration": "node scripts/messageRealtimeIntegration.cjs",
+    "test:receipts:integration": "node scripts/readStatusIntegration.cjs",
     "test:groups:integration": "node scripts/groupCreationIntegration.cjs",
     "test:media:integration": "node scripts/mediaMessageIntegration.cjs",
     "test:direct:integration": "node scripts/directConversationIntegration.cjs",

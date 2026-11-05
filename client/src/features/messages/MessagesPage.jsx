@@ -9,6 +9,7 @@ import { createMessageService, messagePath } from './messageService.js'
 import MessageComposer from './MessageComposer.jsx'
 import { messageDrafts } from './messageRuntime.js'
 import { createThreadReader } from './threadReader.js'
+import { createReadStatusReader } from './readStatusReader.js'
 import { createVisibleReads } from './visibleReads.js'
 import { createThreadViewport } from './threadViewport.js'
 import { MessageRealtimeContext } from './messageRealtimeContext.js'
@@ -50,7 +51,7 @@ function ConnectionStatus({ syncing, error, retry }) {
 function Inbox({ service, viewerId }) {
   const reader = useMemo(() => createInboxReader((page, signal) => service.inbox(page ?? 1, signal), row => row.conversation_id), [service])
   const state = useReader(reader), realtime = useContext(MessageRealtimeContext)
-  useEffect(() => realtime?.listen(() => reader.synchronize()), [realtime, reader])
+  useEffect(() => realtime?.listen(event => event.kind !== 'receipts' && reader.synchronize()), [realtime, reader])
   return <section className="messages-page"><p className="eyebrow">HỘP THƯ</p><header><h1>Tin nhắn</h1><Link className="button button--secondary" to="/messages/new">Tạo nhóm</Link><Button variant="secondary" onClick={reader.refresh}>Làm mới</Button></header>
     <ConnectionStatus syncing={state.syncing} error={state.syncError} retry={reader.synchronize} />
     <Status state={state} reader={reader} />
@@ -66,16 +67,28 @@ function Inbox({ service, viewerId }) {
     {state.next !== null && <Button variant="secondary" onClick={reader.more} disabled={state.loadingMore || state.syncing}>Tải thêm hội thoại</Button>}
   </section>
 }
-function Bubble({ message, own, service, conversationId }) {
+function Bubble({ message, own, service, conversationId, receipt, group }) {
   return <li className={own ? 'mine' : ''} data-message-id={message.message_id}>
     <small>{own ? 'Bạn' : message.sender?.full_name || 'Thành viên'}</small><p>{preview(message)}</p>
     {!message.is_deleted && message.attachments.map(file => <MessageAttachment key={file.attachment_id}
       file={file} service={service} conversationId={conversationId} />)}<time dateTime={message.created_at}>{time(message.created_at)}</time>
+    {own && !message.is_deleted && <div className="message-read-status">
+      {receipt?.count > 0 && (group ? <details><summary>{receipt.count} người đã xem</summary>
+        <ul>{receipt.readers.map(user => <li key={user.user_id}>{user.full_name}</li>)}</ul>
+        {receipt.count > receipt.readers.length && <small>Và {receipt.count - receipt.readers.length} người khác</small>}
+      </details> : <small>Đã xem</small>)}
+    </div>}
   </li>
 }
 function Thread({ service, id, viewerId }) {
   const reader = useMemo(() => createThreadReader(service, id), [service, id])
   const state = useReader(reader), viewport = useRef(null)
+  const receipts = useMemo(() => createReadStatusReader(service, id), [service, id])
+  const receiptState = useSyncExternalStore(receipts.subscribe, receipts.getSnapshot)
+  const ownIds = JSON.stringify(state.status === 'ready' ? state.items.filter(row => row.sender_id === viewerId && !row.is_deleted).map(row => row.message_id) : [])
+  useEffect(() => { receipts.activate(); return () => receipts.dispose() }, [receipts])
+  useEffect(() => { receipts.setIds(JSON.parse(ownIds)) }, [receipts, ownIds])
+
   const scroll = useMemo(() => createThreadViewport(), [])
   const scrollState = useSyncExternalStore(scroll.subscribe, scroll.getSnapshot)
   const realtime = useContext(MessageRealtimeContext)
@@ -87,6 +100,10 @@ function Thread({ service, id, viewerId }) {
   const { version, kind, incomingTotal, status } = state
   useEffect(() => { reads.activate(); return () => reads.dispose() }, [reads])
   useEffect(() => realtime?.listen(event => {
+    if (!event.conversation_id || event.conversation_id === id) void receipts.refresh()
+  }), [realtime, receipts, id])
+  useEffect(() => realtime?.listen(event => {
+    if (event.kind === 'receipts') return
     if (event.kind === 'read' || (event.conversation_id && event.conversation_id !== id)) return
     if (event.kind === 'reset') return reader.refresh()
     return reader.sync()
@@ -126,10 +143,11 @@ function Thread({ service, id, viewerId }) {
     {state.status === 'ready' && <>
       {state.next !== null && <Button variant="secondary" onClick={reader.more} disabled={sending || state.loadingMore || state.syncing}>{state.loadingMore ? 'Đang tải…' : 'Tải tin cũ hơn'}</Button>}
       {state.moreError && <p role="alert">Chưa tải được tin cũ. Hãy thử lại.</p>}
+      {receiptState.error && <div role="alert">Chưa tải được trạng thái đọc. <Button variant="secondary" onClick={receipts.refresh}>Thử tải trạng thái đọc</Button></div>}
       {readState.error && <div role="alert"><p>{readState.error}</p><Button variant="secondary" onClick={reads.retry}>Thử xác nhận đã đọc</Button></div>}
       <div className="thread-scroll" ref={viewport} role="region" aria-label="Lịch sử tin nhắn" tabIndex={0}
         onScroll={event => scroll.capture(event.currentTarget)}>
-        {state.items.length ? <ol className="thread-messages">{state.items.map(message => <Bubble service={service} conversationId={id} key={message.message_id} message={message} own={message.sender_id === viewerId} />)}</ol> : <p>Hội thoại chưa có tin nhắn.</p>}
+        {state.items.length ? <ol className="thread-messages">{state.items.map(message => <Bubble receipt={receiptState.items[message.message_id]} group={state.detail?.type === 'GROUP'} service={service} conversationId={id} key={message.message_id} message={message} own={message.sender_id === viewerId} />)}</ol> : <p>Hội thoại chưa có tin nhắn.</p>}
       </div>
       {scrollState.newCount > 0 && <Button variant="secondary" onClick={() => scroll.latest(viewport.current)}>{scrollState.newCount} tin mới · Xem tin mới</Button>}
       <MessageComposer service={service} id={id} viewerId={viewerId} disabled={state.loadingMore}

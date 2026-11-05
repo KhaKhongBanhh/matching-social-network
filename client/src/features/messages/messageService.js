@@ -24,6 +24,16 @@ export function createMessageService(api) {
     return data
   }
   return {
+    async readStatus(id, ids, signal) {
+      const { data } = await get(`/${encodeURIComponent(id)}/read-status`, { query: { message_ids: JSON.stringify(ids) }, signal })
+      if (!Array.isArray(data) || data.length !== ids.length || new Set(data.map(row => row.message_id)).size !== ids.length) throw invalid()
+      for (const row of data) {
+        if (!ids.includes(row.message_id) || !Number.isSafeInteger(row.count) || row.count < 0 || !Array.isArray(row.readers) ||
+          row.readers.length !== Math.min(row.count, 50) || new Set(row.readers.map(user => user.user_id)).size !== row.readers.length ||
+          row.readers.some(user => !validProfileId(user.user_id) || typeof user.full_name !== 'string')) throw invalid()
+      }
+      return data
+    },
     async attachment(id, attachmentId, signal) {
       if (!validProfileId(id) || !validProfileId(attachmentId)) throw invalid()
       return get(`/${encodeURIComponent(id)}/attachments/${encodeURIComponent(attachmentId)}`, { signal, responseType: 'blob' })
