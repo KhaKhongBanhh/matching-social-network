@@ -24,6 +24,16 @@ export function createMessageService(api) {
     return data
   }
   return {
+    async renameGroup(id, payload, signal) {
+      const { data } = await get(`/${encodeURIComponent(id)}/group`, { method: 'PATCH', body: payload, signal })
+      if (data?.conversation_id !== id || data.type !== 'GROUP' || data.name !== payload.name.trim().normalize('NFC')) throw invalid()
+      return data
+    },
+    async leave(id, payload, signal) {
+      const { data } = await get(`/${encodeURIComponent(id)}/leave`, { method: 'POST', body: payload, signal })
+      if (data?.conversation_id !== id || data.left !== true) throw invalid()
+      return data
+    },
     async readStatus(id, ids, signal) {
       const { data } = await get(`/${encodeURIComponent(id)}/read-status`, { query: { message_ids: JSON.stringify(ids) }, signal })
       if (!Array.isArray(data) || data.length !== ids.length || new Set(data.map(row => row.message_id)).size !== ids.length) throw invalid()

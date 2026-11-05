@@ -48,3 +48,9 @@
 .thread-messages .message-read-status li { background: transparent; padding: .2rem 0; border: 0; }
 
 .typing-indicator { min-height: 1.5rem; color: #475569; font-size: .85rem; overflow-wrap: anywhere; }
+
+.group-management form, .group-management label, .group-dialog label { display: grid; gap: .5rem; margin-block: .75rem; }
+.group-management input, .group-dialog select { max-width: 100%; min-width: 0; padding: .65rem; border: 1px solid #cbd5e1; border-radius: .5rem; }
+.group-dialog { max-width: min(480px, calc(100vw - 2rem)); border: 0; border-radius: 1rem; padding: 1.5rem; }
+.group-dialog::backdrop { background: #0f172a88; }
+.group-dialog footer { display: flex; gap: .5rem; justify-content: flex-end; flex-wrap: wrap; margin-top: 1rem; }

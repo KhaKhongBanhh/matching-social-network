@@ -1,6 +1,8 @@
+import GroupManagement from './GroupManagement.jsx'
+import { managementDraftFor } from './groupManagementRuntime.js'
 import TypingIndicator from './TypingIndicator.jsx'
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import Avatar from '../../components/ui/Avatar.jsx'
 import Button from '../../components/ui/Button.jsx'
 import MessageAttachment from './MessageAttachment.jsx'
@@ -82,8 +84,22 @@ function Bubble({ message, own, service, conversationId, receipt, group }) {
   </li>
 }
 function Thread({ service, id, viewerId }) {
+  const navigate = useNavigate(), wasGroup = useRef(false)
+  function left() {
+    messageDrafts.forThread(viewerId, id).clear()
+    managementDraftFor(viewerId, id).clear()
+    navigate('/messages', { replace: true })
+  }
   const reader = useMemo(() => createThreadReader(service, id), [service, id])
   const state = useReader(reader), viewport = useRef(null)
+  useEffect(() => {
+    if (state.detail?.type === 'GROUP') wasGroup.current = true
+    if (wasGroup.current && state.error?.status === 404) {
+      messageDrafts.forThread(viewerId, id).clear(); managementDraftFor(viewerId, id).clear()
+      navigate('/messages', { replace: true })
+    }
+  }, [state.detail, state.error, navigate, viewerId, id])
+
   const receipts = useMemo(() => createReadStatusReader(service, id), [service, id])
   const receiptState = useSyncExternalStore(receipts.subscribe, receipts.getSnapshot)
   const ownIds = JSON.stringify(state.status === 'ready' ? state.items.filter(row => row.sender_id === viewerId && !row.is_deleted).map(row => row.message_id) : [])
@@ -104,11 +120,16 @@ function Thread({ service, id, viewerId }) {
     if (!event.conversation_id || event.conversation_id === id) void receipts.refresh()
   }), [realtime, receipts, id])
   useEffect(() => realtime?.listen(event => {
+    if (event.kind === 'left' && event.conversation_id === id) {
+      messageDrafts.forThread(viewerId, id).clear(); managementDraftFor(viewerId, id).clear()
+      navigate('/messages', { replace: true }); return
+    }
+    if (event.kind === 'group' && event.conversation_id === id) return Promise.all([reader.refreshMetadata(), reader.sync()])
     if (event.kind === 'receipts') return
     if (event.kind === 'read' || (event.conversation_id && event.conversation_id !== id)) return
     if (event.kind === 'reset') return reader.refresh()
     return reader.sync()
-  }), [realtime, reader, id])
+  }), [realtime, reader, id, viewerId, navigate])
   useLayoutEffect(() => {
     if (viewport.current && status === 'ready') scroll.apply(viewport.current, { kind, incomingTotal })
   }, [version, status, kind, incomingTotal, scroll])
@@ -140,6 +161,7 @@ function Thread({ service, id, viewerId }) {
     <Status state={state} reader={reader} />
     {state.detail?.type === 'GROUP' && <details className="group-members"><summary>Thành viên nhóm ({state.detail.members.length})</summary>
       <ul>{state.detail.members.map(member => <li key={member.user_id}>{member.full_name}{member.role === 'ADMIN' ? ' · Quản trị viên' : ''}</li>)}</ul>
+      <GroupManagement detail={state.detail} viewerId={viewerId} service={service} onReload={() => { void reader.refreshMetadata(); void reader.sync() }} onLeft={left} />
     </details>}
     {state.status === 'ready' && <>
       {state.next !== null && <Button variant="secondary" onClick={reader.more} disabled={sending || state.loadingMore || state.syncing}>{state.loadingMore ? 'Đang tải…' : 'Tải tin cũ hơn'}</Button>}

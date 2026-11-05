@@ -3,7 +3,7 @@
 export function createThreadReader(service, id) {
   let state = { status: 'idle', items: [], detail: null, next: null, loadingMore: false, syncing: false,
     error: null, moreError: null, syncError: null, kind: 'first', version: 0, incomingTotal: 0 }
-  let active = false, controller = null, operation = null, dirty = false, after = null, serverItems = [], epoch = 0, rebases = 0
+  let active = false, controller = null, operation = null, dirty = false, after = null, serverItems = [], epoch = 0, rebases = 0, detailController = null
   const confirmed = new Map(), listeners = new Set()
   const publish = changes => { state = { ...state, ...changes }; listeners.forEach(fn => fn()) }
   function data(kind, changes = {}) {
@@ -35,9 +35,24 @@ export function createThreadReader(service, id) {
     serverItems = page.items; confirmed.clear(); after = serverItems.at(-1)?.message_id || null
     data('first', { status: 'ready', detail, next: page.next, error: null, moreError: null, syncError: null, loadingMore: false })
   }
+  async function refreshMetadata() {
+    if (!active) return
+    detailController?.abort()
+    const job = new AbortController(), token = epoch
+    detailController = job
+    try {
+      const detail = await service.detail(id, job.signal)
+      if (active && token === epoch && detailController === job && !job.signal.aborted) publish({ detail })
+    } catch (error) {
+      if (active && token === epoch && detailController === job && !job.signal.aborted) {
+        if (error.status === 404) { epoch++; controller?.abort(); dirty = false; unavailable(error) }
+        else publish({ syncError: error })
+      }
+    } finally { if (detailController === job) detailController = null }
+  }
   function refresh() {
     if (!active) return Promise.resolve()
-    epoch++; controller?.abort(); dirty = false; serverItems = []; confirmed.clear(); after = null; rebases = 0
+    epoch++; controller?.abort(); detailController?.abort(); dirty = false; serverItems = []; confirmed.clear(); after = null; rebases = 0
     data('first', { status: 'loading', detail: null, next: null, error: null, moreError: null, syncError: null, syncing: false, loadingMore: false })
     return run(async (signal, current) => {
       try { await firstPage(signal, current); if (current()) dirty = true }
@@ -78,7 +93,7 @@ export function createThreadReader(service, id) {
   }
   return {
     getSnapshot: () => state, subscribe: fn => { listeners.add(fn); return () => listeners.delete(fn) },
-    start() { active = true; return refresh() }, refresh,
+    start() { active = true; return refresh() }, refresh, refreshMetadata,
     sync() { dirty = true; return drain() },
     more() {
       if (!active || operation || state.next === null || state.status !== 'ready') return Promise.resolve()
@@ -99,6 +114,6 @@ export function createThreadReader(service, id) {
       })
     },
     mergeConfirmed(row) { if (!active || state.status !== 'ready') return; confirmed.set(row.message_id, row); data('own') },
-    dispose() { active = false; epoch++; dirty = false; controller?.abort(); controller = null; operation = null },
+    dispose() { active = false; detailController?.abort(); detailController = null; epoch++; dirty = false; controller?.abort(); controller = null; operation = null },
   }
 }

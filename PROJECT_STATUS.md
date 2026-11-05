@@ -1,6 +1,6 @@
 # PROJECT STATUS — Matching Social Network
 
-Cập nhật **2026-11-05**. Đã triển khai Đang nhập DIRECT/GROUP với lease nhiều tab, throttle, timeout và lọc quyền nhận. 244 client tests, 9 backend tests, lint/build, typing integration và hồi quy realtime/read-status/group pass. Browser các task tin nhắn/search/notifications/timeline/post-detail vẫn chờ Browser Use.
+Cập nhật **2026-11-05**. Đã triển khai ADMIN đổi tên và thành viên rời nhóm, chuyển quyền ADMIN cuối, giữ nhóm rỗng, thu hồi REST/socket và đồng bộ nhiều tab. 249 client tests, lint/build, group-management integration và hồi quy realtime/read-status/group pass. Browser UI các task còn chờ Browser Use.
 Đây là trạng thái workspace local, không phải xác nhận code đã được đẩy lên GitHub.
 
 ## 1. Mục tiêu & Tech Stack
@@ -17,7 +17,35 @@ kết bạn, nhắn tin và tìm người phù hợp. Tên giao diện tạm là
 | AI thử nghiệm riêng | Python, pandas/NumPy, scikit-learn, XGBoost; artifacts/report trong ml/, chưa nối backend |
 | Kiểm tra frontend | ESLint, Node test runner, Vite production build, HTTP integration, Chrome/in-app browser desktop và mobile |
 
-## Mốc hiện tại — Đang nhập
+## Mốc hiện tại — đổi tên và rời nhóm
+
+Nhánh `codex/group-management` từ `332cbf5`. Trong Thành viên nhóm có ADMIN đổi
+tên với Lưu/Hủy, thành viên rời nhóm qua dialog xác nhận. ADMIN cuối phải chuyển
+quyền cho member active nếu còn người khác. ADMIN role inactive vẫn được tính là
+ADMIN hiện hữu. Người cuối rời giữ nhóm/lịch sử/tệp, không xuất hiện trong inbox.
+Tên 1–255 Unicode sau trim/NFC. Backend khóa Conversation, đọc lại role/membership,
+CAS tên qua expected_name, đổi tên đã đúng không thêm SYSTEM. SYSTEM/rename/transfer/
+remove membership cùng transaction. Không migration/dependency mới.
+
+RAM draft/uncertain theo user/group, không tự replay, GET xác minh trước ghi tiếp.
+Group hint tải lại metadata; left hint dọn draft/typing/blob qua unmount,
+đi về inbox ở mọi tab actor. Bỏ lỡ hint thì REST sync focus/reconnect phát hiện 404.
+Metadata refresh chỉ cập nhật chi tiết, giữ lịch sử và scroll. Legacy room actor bị
+socketsLeave, join_conversations xác nhận quyền/join dưới lock chung để chống
+snapshot membership cũ. REST send/history/media/receipt và typing chặn thành viên
+đã rời. File đã tải/blob giữ bên ngoài app không thể thu hồi.
+
+249 client tests, lint/build pass. Integration bốn account/DB/socket thật: ADMIN/
+outsider, concurrent rename/CAS/dedup, lost-response rename/leave, hai tab left,
+last ADMIN transfer, empty group retained, hai ADMIN rename/leave đồng thời,
+send-vs-leave, rollback chuyển quyền và thu hồi REST/legacy room/rejoin/typing pass.
+Realtime/read-status/group creation hồi quy pass. Fixture đã dọn. Browser Use
+vẫn disabled, dialog/focus và desktop/mobile còn chờ. Chi tiết
+`client/docs/FRONTEND_GROUP_MANAGEMENT.md`. Backend commit local `fc393ba`,
+frontend commit riêng với message `feat(frontend): manage group names and membership exit`. Chưa push/merge/deploy.
+Yêu cầu nhắn tin vẫn hoãn theo chỉ dẫn người dùng.
+
+## Mốc trước — Đang nhập
 
 Nhánh `codex/typing-indicators` từ `c44de47`. Composer phát typing khi gõ thật
 trong tab visible/focus, throttle 1.5 giây, stop sau 3 giây hoặc clear/send/blur/
@@ -579,11 +607,12 @@ Logout → xác nhận account/sid cookie → thu hồi row hiện tại → com
 
 | Kiểm tra | Kết quả |
 | --- | --- |
-| `npm.cmd test` trong client | **244/244 pass:** 5 typing mới, 4 read status, 5 group creation, 6 media, 8 direct-open, 10 realtime, 9 message-send; 4 inbox, 7 search; 8 notifications; 3 profile-posts + 3 post-detail; 7 transport, 23 auth, 22 feed/media/draft, 19 comments/feed races, 11 comment actions, 13 post actions, 15 profile/session sync, 12 profile-media/session/author, 15 profile-details, 18 friends, 17 user profile |
+| `npm.cmd test` trong client | **249/249 pass:** 5 group management mới, 5 typing, 4 read status, 5 group creation, 6 media, 8 direct-open, 10 realtime, 9 message-send; 4 inbox, 7 search; 8 notifications; 3 profile-posts + 3 post-detail; 7 transport, 23 auth, 22 feed/media/draft, 19 comments/feed races, 11 comment actions, 13 post actions, 15 profile/session sync, 12 profile-media/session/author, 15 profile-details, 18 friends, 17 user profile |
 | `npm.cmd run test:media:integration` 2026-11-05 | Pass API/DB/WebSocket thật, quyền tải/legacy/clear/recall/GROUP removal, concurrent dedup, conflict, PDF/retry, rollback cleanup |
 | `npm.cmd run test:groups:integration` 2026-11-05 | Pass concurrent create, key scoping/conflict, active/block, lost-response, roles, TEXT/media ba user, outsider, rollback |
 | `npm.cmd run test:receipts:integration` 2026-11-05 | Pass DIRECT/GROUP, concurrent ACK, quyền batch, active/block/clear/recall, current readers, reconnect khôi phục receipt |
 | `npm.cmd run test:typing:integration` 2026-11-05 | Pass WebSocket thật DIRECT/GROUP, multi-tab/throttle/TTL/disconnect, quyền block/member/active và không replay offline |
+| `npm.cmd run test:group-management:integration` 2026-11-05 | Pass rename/leave/transfer, concurrent admins/send, lost responses, rollback, last member retention, REST/socket revocation |
 | `npm.cmd run lint` | Pass |
 | `npm.cmd run build` | Pass |
 | `server: npm.cmd run test:messages:unit` 2026-11-05 | 9/9 pass: 4 media validation/storage, 2 text/legacy validation, 3 socket HS256/claims/identity/role/lifetime |
@@ -635,7 +664,7 @@ nội dung/quyền/media/LIKE/comments của hai bài có sẵn.
 
 ### Git và phạm vi
 
-- Nhánh hiện tại: **`codex/typing-indicators`**, từ `c44de47` (frontend read-status), `918e3bc` (backend read-status), `7fbdd2a` (frontend group), `1c1e428` (backend group), `a9de388` (frontend attachments), `26b5bb4` (backend attachments), `2afc7f9` (frontend DIRECT), `ad58873` (backend DIRECT), `4d47bf1` (frontend realtime), `d01e6cc` (backend realtime), `3f71a81` (frontend send), `556a293` (backend send), `05eb217` (inbox), `fc43e48` (backend inbox), kế thừa `9be14db`, `a767dba`, `0a52542`, `27bc32c`, `f15392a`, `6c6dda4`, `d8bd388`, `440ce88`, `8131c4d`, `d926689`, `e63f20d`, `2390d49` và comments/bố cục
+- Nhánh hiện tại: **`codex/group-management`**, từ `332cbf5` (frontend typing), `d6abd6c` (backend typing), `c44de47` (frontend read-status), `918e3bc` (backend read-status), `7fbdd2a` (frontend group), `1c1e428` (backend group), `a9de388` (frontend attachments), `26b5bb4` (backend attachments), `2afc7f9` (frontend DIRECT), `ad58873` (backend DIRECT), `4d47bf1` (frontend realtime), `d01e6cc` (backend realtime), `3f71a81` (frontend send), `556a293` (backend send), `05eb217` (inbox), `fc43e48` (backend inbox), kế thừa `9be14db`, `a767dba`, `0a52542`, `27bc32c`, `f15392a`, `6c6dda4`, `d8bd388`, `440ce88`, `8131c4d`, `d926689`, `e63f20d`, `2390d49` và comments/bố cục
   `bab30d8`, feed `1908776`, auth
   `913c3a0` và setup `f1a0667`.
 - Backend nền của Đức: `DucPM88` tại `fd49bb7`. `main` local vẫn tại `7dfa885`.
@@ -646,7 +675,8 @@ nội dung/quyền/media/LIKE/comments của hai bài có sẵn.
   Friends backend `3738335`, frontend `6c6dda4`; user-profile backend `5dd8274`,
   frontend là commit `feat(frontend): view member profiles and manage relationships`.
   **Chưa push và chưa merge vào main.** Chưa kiểm tra remote mới trong lượt này.
-- Task hiện tại thêm Đang nhập, không migration/dependency mới.
+- Task hiện tại thêm đổi tên/rời nhóm, chuyển ADMIN cuối và thu hồi room legacy; không migration/dependency mới.
+  Task Đang nhập trước đã có lease/TTL.
   Task Đã xem trước có unique receipts và migration 14 đã áp dụng local.
   Tạo nhóm trước đó có mã tạo chống trùng và migration 13.
   Task ảnh/PDF trước đã có tải tệp có quyền truy cập và migration 12.
@@ -760,6 +790,7 @@ matching-social-network/
 │   │   │   │                         CreateGroupPage, groupCreation/controller/service/draft, groupRuntime
 │   │   │   │                         readStatusReader, batch service và nhãn Đã xem
 │   │   │   │                         typingState/sender, TypingIndicator, realtime typing leases
+│   │   │   │                         GroupManagement, groupManagement controller/draft/runtime
 │   │   │   ├── search/               SearchPage, search.css, searchService, searchPeopleStore
 │   │   │   ├── notifications/        Provider/Bell/Page, context, service/store, notifications.css
 │   │   │   ├── home/                 Tổng quan, trang khung, 404
@@ -809,7 +840,7 @@ matching-social-network/
    `FRONTEND_SEARCH.md`: timeline, chi tiết bài, thông báo và tìm kiếm. Browser đã
    dùng được trong mốc message-send; hộp thư/gửi tin/cuộn/unread đã nghiệm thu.
    Tin nhắn phần 4 tạo/mở DIRECT đã hoàn thành local. Ảnh/PDF đã triển khai và
-   qua kiểm thử tự động. Tiếp tục nghiệm thu hai phiên desktop/mobile khi bật Browser Use. Tạo nhóm đã có code/API tests, cần nghiệm thu browser. Đã xem đã triển khai và qua integration, cần nghiệm thu browser. Message requests hoãn theo yêu cầu. Typing đã có code/integration, cần nghiệm thu browser.
+   qua kiểm thử tự động. Tiếp tục nghiệm thu hai phiên desktop/mobile khi bật Browser Use. Tạo nhóm đã có code/API tests, cần nghiệm thu browser. Đã xem đã triển khai và qua integration, cần nghiệm thu browser. Message requests hoãn theo yêu cầu. Typing và đổi tên/rời nhóm đã có code/integration, cần nghiệm thu browser.
 3. Có thể kiểm tra lại `/feed` bằng hai bài demo có sẵn; tạo bài mới cho sửa/xóa.
    Fixture PNG ở `client/tests/fixtures/feed-sample.png`; không sửa dữ liệu có sẵn
    để làm fixture. Lỗi mạng/race đã kiểm tra ở unit/integration, chưa cắt mạng thật ở browser.
