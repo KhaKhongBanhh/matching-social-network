@@ -1,6 +1,6 @@
 # PROJECT STATUS — Matching Social Network
 
-Cập nhật **2026-11-04**. Đã tạo/mở chat cá nhân từ Bạn bè và hồ sơ, chống trùng cả khi match hẹn hò chạy đồng thời. 224 client tests, 5 backend message/socket tests, lint/build, direct integration/hồi quy và browser desktop/mobile pass. Browser search/notifications/timeline/post-detail còn chờ.
+Cập nhật **2026-11-05**. Đã triển khai gửi ảnh/PDF trong chat, tải tệp qua quyền thành viên và chống gửi trùng. 230 client tests, 9 backend message/socket/media tests, lint/build và integration pass. Nghiệm thu browser media và task tiếp theo (search/notifications/timeline/post-detail) còn chờ Browser Use được bật.
 Đây là trạng thái workspace local, không phải xác nhận code đã được đẩy lên GitHub.
 
 ## 1. Mục tiêu & Tech Stack
@@ -16,6 +16,32 @@ kết bạn, nhắn tin và tìm người phù hợp. Tên giao diện tạm là
 | Development | Docker Compose PostgreSQL 16; DB localhost:5433, API :3000, Vite :5173 |
 | AI thử nghiệm riêng | Python, pandas/NumPy, scikit-learn, XGBoost; artifacts/report trong ml/, chưa nối backend |
 | Kiểm tra frontend | ESLint, Node test runner, Vite production build, HTTP integration, Chrome/in-app browser desktop và mobile |
+
+## Mốc đang triển khai — ảnh/tệp và nghiệm thu giao diện
+
+Nhánh `codex/chat-attachments` từ `2afc7f9`. Backend commit local `26b5bb4`.
+Frontend lưu riêng với message `feat(frontend): compose and download private chat attachments`.
+Chưa push/merge/deploy. Task ảnh/tệp đã hoàn thành code và
+kiểm thử tự động, browser còn chờ. Composer chọn/gỡ/preview JPEG/PNG/WebP/PDF,
+5 tệp × 10 MiB, caption tùy chọn, RAM draft, lookup/retry cùng client_message_id.
+Private storage ngoài static root; legacy local messages chặn URL công khai và
+đọc qua API xác thực. Quyền tải gồm active account/membership/message chưa
+thu hồi/sau cleared_at. Block chặn gửi và giữ quyền đọc lịch sử hiện có.
+Migration `20260012_message_media_fingerprint.js` đã chạy local. Hash payload
+phát hiện reuse key khác caption/byte/tên/thứ tự/MIME. Rollback chỉ dọn file khi
+DB xác nhận không còn chủ, outcome COMMIT không rõ thì hoãn cleanup.
+
+230 client tests, 9 backend tests, lint/build pass. Media integration pass 8
+request đồng thời một tin/tệp, một WebSocket hint, PDF, guest/outsider/inactive,
+clear/recall/list, legacy encoded/case/dot/space, GROUP removal, block/history,
+rollback cleanup, mất response sau commit/lookup và retry. Hồi quy TEXT/realtime/search/notifications/user-profile
+và timeline pass ngày 2026-11-05. Fixture mỗi script đã dọn.
+
+Task tiếp theo đã bắt đầu là nghiệm thu search/notifications/timeline/post-detail.
+Phần API/hồi quy đã pass. Browser Use vẫn báo disabled, kênh Windows báo
+`Computer Use app approval timed out`. Người dùng đã trả lời sẽ bật Browser Use,
+đang chờ công cụ truy cập được để nghiệm thu desktop/mobile cả hai task.
+Chưa có screenshot mới. Chi tiết `client/docs/FRONTEND_MESSAGE_ATTACHMENTS.md`.
 
 ## 2. Chức năng đã hoàn thành (Done)
 
@@ -234,7 +260,7 @@ chi tiết `client/docs/FRONTEND_MESSAGE_REALTIME.md`. Backend commit `d01e6cc`;
 frontend ở commit `4d47bf1` (`feat(frontend): receive messages live and recover missed history`).
 Chưa push/merge/deploy.
 
-**Mốc hiện tại — tạo/mở DIRECT.** Nhánh `codex/frontend-direct-conversations`
+**Mốc trước — tạo/mở DIRECT.** Nhánh `codex/frontend-direct-conversations`
  từ `4d47bf1`. Dùng POST `/api/v1/conversations` hiện có, giữ HTTP 201/DTO và thêm
  no-store. `withUserPair(..., true)` kiểm tra hai account active, khóa User chung
  với block/unblock; block hai chiều kiểm tra trong transaction. Helper dùng chung
@@ -483,10 +509,11 @@ Logout → xác nhận account/sid cookie → thu hồi row hiện tại → com
 
 | Kiểm tra | Kết quả |
 | --- | --- |
-| `npm.cmd test` trong client | **224/224 pass:** 8 direct-open mới, 10 realtime, 9 message-send; 4 inbox, 7 search; 8 notifications; 3 profile-posts + 3 post-detail; 7 transport, 23 auth, 22 feed/media/draft, 19 comments/feed races, 11 comment actions, 13 post actions, 15 profile/session sync, 12 profile-media/session/author, 15 profile-details, 18 friends, 17 user profile |
+| `npm.cmd test` trong client | **230/230 pass:** 6 media mới, 8 direct-open, 10 realtime, 9 message-send; 4 inbox, 7 search; 8 notifications; 3 profile-posts + 3 post-detail; 7 transport, 23 auth, 22 feed/media/draft, 19 comments/feed races, 11 comment actions, 13 post actions, 15 profile/session sync, 12 profile-media/session/author, 15 profile-details, 18 friends, 17 user profile |
+| `npm.cmd run test:media:integration` 2026-11-05 | Pass API/DB/WebSocket thật, quyền tải/legacy/clear/recall/GROUP removal, concurrent dedup, conflict, PDF/retry, rollback cleanup |
 | `npm.cmd run lint` | Pass |
 | `npm.cmd run build` | Pass |
-| `server: npm.cmd run test:messages:unit` 2026-11-04 | 5/5 pass: 2 text/legacy validation, 3 socket HS256/claims/identity/role/lifetime |
+| `server: npm.cmd run test:messages:unit` 2026-11-05 | 9/9 pass: 4 media validation/storage, 2 text/legacy validation, 3 socket HS256/claims/identity/role/lifetime |
 | `npm.cmd run test:direct:integration` 2026-11-04 | Pass API/DB: 24 reciprocal creates chỉ một DIRECT, exact pair/DTO/active/block, queued create sau block lock, rollback member, giữ metadata/unread, một hint, mất response retry, legacy giữ nguyên; match/open race và SYSTEM rollback. Fixture dating/chat đã dọn |
 | Browser direct-open 2026-11-04 | Hai phiên tạo từ inbox rỗng/Friends, gửi/nhận, profile PRIVATE mở cùng ID giữ draft/reload; mobile thực 390×844 profile/Friends ngược chiều cùng chat, card 335/actions 297px không overflow/warn/error. Self ẩn nút, inactive stale card lỗi giữ nguồn/retry rồi thành công. Đã dọn fixture/khôi phục demo |
 | `npm.cmd run test:realtime:integration` 2026-11-04 | Pass WebSocket thật qua Vite/PostgreSQL: 75 tin tied timestamp catch-up, DIRECT/GROUP/outsider, cursor/dedup/REST race, same-user read/no loop, block/history policy, clear/rebase, member removal, expiry/shared refresh/reconnect/logout/inactive. Fixture đã dọn |
@@ -535,7 +562,7 @@ nội dung/quyền/media/LIKE/comments của hai bài có sẵn.
 
 ### Git và phạm vi
 
-- Nhánh hiện tại: **`codex/frontend-direct-conversations`**, từ `4d47bf1` (frontend realtime), `d01e6cc` (backend realtime), `3f71a81` (frontend send), `556a293` (backend send), `05eb217` (inbox), `fc43e48` (backend inbox), kế thừa `9be14db`, `a767dba`, `0a52542`, `27bc32c`, `f15392a`, `6c6dda4`, `d8bd388`, `440ce88`, `8131c4d`, `d926689`, `e63f20d`, `2390d49` và comments/bố cục
+- Nhánh hiện tại: **`codex/chat-attachments`**, từ `2afc7f9` (frontend DIRECT), `ad58873` (backend DIRECT), `4d47bf1` (frontend realtime), `d01e6cc` (backend realtime), `3f71a81` (frontend send), `556a293` (backend send), `05eb217` (inbox), `fc43e48` (backend inbox), kế thừa `9be14db`, `a767dba`, `0a52542`, `27bc32c`, `f15392a`, `6c6dda4`, `d8bd388`, `440ce88`, `8131c4d`, `d926689`, `e63f20d`, `2390d49` và comments/bố cục
   `bab30d8`, feed `1908776`, auth
   `913c3a0` và setup `f1a0667`.
 - Backend nền của Đức: `DucPM88` tại `fd49bb7`. `main` local vẫn tại `7dfa885`.
@@ -546,8 +573,8 @@ nội dung/quyền/media/LIKE/comments của hai bài có sẵn.
   Friends backend `3738335`, frontend `6c6dda4`; user-profile backend `5dd8274`,
   frontend là commit `feat(frontend): view member profiles and manage relationships`.
   **Chưa push và chưa merge vào main.** Chưa kiểm tra remote mới trong lượt này.
-- Task hiện tại thêm tạo/mở DIRECT từ Friends/Profile, API get-or-create có khóa
-  chung với dating match. Không migration/dependency mới; client lockfile giữ nguyên.
+- Task hiện tại thêm ảnh/PDF chat và tải tệp có quyền truy cập, migration 12 đã áp dụng local.
+  Task DIRECT trước dùng API get-or-create có khóa chung với dating match. Không dependency mới.
   Mốc gửi TEXT trước: backend `556a293`, frontend `3f71a81`. Mốc realtime lưu
   backend `d01e6cc` và frontend `4d47bf1`. Mốc direct-open: backend `ad58873`,
   frontend commit riêng với message `feat(frontend): start direct chats from friends and profiles`;
@@ -595,7 +622,7 @@ nội dung/quyền/media/LIKE/comments của hai bài có sẵn.
   thay đổi từ tab/thiết bị khác cần làm mới. URL ảnh `/uploads` đã biết vẫn công khai.
 - Hẹn hò hiện là trang khung. Tin nhắn đã có hộp thư, lịch sử và gửi TEXT được
   nghiệm thu browser, có nhận realtime/tải bù và mở DIRECT mới từ Friends/Profile.
-  Chưa tạo GROUP từ UI/typing/read-status người nhận/upload/sửa/thu hồi tin. Key gửi giữ RAM, reload mất key chưa xác nhận;
+  Ảnh/PDF đã có code/API tests, UI browser còn chờ. Chưa tạo GROUP từ UI/typing/read-status người nhận/sửa/thu hồi tin. Key gửi giữ RAM, reload mất key chưa xác nhận;
   notification/socket side effects best-effort sau commit, chưa có durable outbox.
   Writer DB ngoài service cần focus/reconnect/Làm mới; JWT stateless và revoke ở
   nơi khác không ngắt socket tức thì trước TTL. Chưa cấu hình multi-node adapter.
@@ -609,7 +636,7 @@ nội dung/quyền/media/LIKE/comments của hai bài có sẵn.
   chống trùng; socket legacy thiếu key không có bảo đảm này. Frontend không tự replay
   thao tác ghi.
 - Quyền bài PRIVATE/FRIENDS được backend kiểm soát trên feed/chi tiết/reaction;
-  file `/uploads` hiện được serve tĩnh công khai. Không coi URL ảnh là tài nguyên
+  ảnh bài viết/hồ sơ trong `/uploads` vẫn được serve tĩnh công khai. Riêng tệp chat local đã chuyển sang API có quyền truy cập. Không coi URL ảnh là tài nguyên
   đã được bảo vệ riêng tư; cần nhóm backend xử lý trước khi dùng ảnh nhạy cảm.
 - Chưa cấu hình production hosting/proxy/cookie/SMTP và chưa làm acceptance test
   toàn hệ thống. `server` có `test:auth:unit`, `test:profile-media:unit` và
@@ -653,6 +680,7 @@ matching-social-network/
 │   │   │   │                         MessageComposer, messageSender, messageDrafts, messageRuntime
 │   │   │   │                         MessageRealtimeProvider, messageRealtime/Context, threadReader, threadViewport, visibleReads
 │   │   │   │                         StartDirectMessageButton, directConversationService/Opener, direct-message.css
+│   │   │   │                         MessageAttachment, messageAttachments, multipart sender và Blob download
 │   │   │   ├── search/               SearchPage, search.css, searchService, searchPeopleStore
 │   │   │   ├── notifications/        Provider/Bell/Page, context, service/store, notifications.css
 │   │   │   ├── home/                 Tổng quan, trang khung, 404
@@ -670,16 +698,17 @@ matching-social-network/
 │   │   │   ├── services/             auth, refreshSession, settings, profileMedia và service khác
 │   │   │   └── helpers/              profileImage.helper.js: validation, decode/crop, owned path
 │   │   ├── friend/                   friend.service.js, friend.helper.js: khóa cặp, đọc quan hệ, lists
-│   │   ├── conversation/             textMessage.service/helper, conversationAccess/Events, directConversation.helper
+│   │   ├── conversation/             textMessage.service/helper, conversationAccess/Events, directConversation.helper, mediaMessage.service/privateAttachments
 │   │   ├── dating/services/          swipe.service: shared DIRECT helper/pair lock, transactional match
 │   │   └── search/services/          search.service.js: user search + stable ID tie-break
-│   ├── database/migrations/          11 migrations, gồm 20260011_message_send_keys.js
+│   ├── database/migrations/          12 migrations, gồm message_send_keys và message_media_fingerprint
 │   ├── database/mock_data/           Script mock riêng của backend
 │   ├── middlewares/                 profileImageUpload.middleware.js và middleware khác
 │   ├── utils/                       fileStorage.js và utility khác
 │   ├── config/, sockets/             socketAuth: access identity/lifetime, message/notification/call handlers
 │   ├── tests/                        token.helper.test.cjs, profileImage.test.cjs, profileDetails.test.cjs, textMessage.test.cjs, socketAuth.test.cjs, backend/stress
-│   └── uploads/                      File runtime, không phải source frontend
+│   ├── private_uploads/messages/     Tệp chat riêng tư, gitignored
+│   └── uploads/                      File runtime, messages legacy chỉ đọc qua API
 ├── docs/
 │   ├── backend_docs/, backend_todo/, DucPM88/
 │   ├── TEST_REPORT_2026_10_29.md
@@ -700,9 +729,8 @@ matching-social-network/
    `FRONTEND_PROFILE_POSTS_AND_DETAIL.md`, `FRONTEND_NOTIFICATIONS.md` và
    `FRONTEND_SEARCH.md`: timeline, chi tiết bài, thông báo và tìm kiếm. Browser đã
    dùng được trong mốc message-send; hộp thư/gửi tin/cuộn/unread đã nghiệm thu.
-   Tin nhắn phần 4 tạo/mở DIRECT đã hoàn thành local. Task tiếp đề xuất: lên plan
-   gửi ảnh/tệp trong chat, kiểm tra API upload/storage/quyền truy cập trước khi nối
-   UI. Tạo nhóm, message requests, typing và Đã xem vẫn là các task riêng.
+   Tin nhắn phần 4 tạo/mở DIRECT đã hoàn thành local. Ảnh/PDF đã triển khai và
+   qua kiểm thử tự động. Tiếp tục nghiệm thu hai phiên desktop/mobile khi bật Browser Use. Tạo nhóm, message requests, typing và Đã xem vẫn là các task riêng.
 3. Có thể kiểm tra lại `/feed` bằng hai bài demo có sẵn; tạo bài mới cho sửa/xóa.
    Fixture PNG ở `client/tests/fixtures/feed-sample.png`; không sửa dữ liệu có sẵn
    để làm fixture. Lỗi mạng/race đã kiểm tra ở unit/integration, chưa cắt mạng thật ở browser.

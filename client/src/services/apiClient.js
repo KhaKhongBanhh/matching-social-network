@@ -19,7 +19,7 @@ export function createApiClient({ baseUrl = '/api', getAccessToken = () => null,
   }
   if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) throw new TypeError('Timeout must be positive')
 
-  async function request(path, { method = 'GET', body, query, headers, signal, auth = false } = {}) {
+  async function request(path, { method = 'GET', body, query, headers, signal, auth = false, responseType = 'json' } = {}) {
     // Disallow absolute paths/URLs escaping the configured API origin.
     const decodedPath = decodeURIComponent(path)
     if (!/^\/(?!\/)/.test(decodedPath) || decodedPath.includes('..') || decodedPath.includes('\\') || decodedPath.includes('#')) {
@@ -51,6 +51,7 @@ export function createApiClient({ baseUrl = '/api', getAccessToken = () => null,
         method, headers: requestHeaders, credentials: 'include', signal: controller.signal,
         body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
       })
+      if (response.ok && responseType === 'blob') return await response.blob()
       const text = await response.text()
       let payload = null
       if (text) {

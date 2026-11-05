@@ -2,7 +2,7 @@ import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useSyncExterna
 import { Link, useParams } from 'react-router-dom'
 import Avatar from '../../components/ui/Avatar.jsx'
 import Button from '../../components/ui/Button.jsx'
-import { resolveMediaUrl } from '../../services/mediaUrl.js'
+import MessageAttachment from './MessageAttachment.jsx'
 import { useAuth } from '../auth/useAuth.js'
 import { createInboxReader } from './inboxReader.js'
 import { createMessageService, messagePath } from './messageService.js'
@@ -66,13 +66,11 @@ function Inbox({ service, viewerId }) {
     {state.next !== null && <Button variant="secondary" onClick={reader.more} disabled={state.loadingMore || state.syncing}>Tải thêm hội thoại</Button>}
   </section>
 }
-function Bubble({ message, own }) {
+function Bubble({ message, own, service, conversationId }) {
   return <li className={own ? 'mine' : ''} data-message-id={message.message_id}>
     <small>{own ? 'Bạn' : message.sender?.full_name || 'Thành viên'}</small><p>{preview(message)}</p>
-    {!message.is_deleted && message.attachments.map(file => {
-      const url = resolveMediaUrl(file.url, import.meta.env.VITE_API_BASE_URL || '/api')
-      return url && <a key={file.attachment_id} href={url} target="_blank" rel="noopener noreferrer">{file.file_name || 'Mở tệp đính kèm'}</a>
-    })}<time dateTime={message.created_at}>{time(message.created_at)}</time>
+    {!message.is_deleted && message.attachments.map(file => <MessageAttachment key={file.attachment_id}
+      file={file} service={service} conversationId={conversationId} />)}<time dateTime={message.created_at}>{time(message.created_at)}</time>
   </li>
 }
 function Thread({ service, id, viewerId }) {
@@ -128,7 +126,7 @@ function Thread({ service, id, viewerId }) {
       {readState.error && <div role="alert"><p>{readState.error}</p><Button variant="secondary" onClick={reads.retry}>Thử xác nhận đã đọc</Button></div>}
       <div className="thread-scroll" ref={viewport} role="region" aria-label="Lịch sử tin nhắn" tabIndex={0}
         onScroll={event => scroll.capture(event.currentTarget)}>
-        {state.items.length ? <ol className="thread-messages">{state.items.map(message => <Bubble key={message.message_id} message={message} own={message.sender_id === viewerId} />)}</ol> : <p>Hội thoại chưa có tin nhắn.</p>}
+        {state.items.length ? <ol className="thread-messages">{state.items.map(message => <Bubble service={service} conversationId={id} key={message.message_id} message={message} own={message.sender_id === viewerId} />)}</ol> : <p>Hội thoại chưa có tin nhắn.</p>}
       </div>
       {scrollState.newCount > 0 && <Button variant="secondary" onClick={() => scroll.latest(viewport.current)}>{scrollState.newCount} tin mới · Xem tin mới</Button>}
       <MessageComposer service={service} id={id} viewerId={viewerId} disabled={state.loadingMore}

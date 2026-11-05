@@ -1,4 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useSyncExternalStore } from 'react'
+import { validateAttachments } from './messageAttachments.js'
+import { SelectedAttachment } from './MessageAttachment.jsx'
 import Button from '../../components/ui/Button.jsx'
 import { messageDrafts } from './messageRuntime.js'
 import { createMessageSender, shouldSendOnEnter, textLength } from './messageSender.js'
@@ -27,8 +29,23 @@ export default function MessageComposer({ service, id, viewerId, disabled, onCon
       aria-describedby={`${label}-help${state.error ? ` ${label}-error` : ''}`}
       onChange={event => draft.set({ content: event.target.value, error: null, notice: null })}
       onKeyDown={event => { if (shouldSendOnEnter(event)) { event.preventDefault(); if (!state.pending) event.currentTarget.form.requestSubmit() } }} />
+    <label className="message-file-picker">Đính kèm ảnh hoặc PDF
+      <input type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf"
+        disabled={disabled || busy || Boolean(state.pending)} onChange={event => {
+          const files = [...(state.files || []), ...event.target.files]
+          const error = validateAttachments(files)
+          draft.set(error ? { error } : { files, error: null, notice: null })
+          event.target.value = ''
+        }} />
+    </label>
+    <small>Tối đa 5 tệp, mỗi tệp 10 MiB.</small>
+    <ul className="selected-attachments">{(state.files || []).map((file, index) => <li key={index}>
+      <SelectedAttachment file={file} />
+      <Button variant="secondary" disabled={disabled || busy || Boolean(state.pending)}
+        onClick={() => draft.set({ files: state.files.filter((_, position) => position !== index), error: null })}>Gỡ {file.name}</Button>
+    </li>)}</ul>
     <div className="message-composer-actions"><small id={`${label}-help`}>Enter để gửi · Shift+Enter xuống dòng · {textLength(state.content.trim()).toLocaleString('vi-VN')} / 5.000</small>
-      {!state.pending && <Button type="submit" disabled={disabled || busy || !state.content.trim() || textLength(state.content.trim()) > 5000}>Gửi tin nhắn</Button>}
+      {!state.pending && <Button type="submit" disabled={disabled || busy || (!state.content.trim() && !state.files?.length) || textLength(state.content.trim()) > 5000}>Gửi tin nhắn</Button>}
       {busy && <span role="status">{state.phase === 'sending' ? 'Đang gửi…' : 'Đang kiểm tra…'}</span>}
     </div>
     {state.error && <div className="feed-error" role="alert" id={`${label}-error`}><p>{state.error}</p></div>}

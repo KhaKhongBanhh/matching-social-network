@@ -65,3 +65,5 @@ cuộn. Người nhận cần Làm mới/mở lại để thấy tin mới trong
 Mất mạng và composition được mô phỏng ở unit/integration; chưa cắt mạng hoặc
 dùng bộ gõ IME thật trong browser. Chưa có nhận realtime, tạo cuộc chat, typing,
 read receipts của người nhận, gửi ảnh/tệp, sửa/thu hồi hoặc tìm kiếm tin nhắn.
+
+Ảnh/PDF trong chat và tải tệp có quyền truy cập được mô tả tại [FRONTEND_MESSAGE_ATTACHMENTS.md](FRONTEND_MESSAGE_ATTACHMENTS.md).

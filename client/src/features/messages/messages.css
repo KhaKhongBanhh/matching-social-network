@@ -21,3 +21,16 @@
 .message-connection { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-block: 12px; color: var(--muted); font-size: 13px; }
 .message-connection p { margin: 0 0 8px; }
 @media (max-width: 600px) { .inbox-list li > a { flex-wrap: wrap; } .inbox-meta { width: 100%; display: flex; justify-content: space-between; } .thread-scroll { padding: 10px; } }
+
+.message-file-picker { display: grid; gap: .4rem; }
+.message-file-picker input { max-width: 100%; }
+.selected-attachments { list-style: none; padding: 0; display: grid; gap: .5rem; }
+.selected-attachments li { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
+.selected-file { display: flex; align-items: center; gap: .5rem; overflow-wrap: anywhere; min-width: 0; }
+.selected-file img { width: 64px; height: 64px; object-fit: cover; border-radius: .5rem; }
+.message-attachment { display: grid; gap: .5rem; max-width: 100%; overflow-wrap: anywhere; margin-block: .5rem; }
+.message-attachment img { width: 240px; height: 180px; max-width: 100%; object-fit: contain; border-radius: .5rem; }
+
+.message-attachment--image { min-height: 236px; align-content: start; }
+.message-attachment a { overflow-wrap: anywhere; }
+.selected-attachments button { max-width: 100%; overflow-wrap: anywhere; white-space: normal; }

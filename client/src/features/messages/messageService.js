@@ -19,10 +19,15 @@ export function createMessageService(api) {
   function ownMessage(data, id, userId, pending) {
     validateMessage(data)
     if (data.conversation_id !== id || data.sender_id !== userId || data.client_message_id !== pending.key ||
-      data.content !== pending.content || data.type !== 'TEXT' || data.is_deleted) throw invalid()
+      (data.content || '') !== pending.content || data.is_deleted ||
+      (pending.files?.length ? !['IMAGE', 'FILE', 'VIDEO'].includes(data.type) || data.attachments.length !== pending.files.length : data.type !== 'TEXT')) throw invalid()
     return data
   }
   return {
+    async attachment(id, attachmentId, signal) {
+      if (!validProfileId(id) || !validProfileId(attachmentId)) throw invalid()
+      return get(`/${encodeURIComponent(id)}/attachments/${encodeURIComponent(attachmentId)}`, { signal, responseType: 'blob' })
+    },
     async newer(id, after, signal) {
       const result = await get(`/${encodeURIComponent(id)}/messages`, { query: { sync: '1', after, limit: 30 }, signal })
       if (!Array.isArray(result?.data) || typeof result.meta?.has_more !== 'boolean') throw invalid()
@@ -32,8 +37,15 @@ export function createMessageService(api) {
       return { items, after: next, more: result.meta.has_more }
     },
     async send(id, userId, pending, signal) {
-      const { data } = await get(`/${encodeURIComponent(id)}/messages`, { method: 'POST',
-        body: { content: pending.content, client_message_id: pending.key }, signal })
+      let body = { content: pending.content, client_message_id: pending.key }
+      const media = Boolean(pending.files?.length)
+      if (media) {
+        body = new FormData()
+        body.append('content', pending.content)
+        body.append('client_message_id', pending.key)
+        pending.files.forEach(file => body.append('files', file, file.name))
+      }
+      const { data } = await get(`/${encodeURIComponent(id)}/messages${media ? '/media' : ''}`, { method: 'POST', body, signal })
       return ownMessage(data, id, userId, pending)
     },
     async lookup(id, userId, pending, signal) {
