@@ -1,6 +1,6 @@
 # PROJECT STATUS — Matching Social Network
 
-Cập nhật **2026-11-05**. Môi trường local đã dựng lại theo dữ liệu mẫu của nhóm trên volume PostgreSQL mới riêng; đủ 14 migration/9 schema, frontend/backend/realtime hoạt động. Browser Use đã đăng nhập, xem feed và inbox thành công. Nghiệm thu UI chi tiết các task trước vẫn còn.
+Cập nhật **2026-11-05**. Đã thiết kế lại Tin nhắn theo hướng Instagram Direct do người dùng duyệt: thanh điều hướng gọn, danh sách hội thoại và khung chat đồng thời trên desktop; mobile tách danh sách/chat. Browser đã kiểm tra giao diện mới; 249 tests, lint/build và hai integration hồi quy pass. DB mẫu trên volume riêng vẫn hoạt động; nghiệm thu chi tiết các feature trước còn giới hạn như bên dưới.
 Đây là trạng thái workspace local, không phải xác nhận code đã được đẩy lên GitHub.
 
 ## Môi trường đã dựng lại 2026-11-05
@@ -76,7 +76,49 @@ kết bạn, nhắn tin và tìm người phù hợp. Tên giao diện tạm là
 | AI thử nghiệm riêng | Python, pandas/NumPy, scikit-learn, XGBoost; artifacts/report trong ml/, chưa nối backend |
 | Kiểm tra frontend | ESLint, Node test runner, Vite production build, HTTP integration, Chrome/in-app browser desktop và mobile |
 
-## Mốc hiện tại — đổi tên và rời nhóm
+## Mốc hiện tại — giao diện Tin nhắn theo hướng Instagram Direct
+
+Người dùng đã duyệt bố cục rồi yêu cầu triển khai. Nhánh local
+`codex/instagram-direct-ui` kế thừa `c88165d` trên group-management. Desktop có
+rail điều hướng 80px, danh sách hội thoại và khung chat song song; màn hình chưa
+chọn hội thoại có CTA sang Tìm người. Danh sách có avatar, preview/thời gian gọn,
+chấm chưa đọc, trạng thái đang chọn, tìm theo tên trong các hội thoại đã tải và
+lọc Chưa đọc; giữ nút tải thêm/sync/retry. Search này không phải API tìm toàn bộ
+lịch sử/hội thoại. Nút Soạn tin dẫn đến luồng bạn bè/Tìm người hiện có.
+
+Chat có header avatar/tên, bong bóng tím cho tin mình gửi, avatar người gửi,
+nhãn Đã xem, SYSTEM căn giữa, thanh nhập bo tròn tự tăng chiều cao (tối đa 120px),
+emoji hoạt động và nút chọn ảnh/PDF. Giữ giới hạn tệp/Unicode, pending/check/retry,
+RAM draft, typing, receipts, scroll anchor và lịch sử từ service hiện có. Thông tin
+hội thoại mở bảng bên phải; thành viên/đổi tên/rời nhóm dùng GroupManagement cũ.
+Escape trong dialog rời nhóm chỉ đóng dialog, không đóng cả bảng thông tin;
+Escape của bảng thông tin và emoji trả focus về nút/ô nhập phù hợp. Không thêm
+nút gọi thoại/video khi chưa có chức năng.
+
+Ở <=760px, inbox dùng thanh điều hướng dưới; mở hội thoại hiển thị riêng chat
+với nút quay lại, không có topbar/footer chiếm chỗ. AppLayout chỉ thu gọn bố cục
+khi ở /messages; các trang khác giữ bố cục chung. Thay đổi nằm ở AppLayout.jsx,
+Icon.jsx và features/messages/{MessagesPage.jsx,MessageComposer.jsx,messages.css}.
+Không sửa backend/schema/migration/dependency hay dữ liệu AI/CSV.
+
+Kiểm tra lại: 249/249 client tests, ESLint, Vite production build và git diff
+--check pass. test:messages:integration và test:group-management:integration pass
+trên API/DB/socket local, dọn fixture của từng script. Browser với DB mẫu:
+1440×900/1024×768, 390×844/320×740 không tràn ngang, composer đúng đáy viewport;
+inbox tìm Hoa/lọc chưa đọc, mở DIRECT/GROUP, hiển thị Đã xem, xem thành viên,
+đóng bảng/Escape, chèn emoji/clear draft, chọn preview và gỡ PNG, mở form tạo nhóm
+pass. Thử mở dialog Rời nhóm và Escape xác nhận bảng thông tin còn mở, không thực
+hiện rời/đổi tên nhóm mẫu. Không phát hiện console warn/error trong lượt kiểm tra.
+Ảnh nghiệm thu trong visualization session: instagram-direct-desktop.png và
+instagram-direct-mobile.png. Đã reset viewport và giữ tab cho người dùng.
+
+Giới hạn nghiệm thu: lượt UI này không gửi tin/tệp mới, không chạy hai phiên để
+xác minh lại typing/nhận tin, chưa kiểm tra bàn phím ảo thiết bị thật. Các hành vi
+backend này có kiểm thử hồi quy; checklist browser đầy đủ của các mốc trước vẫn
+còn. Đã lưu thay đổi bằng commit local với message
+`feat(frontend): redesign messaging with a direct inbox layout`; chưa push/merge/deploy.
+
+## Mốc trước — đổi tên và rời nhóm
 
 Nhánh `codex/group-management` từ `332cbf5`. Trong Thành viên nhóm có ADMIN đổi
 tên với Lưu/Hủy, thành viên rời nhóm qua dialog xác nhận. ADMIN cuối phải chuyển
@@ -203,6 +245,13 @@ Chưa có screenshot mới. Chi tiết `client/docs/FRONTEND_MESSAGE_ATTACHMENTS
 ## 2. Chức năng đã hoàn thành (Done)
 
 Các mục dưới đây đã được kiểm tra trong quá trình phát triển frontend local:
+
+- **Giao diện Tin nhắn theo hướng Instagram Direct (2026-11-05).** Desktop có
+  rail/inbox/chat song song, mobile chuyển riêng danh sách/chat; tìm tên/lọc chưa
+  đọc, bong bóng tím, composer gọn/emoji/tệp và bảng thông tin hội thoại. Giữ các
+  service và luồng xác nhận gửi/quản lý nhóm hiện có. Browser bốn viewport,
+  249 tests, lint/build và hồi quy gửi tin/quản lý nhóm pass; giới hạn UI được ghi
+  rõ ở mốc hiện tại phía trên.
 
 - **Tin nhắn phần 4 — bắt đầu chat cá nhân.** Nút Nhắn tin trên thẻ Bạn bè/lời
   mời/Tìm người và hồ sơ thành viên; inbox rỗng có link sang Tìm người. Chỉ điều
@@ -338,6 +387,10 @@ Mốc frontend này kiểm tra lại auth/feed liên quan; chưa xác nhận l�
 của các module khác hoặc triển khai đầy đủ giao diện cho chúng.
 
 ## 3. Trạng thái hiện tại
+
+**Hiện tại — thiết kế Tin nhắn.** Đã triển khai và kiểm tra giao diện mới theo
+phê duyệt của người dùng; xem mốc hiện tại phía trên. Môi trường DB mới theo seed
+nhóm đang hoạt động. Các đoạn bên dưới giữ lịch sử từng mốc, không phải task mới.
 
 **Mốc trước — hộp thư.** Nhánh `codex/frontend-message-inbox` kế thừa `9be14db`.
 React hiển thị `/messages` và `/messages/:conversationId` qua route bảo vệ,
@@ -672,6 +725,8 @@ Logout → xác nhận account/sid cookie → thu hồi row hiện tại → com
 | `npm.cmd run test:receipts:integration` 2026-11-05 | Pass DIRECT/GROUP, concurrent ACK, quyền batch, active/block/clear/recall, current readers, reconnect khôi phục receipt |
 | `npm.cmd run test:typing:integration` 2026-11-05 | Pass WebSocket thật DIRECT/GROUP, multi-tab/throttle/TTL/disconnect, quyền block/member/active và không replay offline |
 | `npm.cmd run test:group-management:integration` 2026-11-05 | Pass rename/leave/transfer, concurrent admins/send, lost responses, rollback, last member retention, REST/socket revocation |
+| Browser thiết kế Direct inbox 2026-11-05 | Pass tìm tên/lọc chưa đọc, DIRECT/GROUP, thông tin/thành viên, emoji, chọn/gỡ PNG, form tạo nhóm, Escape dialog; 1440×900/1024×768/390×844/320×740 không overflow. Không gửi tin/tệp mới hoặc thử hai phiên trong lượt UI này |
+| Hồi quy sau thiết kế Direct inbox 2026-11-05 | 249 client tests, test:messages:integration, test:group-management:integration pass; fixture scripts đã dọn |
 | `npm.cmd run lint` | Pass |
 | `npm.cmd run build` | Pass |
 | `server: npm.cmd run test:messages:unit` 2026-11-05 | 9/9 pass: 4 media validation/storage, 2 text/legacy validation, 3 socket HS256/claims/identity/role/lifetime |
@@ -723,7 +778,7 @@ nội dung/quyền/media/LIKE/comments của hai bài có sẵn.
 
 ### Git và phạm vi
 
-- Nhánh hiện tại: **`codex/group-management`**, từ `332cbf5` (frontend typing), `d6abd6c` (backend typing), `c44de47` (frontend read-status), `918e3bc` (backend read-status), `7fbdd2a` (frontend group), `1c1e428` (backend group), `a9de388` (frontend attachments), `26b5bb4` (backend attachments), `2afc7f9` (frontend DIRECT), `ad58873` (backend DIRECT), `4d47bf1` (frontend realtime), `d01e6cc` (backend realtime), `3f71a81` (frontend send), `556a293` (backend send), `05eb217` (inbox), `fc43e48` (backend inbox), kế thừa `9be14db`, `a767dba`, `0a52542`, `27bc32c`, `f15392a`, `6c6dda4`, `d8bd388`, `440ce88`, `8131c4d`, `d926689`, `e63f20d`, `2390d49` và comments/bố cục
+- Nhánh hiện tại: **`codex/instagram-direct-ui`** từ `c88165d` (môi trường local); kế thừa `codex/group-management`, từ `332cbf5` (frontend typing), `d6abd6c` (backend typing), `c44de47` (frontend read-status), `918e3bc` (backend read-status), `7fbdd2a` (frontend group), `1c1e428` (backend group), `a9de388` (frontend attachments), `26b5bb4` (backend attachments), `2afc7f9` (frontend DIRECT), `ad58873` (backend DIRECT), `4d47bf1` (frontend realtime), `d01e6cc` (backend realtime), `3f71a81` (frontend send), `556a293` (backend send), `05eb217` (inbox), `fc43e48` (backend inbox), kế thừa `9be14db`, `a767dba`, `0a52542`, `27bc32c`, `f15392a`, `6c6dda4`, `d8bd388`, `440ce88`, `8131c4d`, `d926689`, `e63f20d`, `2390d49` và comments/bố cục
   `bab30d8`, feed `1908776`, auth
   `913c3a0` và setup `f1a0667`.
 - Backend nền của Đức: `DucPM88` tại `fd49bb7`. `main` local vẫn tại `7dfa885`.
@@ -734,7 +789,7 @@ nội dung/quyền/media/LIKE/comments của hai bài có sẵn.
   Friends backend `3738335`, frontend `6c6dda4`; user-profile backend `5dd8274`,
   frontend là commit `feat(frontend): view member profiles and manage relationships`.
   **Chưa push và chưa merge vào main.** Chưa kiểm tra remote mới trong lượt này.
-- Task hiện tại thêm đổi tên/rời nhóm, chuyển ADMIN cuối và thu hồi room legacy; không migration/dependency mới.
+- Task hiện tại thiết kế lại giao diện inbox/chat theo hướng Instagram Direct; chỉ frontend và PROJECT_STATUS, không migration/dependency mới. Mốc trước thêm đổi tên/rời nhóm, chuyển ADMIN cuối và thu hồi room legacy.
   Task Đang nhập trước đã có lease/TTL.
   Task Đã xem trước có unique receipts và migration 14 đã áp dụng local.
   Tạo nhóm trước đó có mã tạo chống trùng và migration 13.
@@ -891,21 +946,25 @@ matching-social-network/
 
 ## 5. Các bước tiếp theo (Next Steps)
 
-1. **Review bản sửa auth với nhóm backend:** đọc `AUTH_REFRESH_TOKEN_FIX.md`, xác
+1. **Người dùng duyệt giao diện Tin nhắn vừa triển khai** ở /messages (ảnh desktop/mobile
+   đã lưu). Sau đó tiếp tục nghiệm thu bằng hai tài khoản: gửi/nhận text và ảnh/PDF,
+   typing/Đã xem/scroll và thao tác ADMIN/leave đầy đủ trên bố cục mới. Chưa triển
+   khai Message requests theo chỉ dẫn hoãn trước đó.
+2. **Review bản sửa auth với nhóm backend:** đọc `AUTH_REFRESH_TOKEN_FIX.md`, xác
    nhận rollout cookie cũ cần re-login, strict replay và access JWT TTL. Bản sửa đã
    pass local; chưa push/merge/deploy. Không có migration/reset token cần chạy.
-2. Tiếp tục nghiệm thu desktop/mobile các task trước theo checklist
+3. Tiếp tục nghiệm thu desktop/mobile các task trước theo checklist
    `FRONTEND_PROFILE_POSTS_AND_DETAIL.md`, `FRONTEND_NOTIFICATIONS.md` và
    `FRONTEND_SEARCH.md`: timeline, chi tiết bài, thông báo và tìm kiếm. Browser đã
    dùng được trong mốc message-send; hộp thư/gửi tin/cuộn/unread đã nghiệm thu.
    Tin nhắn phần 4 tạo/mở DIRECT đã hoàn thành local. Ảnh/PDF đã triển khai và
-   qua kiểm thử tự động. Tiếp tục nghiệm thu hai phiên desktop/mobile khi bật Browser Use. Tạo nhóm đã có code/API tests, cần nghiệm thu browser. Đã xem đã triển khai và qua integration, cần nghiệm thu browser. Message requests hoãn theo yêu cầu. Typing và đổi tên/rời nhóm đã có code/integration, cần nghiệm thu browser.
-3. Có thể kiểm tra lại `/feed` bằng hai bài demo có sẵn; tạo bài mới cho sửa/xóa.
+   qua kiểm thử tự động. Browser Use đã bật; tiếp tục nghiệm thu hai phiên trên bố cục mới. Tạo nhóm đã có code/API tests, cần nghiệm thu browser. Đã xem đã triển khai và qua integration, cần nghiệm thu browser. Message requests hoãn theo yêu cầu. Typing và đổi tên/rời nhóm đã có code/integration, cần nghiệm thu browser.
+4. Có thể kiểm tra lại `/feed` bằng hai bài demo có sẵn; tạo bài mới cho sửa/xóa.
    Fixture PNG ở `client/tests/fixtures/feed-sample.png`; không sửa dữ liệu có sẵn
    để làm fixture. Lỗi mạng/race đã kiểm tra ở unit/integration, chưa cắt mạng thật ở browser.
-4. Trước production, review dependency advisories và cách phục vụ ảnh công khai/
+5. Trước production, review dependency advisories và cách phục vụ ảnh công khai/
    lưu trữ/dọn orphan với nhóm backend; chưa có thay đổi hosting hoặc nâng cấp tự động.
-5. Khi muốn đưa code lên nhóm: review user-profile so với `6c6dda4` (hợp đồng ở
+6. Khi muốn đưa code lên nhóm: review user-profile so với `6c6dda4` (hợp đồng ở
    `USER_PROFILE_VIEW_API.md`), friends so với `d8bd388` (backend lock/read
    contract ở `FRIEND_ACTIONS_FIX.md`), profile-details so với `440ce88`,
    profile-media so với `8131c4d` và
