@@ -1,20 +1,15 @@
 const { Op } = require('sequelize');
 const { models, sequelize } = require('../../../utils/modelRegistry');
 const ApiError = require('../../../utils/ApiError');
-const { saveFiles } = require('../../../utils/fileStorage');
 const {
   requireMembership,
   formatMessage,
-  populateMessage,
-  determineMessageType,
 } = require('../helpers/conversation.helper');
-const { isBlockedEither, USER_BASIC_ATTRIBUTES } = require('../../friend/helpers/friend.helper');
+const { USER_BASIC_ATTRIBUTES } = require('../../friend/helpers/friend.helper');
 const { withAccess } = require('../helpers/conversationAccess');
-const { notifyConversation } = require('../helpers/conversationEvents');
 
 const {
-  Conversation, ConversationMember, Message, MessageAttachment,
-  MessageReadReceipt, User,
+  ConversationMember, Message, MessageAttachment, User,
 } = models;
 
 class MessageService {
@@ -92,119 +87,12 @@ class MessageService {
    * Gửi media message qua REST API
    * POST /api/v1/conversations/:id/messages/media
    */
-  static async sendMediaMessage(conversationId, userId, { content }, files) {
-    await requireMembership(conversationId, userId);
-
-    if (!files || !files.length) {
-      throw ApiError.badRequest('Cần ít nhất 1 file đính kèm');
-    }
-
-    // Kiểm tra block cho DIRECT conversation
-    const conversation = await Conversation.findByPk(conversationId);
-    if (conversation && conversation.type === 'DIRECT') {
-      const members = await ConversationMember.findAll({
-        where: { conversation_id: conversationId },
-        attributes: ['user_id'],
-        raw: true,
-      });
-      const otherUser = members.find((m) => m.user_id !== userId);
-      if (otherUser) {
-        const blocked = await isBlockedEither(userId, otherUser.user_id);
-        if (blocked) {
-          throw ApiError.forbidden('Không thể gửi tin nhắn cho người dùng này');
-        }
-      }
-    }
-
-    // Upload files
-    const savedFiles = await saveFiles(files, 'messages');
-    const messageType = determineMessageType(files);
-
-    const transaction = await sequelize.transaction();
-    try {
-      const message = await Message.create({
-        conversation_id: conversationId,
-        sender_id: userId,
-        content: content || null,
-        type: messageType,
-      }, { transaction });
-
-      const attachments = savedFiles.map((file, index) => ({
-        message_id: message.message_id,
-        url: file.url,
-        file_name: files[index].originalname,
-        file_size: files[index].size,
-        mime_type: files[index].mimetype,
-      }));
-
-      await MessageAttachment.bulkCreate(attachments, { transaction });
-
-      // Cập nhật updated_at conversation
-      conversation.changed('updatedAt', true);
-      await conversation.save({ fields: ['updatedAt'], transaction });
-
-      await transaction.commit();
-      await notifyConversation(conversationId);
-
-      // Populate full message
-      const fullMessage = await populateMessage(message.message_id);
-
-      // Emit qua Socket.IO
-      try {
-        const { getIO } = require('../../../sockets');
-        getIO().to(`conversation:${conversationId}`).emit('new_message', formatMessage(fullMessage));
-      } catch (e) {
-        // Socket chưa sẵn sàng
-      }
-
-      return formatMessage(fullMessage);
-    } catch (error) {
-      if (!transaction.finished) await transaction.rollback();
-      throw error;
-    }
+  static async sendMediaMessage(conversationId, userId, body, files) {
+    return require('./mediaMessage.service').send(conversationId, userId, body, files);
   }
 
-  /**
-   * Lấy danh sách media trong conversation
-   * GET /api/v1/conversations/:id/media?page=1&limit=20
-   */
-  static async getMedia(conversationId, userId, { page, limit, offset }) {
-    await requireMembership(conversationId, userId);
-
-    const { count, rows } = await MessageAttachment.findAndCountAll({
-      include: [{
-        model: Message,
-        as: 'message',
-        attributes: [],
-        where: { conversation_id: conversationId },
-      }],
-      order: [['created_at', 'DESC']],
-      limit,
-      offset,
-    });
-
-    const items = rows.map((a) => ({
-      attachment_id: a.attachment_id,
-      url: a.url,
-      file_name: a.file_name,
-      file_size: a.file_size,
-      mime_type: a.mime_type,
-      created_at: a.createdAt,
-    }));
-
-    const totalPages = Math.ceil(count / limit);
-    return {
-      items,
-      meta: {
-        current_page: page,
-        per_page: limit,
-        total_items: count,
-        total_pages: totalPages,
-        has_next: page < totalPages,
-        has_prev: page > 1,
-      },
-    };
+  static async getMedia(conversationId, userId, pagination) {
+    return require('./mediaMessage.service').list(conversationId, userId, pagination);
   }
 }
-
 module.exports = MessageService;

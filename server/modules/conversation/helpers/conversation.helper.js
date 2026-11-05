@@ -114,7 +114,7 @@ const formatMessage = (message) => {
     } : null,
     attachments: (message.is_deleted ? [] : message.attachments || []).map((a) => ({
       attachment_id: a.attachment_id,
-      url: a.url,
+      url: require('./privateAttachments').attachmentUrl(message.conversation_id, a.attachment_id),
       file_name: a.file_name,
       file_size: a.file_size,
       mime_type: a.mime_type,

@@ -4,10 +4,9 @@ const conversationController = require('../controllers/conversation.controller')
 const callController = require('../controllers/call.controller');
 const { authenticate } = require('../../../middlewares/auth.middleware');
 const validate = require('../../../middlewares/validate.middleware');
-const upload = require('../../../middlewares/upload.middleware');
+const upload = require('../../../middlewares/messageUpload.middleware');
 const {
   createConversationValidator,
-  sendMediaValidator,
   createCallValidator,
   paginationValidator,
   cursorPaginationValidator,
@@ -30,13 +29,14 @@ router.delete('/:id/reject', conversationController.rejectMessageRequest);
 router.get('/:id/messages', cursorPaginationValidator, validate, conversationController.getMessages);
 router.post('/:id/messages', conversationController.sendTextMessage);
 router.get('/:id/messages/by-client-id/:clientId', conversationController.lookupTextMessage);
-router.post('/:id/messages/media', upload.array('files', 5), sendMediaValidator, validate, conversationController.sendMediaMessage);
+router.post('/:id/messages/media', upload, conversationController.sendMediaMessage);
 
 // ----- Read & Clear -----
 router.post('/:id/read', conversationController.markAsRead);
 router.delete('/:id/messages', conversationController.clearChat);
 
 // ----- Media -----
+router.get('/:id/attachments/:attachmentId', conversationController.downloadAttachment);
 router.get('/:id/media', paginationValidator, validate, conversationController.getMedia);
 
 // ----- Calls -----

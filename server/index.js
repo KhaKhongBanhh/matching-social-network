@@ -29,6 +29,14 @@ app.use(cookieParser());                   // Parse cookies
 
 // ===== STATIC FILES (media upload: post, story) =====
 app.use('/uploads', (req, res, next) => {
+  // Legacy chat files are available only through the authenticated attachment API.
+  let requested;
+  try { requested = require('node:path').posix.normalize(decodeURIComponent(req.path).replace(/\\/g, '/')); }
+  catch { return res.sendStatus(404); }
+  if (requested.split('/').filter(Boolean)[0]?.replace(/[. ]+$/, '').toLowerCase() === 'messages') {
+    res.setHeader('Cache-Control', 'no-store');
+    return res.sendStatus(404);
+  }
   // Cho phép client khác origin (Vite dev server) hiển thị ảnh/video
   res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
   next();

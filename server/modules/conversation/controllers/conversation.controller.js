@@ -100,6 +100,7 @@ const lookupTextMessage = asyncHandler(async (req, res) => {
 
 /** Gửi tệp đính kèm qua REST; giữ contract hiện có. */
 const sendMediaMessage = asyncHandler(async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
   const data = await MessageService.sendMediaMessage(
     req.params.id,
     req.user.userId,
@@ -132,6 +133,7 @@ const clearChat = asyncHandler(async (req, res) => {
  * GET /api/v1/conversations/:id/media?page=1&limit=20
  */
 const getMedia = asyncHandler(async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
   const { items, meta } = await MessageService.getMedia(
     req.params.id,
     req.user.userId,
@@ -140,7 +142,19 @@ const getMedia = asyncHandler(async (req, res) => {
   return ApiResponse.success(res, 200, 'Success', items, meta);
 });
 
+const downloadAttachment = asyncHandler(async (req, res, next) => {
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  const file = await require('../services/mediaMessage.service').download(req.params.id, req.user.userId, req.params.attachmentId);
+  res.attachment(file.name || 'tep-dinh-kem');
+  res.type(file.mime || 'application/octet-stream');
+  return res.sendFile(file.path, { cacheControl: false, lastModified: false, acceptRanges: false }, error => {
+    if (error && !res.headersSent) next(require('../../../utils/ApiError').notFound('Tệp không khả dụng'));
+  });
+});
+
 module.exports = {
+  downloadAttachment,
   createConversation,
   getConversations,
   getMessageRequests,

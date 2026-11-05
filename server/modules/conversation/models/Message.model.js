@@ -19,6 +19,7 @@ module.exports = (sequelize) => {
       type: DataTypes.STRING(36),
       allowNull: true,
     },
+    media_fingerprint: { type: DataTypes.STRING(64), allowNull: true },
     content: {
       type: DataTypes.TEXT,
       allowNull: true,
