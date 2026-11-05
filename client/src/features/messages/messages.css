@@ -34,3 +34,11 @@
 .message-attachment--image { min-height: 236px; align-content: start; }
 .message-attachment a { overflow-wrap: anywhere; }
 .selected-attachments button { max-width: 100%; overflow-wrap: anywhere; white-space: normal; }
+
+.group-create form { display: grid; gap: .75rem; margin-block: 1rem; }
+.group-create input:not([type="checkbox"]) { width: 100%; min-width: 0; padding: .7rem; border: 1px solid #cbd5e1; border-radius: .5rem; }
+.group-selected, .group-candidates { list-style: none; padding: 0; display: grid; gap: .75rem; }
+.group-selected li, .group-candidates li, .group-pagination { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; overflow-wrap: anywhere; }
+.group-selected button { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.group-candidates label { display: flex; align-items: center; gap: .5rem; }
+.group-members { padding-block: .75rem; overflow-wrap: anywhere; }

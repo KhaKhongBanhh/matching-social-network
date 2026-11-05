@@ -11,6 +11,8 @@ import FeedPage from '../features/feed/FeedPage.jsx'
 import PostDetailPage from '../features/feed/PostDetailPage.jsx'
 import NotificationsPage from '../features/notifications/NotificationsPage.jsx'
 import SearchPage from '../features/search/SearchPage.jsx'
+import { lazy, Suspense } from 'react'
+const CreateGroupPage = lazy(() => import('../features/messages/CreateGroupPage.jsx'))
 import MessagesPage from '../features/messages/MessagesPage.jsx'
 import FriendsPage from '../features/friends/FriendsPage.jsx'
 import UserProfilePage from '../features/profile/UserProfilePage.jsx'
@@ -34,6 +36,7 @@ export default function AppRoutes() {
           <Route path="notifications" element={<NotificationsPage />} />
           <Route path="search" element={<SearchPage />} />
           <Route path="messages" element={<MessagesPage />} />
+          <Route path="messages/new" element={<Suspense fallback={<p role="status">Đang tải trang tạo nhóm…</p>}><CreateGroupPage /></Suspense>} />
           <Route path="messages/:conversationId" element={<MessagesPage />} />
           <Route path="posts/:postId" element={<PostDetailPage />} />
           <Route path="friends" element={<FriendsPage />} />

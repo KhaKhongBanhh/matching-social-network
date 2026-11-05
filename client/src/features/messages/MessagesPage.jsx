@@ -51,7 +51,7 @@ function Inbox({ service, viewerId }) {
   const reader = useMemo(() => createInboxReader((page, signal) => service.inbox(page ?? 1, signal), row => row.conversation_id), [service])
   const state = useReader(reader), realtime = useContext(MessageRealtimeContext)
   useEffect(() => realtime?.listen(() => reader.synchronize()), [realtime, reader])
-  return <section className="messages-page"><p className="eyebrow">HỘP THƯ</p><header><h1>Tin nhắn</h1><Button variant="secondary" onClick={reader.refresh}>Làm mới</Button></header>
+  return <section className="messages-page"><p className="eyebrow">HỘP THƯ</p><header><h1>Tin nhắn</h1><Link className="button button--secondary" to="/messages/new">Tạo nhóm</Link><Button variant="secondary" onClick={reader.refresh}>Làm mới</Button></header>
     <ConnectionStatus syncing={state.syncing} error={state.syncError} retry={reader.synchronize} />
     <Status state={state} reader={reader} />
     {state.status === 'ready' && !state.items.length && <div className="inbox-empty"><p>Bạn chưa có hội thoại nào.</p><Link className="button button--secondary" to="/friends?tab=search">Tìm người để nhắn tin</Link></div>}
@@ -120,6 +120,9 @@ function Thread({ service, id, viewerId }) {
     <header><h1>{state.detail ? identity(state.detail, viewerId).name : 'Hội thoại'}</h1><Button variant="secondary" disabled={sending} onClick={reader.refresh}>Làm mới</Button></header>
     <ConnectionStatus syncing={state.syncing} error={state.syncError} retry={reader.sync} />
     <Status state={state} reader={reader} />
+    {state.detail?.type === 'GROUP' && <details className="group-members"><summary>Thành viên nhóm ({state.detail.members.length})</summary>
+      <ul>{state.detail.members.map(member => <li key={member.user_id}>{member.full_name}{member.role === 'ADMIN' ? ' · Quản trị viên' : ''}</li>)}</ul>
+    </details>}
     {state.status === 'ready' && <>
       {state.next !== null && <Button variant="secondary" onClick={reader.more} disabled={sending || state.loadingMore || state.syncing}>{state.loadingMore ? 'Đang tải…' : 'Tải tin cũ hơn'}</Button>}
       {state.moreError && <p role="alert">Chưa tải được tin cũ. Hãy thử lại.</p>}
