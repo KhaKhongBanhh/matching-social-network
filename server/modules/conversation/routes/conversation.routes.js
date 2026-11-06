@@ -30,7 +30,9 @@ router.delete('/:id/reject', conversationController.rejectMessageRequest);
 // ----- Messages -----
 router.get('/:id/messages', cursorPaginationValidator, validate, conversationController.getMessages);
 router.get('/:id/messages/recalled', conversationController.getRecalledMessages);
+router.get('/:id/messages/state', conversationController.getMessageStates);
 router.post('/:id/messages/:messageId/recall', conversationController.recallMessage);
+router.patch('/:id/messages/:messageId', conversationController.editMessage);
 router.post('/:id/messages', conversationController.sendTextMessage);
 router.get('/:id/messages/by-client-id/:clientId', conversationController.lookupTextMessage);
 router.post('/:id/messages/media', upload, conversationController.sendMediaMessage);

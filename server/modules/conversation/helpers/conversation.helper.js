@@ -120,6 +120,8 @@ const formatMessage = (message) => {
       mime_type: a.mime_type,
     })),
     is_deleted: message.is_deleted,
+    edit_version: message.edit_version ?? 0,
+    edited_at: message.is_deleted ? null : message.edited_at ?? null,
     created_at: message.createdAt || message.created_at,
   };
 };

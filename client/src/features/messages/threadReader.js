@@ -4,15 +4,29 @@ export function createThreadReader(service, id) {
   let state = { status: 'idle', items: [], detail: null, next: null, loadingMore: false, syncing: false,
     error: null, moreError: null, syncError: null, kind: 'first', version: 0, incomingTotal: 0 }
   let active = false, controller = null, operation = null, dirty = false, after = null, serverItems = [], epoch = 0, rebases = 0, detailController = null
-  const confirmed = new Map(), listeners = new Set(), recalled = new Set()
+  const confirmed = new Map(), listeners = new Set(), recalled = new Set(), revisions = new Map()
+  const revision = row => row?.edit_version ?? 0
   const publish = changes => { state = { ...state, ...changes }; listeners.forEach(fn => fn()) }
-  function data(kind, changes = {}) {
-    const redact = row => {
-      if (row.is_deleted) recalled.add(row.message_id)
-      return recalled.has(row.message_id) ? { ...row, is_deleted: true, content: null, attachments: [] } : row
+  function remember(row) {
+    const key = row.message_id
+    if (row.is_deleted) {
+      const changed = !recalled.has(key)
+      recalled.add(key); revisions.delete(key)
+      return changed
     }
-    serverItems = serverItems.map(redact)
-    for (const [key, row] of confirmed) confirmed.set(key, redact(row))
+    if (recalled.has(key) || revision(row) <= revision(revisions.get(key))) return false
+    revisions.set(key, row)
+    return true
+  }
+  function data(kind, changes = {}) {
+    serverItems.forEach(remember)
+    confirmed.forEach(remember)
+    const canonical = row => {
+      if (recalled.has(row.message_id)) return { ...row, is_deleted: true, content: null, attachments: [], edited_at: null }
+      return revisions.get(row.message_id) || row
+    }
+    serverItems = serverItems.map(canonical)
+    for (const [key, row] of confirmed) confirmed.set(key, canonical(row))
     const items = [...serverItems], known = new Set(items.map(row => row.message_id))
     for (const [key, row] of confirmed) {
       if (known.has(key)) { confirmed.delete(key); continue }
@@ -22,7 +36,7 @@ export function createThreadReader(service, id) {
     publish({ items, kind, version: state.version + 1, ...changes })
   }
   function unavailable(error) {
-    serverItems = []; confirmed.clear(); after = null
+    serverItems = []; confirmed.clear(); revisions.clear(); after = null
     data('first', { status: 'error', detail: null, next: null, error, loadingMore: false, syncing: false })
   }
   function run(work) {
@@ -65,20 +79,23 @@ export function createThreadReader(service, id) {
       catch (error) { if (current()) unavailable(error) }
     })
   }
-  const recallKey = () => state.items.filter(row => !row.is_deleted).map(row => row.message_id).join(',')
-  async function reconcileRecalls(signal, current) {
-    if (service.recalled) {
-      const ids = state.items.filter(row => !row.is_deleted).map(row => row.message_id), changed = []
-      for (let index = 0; index < ids.length; index += 50) {
-        const rows = await service.recalled(id, ids.slice(index, index + 50), signal)
+  const loadedKey = () => state.items.filter(row => !row.is_deleted).map(row => row.message_id).join(',')
+  async function reconcileLoaded(signal, current) {
+    if (service.states || service.recalled) {
+      const loaded = state.items.filter(row => !row.is_deleted)
+      const changes = []
+      for (let index = 0; index < loaded.length; index += 50) {
+        const batch = loaded.slice(index, index + 50), ids = batch.map(row => row.message_id)
+        const rows = service.states ? await service.states(id, ids, signal, batch.map(revision))
+          : (await service.recalled(id, ids, signal)).map(key => ({ message_id: key, is_deleted: true }))
         if (!current()) return null
-        changed.push(...rows)
+        changes.push(...rows)
       }
-      if (changed.some(key => !recalled.has(key))) {
-        changed.forEach(key => recalled.add(key)); data('changed')
-      }
+      let changed = false
+      for (const row of changes) if (remember(row)) changed = true
+      if (changed) data('changed')
     }
-    return recallKey()
+    return loadedKey()
   }
   function drain() {
     if (!active || state.status !== 'ready' || !dirty) return Promise.resolve()
@@ -88,7 +105,7 @@ export function createThreadReader(service, id) {
       try {
         do {
           dirty = false
-          const checkedRecalls = await reconcileRecalls(signal, current)
+          const checked = await reconcileLoaded(signal, current)
           if (!current()) return
           let more
           do {
@@ -102,7 +119,7 @@ export function createThreadReader(service, id) {
             if (fresh.length) data('incoming', { incomingTotal: state.incomingTotal + fresh.filter(row => !displayed.has(row.message_id)).length })
             more = page.more
           } while (more && current())
-          if (recallKey() !== checkedRecalls) await reconcileRecalls(signal, current)
+          if (loadedKey() !== checked) await reconcileLoaded(signal, current)
 
         } while (dirty && current())
       } catch (error) {
@@ -131,7 +148,7 @@ export function createThreadReader(service, id) {
           const known = new Set(serverItems.map(row => row.message_id))
           serverItems = [...page.items.filter(row => !known.has(row.message_id)), ...serverItems]
           data('older', { next: page.next, loadingMore: false })
-          dirty = true // Reconcile recalls committed while this old page loaded.
+          dirty = true // Reconcile mutations committed while this old page loaded.
         } catch (error) {
           if (!current()) return
           if ([403, 404].includes(error.status)) unavailable(error)
@@ -142,8 +159,9 @@ export function createThreadReader(service, id) {
     mergeConfirmed(row) { if (!active || state.status !== 'ready') return; confirmed.set(row.message_id, row); data('own') },
     mergeRecalled(ids) {
       if (!active || state.status !== 'ready') return
-      ids.forEach(key => recalled.add(key)); data('changed')
+      ids.forEach(key => remember({ message_id: key, is_deleted: true })); data('changed')
     },
+    mergeEdited(row) { if (active && state.status === 'ready' && remember(row)) data('changed') },
     dispose() { active = false; detailController?.abort(); detailController = null; epoch++; dirty = false; controller?.abort(); controller = null; operation = null },
   }
 }

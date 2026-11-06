@@ -26,7 +26,8 @@ xóa content/attachments khỏi các row cache tương ứng. Lookup send đã r
 
 ## File chính
 
-- MessageRecall.jsx: menu/dialog, focus, trạng thái recovery.
+- MessageActions.jsx: menu/dialog, focus, trạng thái recovery (menu nay dùng chung
+  với [chỉnh sửa tin nhắn](FRONTEND_MESSAGE_EDIT.md)).
 - messageRecall.js, recallRuntime.js: state/mutation lifecycle và session isolation.
 - threadReader.js: batch reconciliation, cache tombstone, giữ trang/scroll.
 - messageService.js, messageRealtime.js: adapter DTO và hint recall.

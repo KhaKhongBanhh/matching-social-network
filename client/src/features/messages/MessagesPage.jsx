@@ -1,5 +1,6 @@
 import GroupManagement from './GroupManagement.jsx'
-import MessageRecall from './MessageRecall.jsx'
+import MessageActions from './MessageActions.jsx'
+import { clearEditsFor } from './editRuntime.js'
 import { managementDraftFor } from './groupManagementRuntime.js'
 import TypingIndicator from './TypingIndicator.jsx'
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
@@ -90,15 +91,16 @@ function Inbox({ service, viewerId, user, selectedId }) {
     <div className="inbox-footer"><Icon name="lock" size={13} /><span>Những câu chuyện, chỉ giữa chúng ta.</span></div>
   </section>
 }
-function Bubble({ message, own, service, conversationId, viewerId, receipt, group, onRecalled }) {
+function Bubble({ message, own, service, conversationId, viewerId, receipt, group, onRecalled, onEdited }) {
   if (message.type === 'SYSTEM') return <li className="message-system" data-message-id={message.message_id}><p>{preview(message)}</p><time dateTime={message.created_at}>{time(message.created_at)}</time></li>
   return <li className={`message-row${own ? ' mine' : ''}`} data-message-id={message.message_id}>
     {!own && <Avatar name={message.sender?.full_name || 'Thành viên'} url={message.sender?.avatar_url} />}
-    {own && ['TEXT', 'IMAGE', 'FILE'].includes(message.type) && <MessageRecall message={message} viewerId={viewerId} conversationId={conversationId} service={service} onRecalled={onRecalled} />}
+    {own && ['TEXT', 'IMAGE', 'FILE'].includes(message.type) && <MessageActions message={message} viewerId={viewerId} conversationId={conversationId} service={service} onRecalled={onRecalled} onEdited={onEdited} />}
     <div className="message-stack">{!own && group && <small className="message-sender">{message.sender?.full_name || 'Thành viên'}</small>}
       <div className={`message-bubble${message.is_deleted ? ' is-deleted' : ''}`}><p>{preview(message)}</p>
         {!message.is_deleted && message.attachments.map(file => <MessageAttachment key={file.attachment_id} file={file} service={service} conversationId={conversationId} />)}</div>
       <div className="message-meta"><time dateTime={message.created_at}>{time(message.created_at)}</time>
+        {!message.is_deleted && message.edit_version > 0 && <span className="message-edited" title={time(message.edited_at)}>Đã chỉnh sửa</span>}
         {own && !message.is_deleted && <div className="message-read-status">
           {receipt?.count > 0 && (group ? <details><summary>{receipt.count} người đã xem</summary>
             <ul>{receipt.readers.map(user => <li key={user.user_id}>{user.full_name}</li>)}</ul>
@@ -121,6 +123,7 @@ function Thread({ service, id, viewerId }) {
   function left() {
     messageDrafts.forThread(viewerId, id).clear()
     managementDraftFor(viewerId, id).clear()
+    clearEditsFor(viewerId, id)
     navigate('/messages', { replace: true })
   }
   const reader = useMemo(() => createThreadReader(service, id), [service, id])
@@ -128,7 +131,7 @@ function Thread({ service, id, viewerId }) {
   useEffect(() => {
     if (state.detail?.type === 'GROUP') wasGroup.current = true
     if (wasGroup.current && state.error?.status === 404) {
-      messageDrafts.forThread(viewerId, id).clear(); managementDraftFor(viewerId, id).clear()
+      messageDrafts.forThread(viewerId, id).clear(); managementDraftFor(viewerId, id).clear(); clearEditsFor(viewerId, id)
       navigate('/messages', { replace: true })
     }
   }, [state.detail, state.error, navigate, viewerId, id])
@@ -154,7 +157,7 @@ function Thread({ service, id, viewerId }) {
   }), [realtime, receipts, id])
   useEffect(() => realtime?.listen(event => {
     if (event.kind === 'left' && event.conversation_id === id) {
-      messageDrafts.forThread(viewerId, id).clear(); managementDraftFor(viewerId, id).clear()
+      messageDrafts.forThread(viewerId, id).clear(); managementDraftFor(viewerId, id).clear(); clearEditsFor(viewerId, id)
       navigate('/messages', { replace: true }); return
     }
     if (event.kind === 'group' && event.conversation_id === id) return Promise.all([reader.refreshMetadata(), reader.sync()])
@@ -202,7 +205,8 @@ function Thread({ service, id, viewerId }) {
           {readState.error && <div role="alert"><p>{readState.error}</p><Button variant="secondary" onClick={reads.retry}>Thử xác nhận đã đọc</Button></div>}
           <div className="thread-intro"><Avatar name={person.name} url={person.url} /><h3>{person.name}</h3><p>{state.detail?.type === 'GROUP' ? 'Một không gian để cùng chia sẻ.' : 'Mỗi kết nối, một câu chuyện.'}</p></div>
           {state.items.length ? <ol className="thread-messages">{state.items.map(message => <Bubble receipt={receiptState.items[message.message_id]} group={state.detail?.type === 'GROUP'} service={service} conversationId={id} viewerId={viewerId} key={message.message_id} message={message} own={message.sender_id === viewerId}
-            onRecalled={ids => { reader.mergeRecalled(ids); void reader.sync(); requestAnimationFrame(() => viewport.current?.focus({ preventScroll: true })) }} />)}</ol> : <p className="thread-no-messages">Gửi lời chào đầu tiên nhé!</p>}
+            onRecalled={ids => { reader.mergeRecalled(ids); void reader.sync(); requestAnimationFrame(() => viewport.current?.focus({ preventScroll: true })) }}
+            onEdited={row => { reader.mergeEdited(row); void reader.sync() }} />)}</ol> : <p className="thread-no-messages">Gửi lời chào đầu tiên nhé!</p>}
         </div>
         {scrollState.newCount > 0 && <Button className="thread-new-messages" variant="secondary" onClick={() => scroll.latest(viewport.current)}>{scrollState.newCount} tin mới · Xem tin mới</Button>}
         <TypingIndicator id={id} viewerId={viewerId} detail={state.detail} />

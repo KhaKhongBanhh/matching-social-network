@@ -20,6 +20,9 @@ module.exports = (sequelize) => {
       allowNull: true,
     },
     media_fingerprint: { type: DataTypes.STRING(64), allowNull: true },
+    text_send_hash: { type: DataTypes.STRING(64), allowNull: true },
+    edit_version: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
+    edited_at: { type: DataTypes.DATE, allowNull: true },
     content: {
       type: DataTypes.TEXT,
       allowNull: true,

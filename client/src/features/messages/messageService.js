@@ -11,6 +11,9 @@ export function isMessagePath(path) {
 function validateMessage(message) {
   if (!validProfileId(message?.message_id) || !validProfileId(message.sender_id) ||
     !Number.isFinite(Date.parse(message.created_at)) || !Array.isArray(message.attachments)) throw invalid()
+  const version = message.edit_version ?? 0
+  if (!Number.isSafeInteger(version) || version < 0 || (version > 0 && (message.type !== 'TEXT' ||
+    (!message.is_deleted && (!Number.isFinite(Date.parse(message.edited_at)) || typeof message.content !== 'string'))))) throw invalid()
   return message
 }
 
@@ -24,11 +27,29 @@ export function createMessageService(api) {
       if (data.content !== null || data.attachments.length) throw invalid()
       return data // A send acknowledged after recall is committed, not retryable.
     }
-    if ((data.content || '') !== pending.content ||
+    if (((data.edit_version ?? 0) === 0 && (data.content || '') !== pending.content) ||
       (pending.files?.length ? !['IMAGE', 'FILE', 'VIDEO'].includes(data.type) || data.attachments.length !== pending.files.length : data.type !== 'TEXT')) throw invalid()
     return data
   }
   return {
+    async edit(id, messageId, payload, signal) {
+      const { data } = await get(`/${encodeURIComponent(id)}/messages/${encodeURIComponent(messageId)}`, { method: 'PATCH', body: payload, signal })
+      validateMessage(data)
+      if (data.conversation_id !== id || data.message_id !== messageId || data.type !== 'TEXT' || data.is_deleted ||
+        data.content !== payload.content || ![payload.expected_version, payload.expected_version + 1].includes(data.edit_version)) throw invalid()
+      return data
+    },
+    async states(id, ids, signal, versions) {
+      const { data } = await get(`/${encodeURIComponent(id)}/messages/state`, { query: { message_ids: JSON.stringify(ids),
+        ...(versions ? { versions: JSON.stringify(versions) } : {}) }, signal })
+      if (!Array.isArray(data) || (!versions && data.length !== ids.length) || new Set(data.map(row => row?.message_id)).size !== data.length) throw invalid()
+      return data.map(row => {
+        validateMessage(row)
+        const index = ids.indexOf(row.message_id)
+        if (index < 0 || (versions && !row.is_deleted && (row.edit_version ?? 0) <= versions[index])) throw invalid()
+        return row
+      })
+    },
     async recall(id, messageId, signal) {
       const { data } = await get(`/${encodeURIComponent(id)}/messages/${encodeURIComponent(messageId)}/recall`, { method: 'POST', signal })
       if (data?.conversation_id !== id || data.message_id !== messageId || data.is_deleted !== true) throw invalid()

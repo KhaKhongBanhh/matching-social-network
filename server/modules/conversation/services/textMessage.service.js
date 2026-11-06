@@ -3,7 +3,7 @@ const { models } = require('../../../utils/modelRegistry');
 const ApiError = require('../../../utils/ApiError');
 const { USER_BASIC_ATTRIBUTES } = require('../../friend/helpers/friend.helper');
 const { formatMessage } = require('../helpers/conversation.helper');
-const { validSendKey, validateText } = require('../helpers/textMessage.helper');
+const { validSendKey, validateText, textSendHash } = require('../helpers/textMessage.helper');
 const { ConversationMember, Message, MessageAttachment, User } = models;
 
 const { withAccess } = require('../helpers/conversationAccess');
@@ -17,14 +17,15 @@ const formatOwn = message => ({ ...formatMessage(message), conversation_id: mess
 class TextMessageService {
   static async send(id, userId, body, { requireKey = true } = {}) {
     const payload = validateText(body, requireKey);
+    const fingerprint = textSendHash(payload.content);
     const result = await withAccess(id, userId, async (transaction, conversation) => {
       const where = { conversation_id: id, sender_id: userId, client_message_id: payload.client_message_id };
       const existing = payload.client_message_id && await Message.findOne({ where, include: include(), transaction });
       if (existing) {
-        if (existing.type !== 'TEXT' || existing.content !== payload.content) throw ApiError.conflict('Mã gửi tin đã được dùng cho nội dung khác');
+        if (existing.type !== 'TEXT' || (existing.text_send_hash || textSendHash(existing.content)) !== fingerprint) throw ApiError.conflict('Mã gửi tin đã được dùng cho nội dung khác');
         return { data: formatOwn(existing), created: false };
       }
-      const message = await Message.create({ ...payload, conversation_id: id, sender_id: userId, type: 'TEXT' }, { transaction });
+      const message = await Message.create({ ...payload, text_send_hash: fingerprint, conversation_id: id, sender_id: userId, type: 'TEXT' }, { transaction });
       // Model.update silently skips timestamp-only updates in Sequelize 6.
       conversation.changed('updatedAt', true);
       await conversation.save({ fields: ['updatedAt'], transaction });
@@ -38,14 +39,14 @@ class TextMessageService {
       try {
         const NotificationService = require('../../notification/services/notification.service');
         // Serialize notification creation with recall so a late send side effect
-        // cannot recreate the withdrawn preview after recall redacts it.
+        // cannot recreate an old preview after a recall or edit.
         await withAccess(id, userId, async transaction => {
           const current = await Message.findByPk(result.data.message_id, { transaction });
           if (!current || current.is_deleted) return;
           const members = await ConversationMember.findAll({ where: { conversation_id: id, user_id: { [Op.ne]: userId } }, attributes: ['user_id'], raw: true, transaction });
           for (const member of members) {
             await NotificationService.notify({ recipientId: member.user_id, senderId: userId, type: 'MESSAGE',
-              title: '{sender} đã gửi tin nhắn cho bạn', body: payload.content.slice(0, 100),
+              title: '{sender} đã gửi tin nhắn cho bạn', body: current.content.slice(0, 100),
               data: { conversation_id: id, message_id: result.data.message_id } });
           }
         });

@@ -1,6 +1,6 @@
 # PROJECT STATUS — Matching Social Network
 
-Cập nhật **2026-11-06**. Đã triển khai và nghiệm thu thu hồi tin nhắn TEXT/ảnh/PDF: chỉ sender còn quyền được thao tác, placeholder và inbox/unread cập nhật, tệp không tải mới sau recall. 257 client tests, 9 backend tests, mười integration, lint/build pass; browser hai phiên desktop/mobile pass. Dữ liệu thử đã dọn về baseline, API/DB hoạt động. **Ưu tiên task kế tiếp theo người dùng: Hẹn hò**, lên plan ngay sau task này.
+Cập nhật **2026-11-06**. Đã triển khai sửa nội dung tin TEXT trong chat cá nhân và nhóm: menu chung với thu hồi, nhãn Đã chỉnh sửa, cập nhật hai phía và giữ bản nháp khi xung đột. 266 client tests, 9 backend tests, 11 integration, lint/build pass; đã nghiệm thu browser hai tài khoản desktop/mobile viewport. **Task kế tiếp: lên plan Hẹn hò để duyệt.**
 Đây là trạng thái workspace local, không phải xác nhận code đã được đẩy lên GitHub.
 
 ## Môi trường đã dựng lại 2026-11-05
@@ -76,7 +76,37 @@ kết bạn, nhắn tin và tìm người phù hợp. Tên giao diện tạm là
 | AI thử nghiệm riêng | Python, pandas/NumPy, scikit-learn, XGBoost; artifacts/report trong ml/, chưa nối backend |
 | Kiểm tra frontend | ESLint, Node test runner, Vite production build, HTTP integration, Chrome/in-app browser desktop và mobile |
 
-## Mốc hiện tại — thu hồi tin nhắn
+## Mốc hiện tại — chỉnh sửa tin nhắn
+
+Nhánh local `codex/message-edit` từ `ca1c90f`. Chỉ người gửi còn quyền ghi sửa
+được tin TEXT trong lịch sử chat cá nhân/nhóm. Hộp sửa có Lưu/Hủy, 1–5.000 ký tự
+Unicode; cập nhật nhãn Đã chỉnh sửa, giữ giờ gửi, vị trí hộp thư, unread/receipt.
+Không thêm tin/thông báo mới; chỉ cập nhật preview thông báo đã có. Hai tab sửa
+cùng lúc dùng phiên bản để tránh ghi đè; bản nháp giữ lại và người dùng chọn tiếp
+tục với bản mới. Tin đã thu hồi không thể sửa lại. Chưa push/merge/deploy.
+
+Migration `20260015_message_edit_metadata.js` thêm phiên bản, thời điểm sửa và
+hash gửi ban đầu trên `Message`. Đã áp dụng trên DB local, đủ 15 migrations.
+Checksum các trường có sẵn của 30 tin giống trước/sau migration
+(`cac3163e988ba851790d52be2beac72a`); không reset dữ liệu. Hash giữ retry theo
+khóa gửi cũ trả về tin đã sửa thay vì tạo trùng. `messageEdit.service.js` lưu
+có kiểm phiên bản trong transaction chung với thu hồi; `messageState.service.js`
+cấp trạng thái theo ID/phiên bản cho cả tin ở trang lịch sử cũ. UI nằm trong
+`client/src/features/messages/` (`MessageActions.jsx`, `MessageEdit.jsx`,
+`threadReader.js`, runtime bản nháp). Tài liệu `client/docs/FRONTEND_MESSAGE_EDIT.md`
+và `docs/backend_docs/MESSAGE_EDIT_API.md`.
+
+Hai tài khoản trên IAB/Edge xác nhận cập nhật trực tiếp hai bên và preview hộp
+thư, hủy/giới hạn nội dung, lịch sử 65 tin giữ điểm cuộn và nháp khi sửa tin cũ,
+hai tab xử lý xung đột và thu hồi khi đang sửa, sửa tin nhóm tồn tại qua tải lại.
+Viewport 1280×900 và 390×844. Ca mất phản hồi/retry đã pass unit/integration;
+chưa mô phỏng ngắt mạng qua browser và chưa thử điện thoại thật. Integration
+đã chạy edit, recall, inbox, send, media, realtime, receipts, typing, tạo và quản
+lý nhóm, direct. API :3000 và Vite :5173 trả HTTP 200 trong lượt kiểm thử.
+Dữ liệu thử đã dọn; xác nhận về 22 account, 20 user, 25 post, 15 hội thoại,
+30 tin, 5 tệp, 20 friendship, 33 thông báo. `ml/` và CSV của nhóm giữ riêng.
+
+## Mốc trước — thu hồi tin nhắn
 
 Người dùng duyệt plan và yêu cầu thực hiện, đồng thời hỏi khi nào đến Hẹn hò.
 Đã chốt ưu tiên chuyển sang lên plan Hẹn hò ngay sau hoàn tất task này, chưa tự
@@ -132,7 +162,8 @@ MessageAttachment5/Friendship20/Notification33; private file fixture và harness
 đã dọn. Không đổi ml/CSV. Giới hạn: đã tải/in-flight blob/download và nội dung
 đã thấy không thể thu hồi; offline recipient hội tụ khi resume, không tức thì;
 chưa thử IME/bàn phím ảo thiết bị thật, cắt mạng OS hoặc response loss sau commit
-bằng UI (unit/integration đã kiểm tra). Chưa sửa tin, message requests vẫn hoãn.
+bằng UI (unit/integration đã kiểm tra). Mốc tiếp sau đã bổ sung sửa tin TEXT;
+message requests vẫn hoãn.
 Commit local với message `feat(messages): recall sent messages across clients`;
 chưa push/merge/deploy.
 
@@ -1006,7 +1037,7 @@ nội dung/quyền/media/LIKE/comments của hai bài có sẵn.
   thay đổi từ tab/thiết bị khác cần làm mới. URL ảnh `/uploads` đã biết vẫn công khai.
 - Hẹn hò hiện là trang khung. Tin nhắn đã có hộp thư, lịch sử và gửi TEXT được
   nghiệm thu browser, có nhận realtime/tải bù và mở DIRECT mới từ Friends/Profile.
-  Ảnh/PDF, tạo GROUP, Đã xem, typing và quản lý nhóm đã nghiệm thu các ca browser trong FRONTEND_MESSAGES_ACCEPTANCE.md; giới hạn upload Edge/thiết bị thật/race sâu được ghi riêng. Thu hồi đã triển khai/nghiệm thu; chưa sửa nội dung tin. Key gửi giữ RAM, reload mất key chưa xác nhận;
+  Ảnh/PDF, tạo GROUP, Đã xem, typing và quản lý nhóm đã nghiệm thu các ca browser trong FRONTEND_MESSAGES_ACCEPTANCE.md; giới hạn upload Edge/thiết bị thật/race sâu được ghi riêng. Thu hồi và sửa nội dung TEXT đã triển khai/nghiệm thu. Key gửi giữ RAM, reload mất key chưa xác nhận;
   notification/socket side effects best-effort sau commit, chưa có durable outbox.
   Writer DB ngoài service cần focus/reconnect/Làm mới; JWT stateless và revoke ở
   nơi khác không ngắt socket tức thì trước TTL. Chưa cấu hình multi-node adapter.
@@ -1112,9 +1143,9 @@ matching-social-network/
 ## 5. Các bước tiếp theo (Next Steps)
 
 1. **Ưu tiên Hẹn hò ngay task kế tiếp**, theo yêu cầu người dùng sau khi hoàn tất
-   recall. Rà API dating/khung frontend và dữ liệu nhóm; lên plan hồ sơ hẹn hò,
+   sửa nội dung tin nhắn. Rà API dating/khung frontend và dữ liệu nhóm; lên plan hồ sơ hẹn hò,
    khám phá/quẹt, tương hợp/mở chat để duyệt phạm vi. Giữ ml/CSV riêng; chưa nối AI
-   hoặc thay model trong lượt recall. Không chèn thêm task chat mới trước Hẹn hò;
+   hoặc thay model trong lượt sửa tin. Không chèn thêm task chat mới trước Hẹn hò;
    message requests vẫn hoãn. Chưa có phê duyệt triển khai cụ thể Hẹn hò.
 2. **Review bản sửa auth với nhóm backend:** đọc `AUTH_REFRESH_TOKEN_FIX.md`, xác
    nhận rollout cookie cũ cần re-login, strict replay và access JWT TTL. Bản sửa đã

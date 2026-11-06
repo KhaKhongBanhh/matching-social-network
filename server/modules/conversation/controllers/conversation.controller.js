@@ -186,9 +186,25 @@ const getRecalledMessages = asyncHandler(async (req, res) => {
   const data = await require('../services/messageRecall.service').recalled(req.params.id, req.user.userId, ids);
   return ApiResponse.success(res, 200, 'Success', data);
 });
+const editMessage = asyncHandler(async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const data = await require('../services/messageEdit.service').edit(req.params.id, req.user.userId, req.params.messageId, req.body);
+  return ApiResponse.success(res, 200, 'Đã chỉnh sửa tin nhắn.', data);
+});
+const getMessageStates = asyncHandler(async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  let ids, versions;
+  try {
+    ids = JSON.parse(req.query.message_ids);
+    if (req.query.versions !== undefined) versions = JSON.parse(req.query.versions);
+  } catch { throw require('../../../utils/ApiError').badRequest('Danh sách tin không hợp lệ'); }
+  const data = await require('../services/messageState.service').states(req.params.id, req.user.userId, ids, versions);
+  return ApiResponse.success(res, 200, 'Success', data);
+});
 
 module.exports = {
   recallMessage, getRecalledMessages,
+  editMessage, getMessageStates,
   renameGroup, leaveGroup,
   getReadStatus,
   downloadAttachment,
