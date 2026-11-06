@@ -89,6 +89,7 @@ async function main() {
     const a = await register('QA Hẹn hò An', { gender: 'MALE' });
     const b = await register('QA Hẹn hò Bình', { gender: 'FEMALE' });
     const c = await register('QA Hẹn hò Chi', { gender: 'FEMALE' });
+    const d = await register('QA Hẹn hò Dung', { gender: 'OTHER' });
     const minor = await register('QA Hẹn hò Chưa Đủ Tuổi', { birthDate: new Date().getFullYear() - 16 + '-01-01' });
     assert.equal((await fetch(host + '/api/v1/dating/likes')).status, 401);
     await assert.rejects(a.request('dating/profile'), { status: 404 });
@@ -105,6 +106,7 @@ async function main() {
     await assert.rejects(b.request(mediaPath, { responseType: 'blob' }), { status: 404 });
     await putProfile(b, { bio: 'Thích leo núi', is_active: true });
     await putProfile(c, { bio: 'Đọc sách', is_active: true });
+    await putProfile(d, { is_active: true });
     const publicProfile = (await b.request('dating/profiles/' + a.userId)).data;
     assert.equal(publicProfile.user.date_of_birth, undefined);
     assert.equal(publicProfile.preferences, undefined);
@@ -125,24 +127,35 @@ async function main() {
     await assert.rejects(a.request('dating/preferences', { method: 'PUT', body: { min_age: 39 } }), { status: 400 });
     const suggestions = (await a.request('dating/suggestions', { query: { limit: 30 } })).data;
     assert.ok(suggestions.some(row => row.user.user_id === b.userId));
-    assert.ok(suggestions.every(row => row.user.gender === 'FEMALE' && row.age >= 24 && row.age <= 38 && !row.user.date_of_birth));
-    await assert.rejects(swipe(a, minor, 'RIGHT'), { status: 404 });
+    assert.ok(suggestions.every(row => row.user.gender === 'FEMALE' && row.age >= 24 && row.age <= 38 &&
+      !row.user.date_of_birth && !('like_direction' in row)));
+    await assert.rejects(swipe(a, minor, 'SUPER'), { status: 404 });
     await assert.rejects(swipe(a, a, 'LEFT'), { status: 400 });
 
     assert.equal((await a.request('dating/swipe/' + b.userId)).data.direction, null);
-    assert.equal((await swipe(a, b, 'RIGHT')).data.is_match, false);
-    assert.equal((await a.request('dating/swipe/' + b.userId)).data.direction, 'RIGHT');
+    const superResults = await Promise.all(Array.from({ length: 6 }, () => swipe(a, b, 'SUPER')));
+    assert.ok(superResults.every(row => row.data.direction === 'SUPER' && row.data.is_match === false));
+    assert.equal(await models.SwipeInteraction.count({ where: { swiper_id: a.userId, swiped_id: b.userId } }), 1);
+    assert.equal((await a.request('dating/swipe/' + b.userId)).data.direction, 'SUPER');
+    assert.equal((await b.request('dating/swipe/' + a.userId)).data.direction, null);
     await assert.rejects(swipe(a, b, 'LEFT'), { status: 409 });
     assert.equal((await b.request('dating/likes')).data.some(row => row.user.user_id === a.userId), true);
     assert.equal((await c.request('dating/likes')).data.some(row => row.user.user_id === a.userId), false);
     await swipe(c, b, 'RIGHT');
     const newest = await b.request('dating/likes', { query: { page: 1, limit: 1 } });
     assert.equal(newest.data[0].user.user_id, c.userId);
+    assert.equal(newest.data[0].like_direction, 'RIGHT');
     assert.equal(newest.meta.has_next, true);
-    assert.equal((await b.request('dating/likes', { query: { page: 2, limit: 1 } })).data[0].user.user_id, a.userId);
+    const older = (await b.request('dating/likes', { query: { page: 2, limit: 1 } })).data[0];
+    assert.equal(older.user.user_id, a.userId);
+    assert.equal(older.like_direction, 'SUPER');
     const cPass = await swipe(b, c, 'LEFT');
     assert.equal(cPass.data.direction, 'LEFT');
     assert.equal((await b.request('dating/likes')).data.some(row => row.user.user_id === c.userId), false);
+    await swipe(d, b, 'SUPER');
+    assert.equal((await b.request('dating/likes')).data.find(row => row.user.user_id === d.userId)?.like_direction, 'SUPER');
+    assert.equal((await swipe(b, d, 'LEFT')).data.is_match, false);
+    assert.ok(!(await b.request('dating/likes')).data.some(row => row.user.user_id === d.userId));
 
     await putProfile(a, { is_active: false });
     assert.equal((await b.request('dating/likes')).data.some(row => row.user.user_id === a.userId), false);
@@ -194,6 +207,8 @@ async function main() {
     assert.equal((await chat(b, chatId)).data.dating_read_only, false);
     assert.equal((await send(b, chatId, 'Hội thoại đã có vẫn gửi được')).data.content, 'Hội thoại đã có vẫn gửi được');
     assert.equal((await swipe(b, a, 'RIGHT')).data.is_match, false);
+    assert.equal((await swipe(a, b, 'SUPER')).data.is_match, false);
+    await assert.rejects(swipe(b, a, 'SUPER'), { status: 409 });
 
     const legacy = await models.DatingMatch.create({ user_id_1: c.userId, user_id_2: a.userId, is_active: true });
     const openLegacy = () => a.request('dating/matches/' + legacy.match_id + '/conversation', { method: 'POST' });
@@ -226,7 +241,7 @@ async function main() {
     assert.ok(outcomes.slice(1).every(result => result.status === 'fulfilled'));
     assert.equal(await hasMatch(c, legacy.match_id), false);
     assert.ok(!(await a.request('dating/likes')).data.some(row => row.user.user_id === c.userId));
-    await assert.rejects(swipe(a, c, 'RIGHT'), { status: 404 });
+    await assert.rejects(swipe(a, c, 'SUPER'), { status: 404 });
     await assert.rejects(openLegacy(), { status: 404 });
     const reopened = (await a.request('conversations', { method: 'POST', body: { type: 'DIRECT', participant_id: c.userId } })).data;
     assert.equal(reopened.conversation_id, newChatId);
@@ -247,6 +262,7 @@ async function main() {
     await assert.rejects(a.request('dating/media/' + other.media_id, { responseType: 'blob' }), { status: 404 });
     console.log('PASS: adult opt-in, scoped media, concurrent photo limit, preferences, private incoming likes, pass, pause, retry/status, match reuse, legacy chat, block both ways, inactive accounts and cleared history.');
     console.log('PASS: scoped/idempotent unmatch, concurrent open, both lists updated, real socket hint, existing DIRECT still writable, dating DIRECT history readable and new text/media/call/socket send denied.');
+    console.log('PASS: Super Like retry, receiver-only label, normal like order, like back, pass and no rematch.');
   } finally {
     try {
       connections.forEach(connection => connection.close());

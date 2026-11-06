@@ -34,8 +34,20 @@
 .dating-card-info h2 { font-size: clamp(20px, 3vw, 27px); overflow-wrap: anywhere; }
 .dating-bio { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.65; color: #5e5062; }
 .dating-tag { justify-self: start; padding: 5px 10px; border-radius: 20px; font-size: 12px; color: #653586; background: #f1e6f8; font-weight: 650; }
+.dating-tag--super { display: inline-flex; align-items: center; gap: 5px; color: #70400f; background: #fff0d5; }
+.dating-tag--super svg { width: 14px; height: 14px; }
 .dating-card-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 6px; }
 .dating-card-actions .button { padding-inline: 10px; }
+.dating-card-actions--discover { grid-template-columns: 1fr 1.3fr 1fr; }
+.dating-card-actions--discover .button { white-space: normal; text-align: center; }
+.dating-card-actions--discover svg { flex: none; }
+.dating-page .dating-super-button { color: #70400f; border-color: #eac890; background: #fff6e5; }
+.dating-page .dating-super-button:hover:not(:disabled) { background: #fff0d5; }
+@media (max-width: 430px) {
+  .dating-card-actions--discover { gap: 6px; }
+  .dating-card-actions--discover .button { gap: 4px; padding-inline: 5px; font-size: 12px; }
+  .dating-card-actions--discover .button svg { width: 14px; height: 14px; }
+}
 .dating-match-list { list-style: none; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
 .dating-match-card { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; border: 1px solid var(--dating-line); border-radius: 17px; background: #fff; padding: 16px; overflow-wrap: anywhere; }
 .dating-match-card > p { grid-column: 1 / -1; }

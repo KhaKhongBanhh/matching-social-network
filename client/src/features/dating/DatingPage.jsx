@@ -46,6 +46,7 @@ function EmptyState({ title, children }) {
 function ProfileCard({ profile, incoming, disabled, onSwipe }) {
   const [index, setIndex] = useState(0)
   const { user, media, bio, age } = profile
+  const superLike = incoming && profile.like_direction === 'SUPER'
   return <article className="dating-card">
     <div className="dating-card-photo">
       <DatingMedia key={media[index]?.media_id ?? 'fallback'} media={media[index]} name={user.full_name} fallback={user.avatar_url} />
@@ -56,12 +57,17 @@ function ProfileCard({ profile, incoming, disabled, onSwipe }) {
       </div>}
     </div>
     <div className="dating-card-info">
-      {incoming && <span className="dating-tag">Đã thích bạn</span>}
+      {incoming && <span className={superLike ? 'dating-tag dating-tag--super' : 'dating-tag'}>
+        {superLike ? <><Icon name="spark" />Thích nổi bật</> : 'Đã thích bạn'}
+      </span>}
       <h2>{user.full_name}, {age}</h2>
       <p className="dating-bio">{bio || 'Chưa có lời giới thiệu.'}</p>
       {profile.mutual_friends_count > 0 && <p className="dating-muted">{profile.mutual_friends_count} bạn chung</p>}
-      <div className="dating-card-actions">
+      <div className={incoming ? 'dating-card-actions' : 'dating-card-actions dating-card-actions--discover'}>
         <Button variant="secondary" onClick={() => onSwipe('LEFT')} disabled={disabled}><Icon name="close" />Bỏ qua</Button>
+        {!incoming && <Button variant="secondary" className="dating-super-button" onClick={() => onSwipe('SUPER')} disabled={disabled}>
+          <Icon name="spark" />Thích nổi bật
+        </Button>}
         <Button onClick={() => onSwipe('RIGHT')} disabled={disabled}><Icon name="heart" />{incoming ? 'Thích lại' : 'Thích'}</Button>
       </div>
     </div>
@@ -211,6 +217,7 @@ function DatingBrowse({ view, onMatch, onProfile }) {
     if (result?.is_match) onMatch(result.match)
     if (!result) setFeedback({ text: 'Hồ sơ này hiện không khả dụng.' })
     else if (result.direction !== attempt.direction) setFeedback({ text: 'Hồ sơ này đã được xử lý ở một phiên khác.' })
+    else if (result.direction === 'SUPER' && !result.is_match) setFeedback({ text: 'Đã gửi Thích nổi bật.' })
     if (visible.length <= 1 && discovery) reload()
     if (!discovery && !matches) {
       if (visible.length <= 1 && page > 1) setPage(page - 1)

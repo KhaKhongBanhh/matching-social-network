@@ -1,6 +1,6 @@
 # PROJECT STATUS — Matching Social Network
 
-Cập nhật **2026-11-06**. Đã triển khai **Hủy tương hợp** trong Hẹn hò. Hội thoại tạo từ tương hợp chuyển sang chỉ đọc và giữ lịch sử. Hội thoại đã có từ trước tiếp tục theo quyền nhắn tin hiện tại. Đã xác nhận API, socket và giao diện hai tài khoản local.
+Cập nhật **2026-11-06**. Đã triển khai **Thích nổi bật** trong Hẹn hò. Khám phá có nút gửi và mục Đã thích bạn có nhãn dành cho người nhận. Đã xác nhận API, kiểm thử tự động và bản build local. Nghiệm thu trực quan desktop/mobile đang chờ Browser Use.
 Đây là trạng thái workspace local, không phải xác nhận code đã được đẩy lên GitHub.
 
 ## Môi trường đã dựng lại 2026-11-05
@@ -76,7 +76,21 @@ kết bạn, nhắn tin và tìm người phù hợp. Tên giao diện tạm là
 | AI thử nghiệm riêng | Python, pandas/NumPy, scikit-learn, XGBoost; artifacts/report trong ml/, chưa nối backend |
 | Kiểm tra frontend | ESLint, Node test runner, Vite production build, HTTP integration, Chrome/in-app browser desktop và mobile |
 
-## Mốc hiện tại — Hủy tương hợp
+## Mốc hiện tại — Thích nổi bật
+
+Khám phá có nút **Thích nổi bật** và xác nhận khi gửi thành công. Đã thích bạn
+hiện nhãn có biểu tượng riêng cho lượt `SUPER`. Danh sách vẫn theo thứ tự lượt
+mới nhất. Người nhận chọn Thích lại để tương hợp hoặc Bỏ qua. Dùng cơ chế
+kiểm tra lựa chọn sau mất phản hồi và quy tắc hủy tương hợp đã có.
+
+API lượt thích đến bổ sung `like_direction` cho người nhận. Dùng schema hiện
+có. Không cần migration. Kiểm thử dating/direct xác nhận gửi lặp chỉ lưu một
+lượt, quyền xem nhãn, thứ tự giữa lượt thường và nổi bật, thích lại, bỏ qua,
+và không tạo lại tương hợp đã hủy. 266 client tests, lint/build pass.
+Vite và API local trả 200. Giao diện tại `client/src/features/dating/`.
+Nhánh local `codex/dating-super-like` từ `1fc7264`.
+
+## Mốc trước — Hủy tương hợp
 
 Mục Tương hợp có menu **⋯ → Hủy tương hợp**. Hộp xác nhận giải thích tác động
 theo loại hội thoại. Hủy gỡ cặp ở cả hai phía và loại khỏi Khám phá/Đã thích
@@ -1101,8 +1115,8 @@ nội dung/quyền/media/LIKE/comments của hai bài có sẵn.
   hoặc cleanup duplicate legacy, writer trực tiếp ngoài service không được bảo vệ.
 - Hồ sơ thành viên đã có danh sách bài viết phân trang. Quyền lấy tại thời điểm API đọc;
   thay đổi từ tab/thiết bị khác cần làm mới. URL ảnh `/uploads` đã biết vẫn công khai.
-- Hẹn hò có hồ sơ, Khám phá, Đã thích bạn, Tương hợp, mở chat và hủy tương hợp.
-  Super Like, khoảng cách và gợi ý AI là các phạm vi riêng.
+- Hẹn hò có hồ sơ, Khám phá, Đã thích bạn, Thích nổi bật, Tương hợp, mở chat
+  và hủy tương hợp. Khoảng cách và gợi ý AI là các phạm vi riêng.
 - Tin nhắn đã có hộp thư, lịch sử và gửi TEXT được
   nghiệm thu browser, có nhận realtime/tải bù và mở DIRECT mới từ Friends/Profile.
   Ảnh/PDF, tạo GROUP, Đã xem, typing và quản lý nhóm đã nghiệm thu các ca browser trong FRONTEND_MESSAGES_ACCEPTANCE.md; giới hạn upload Edge/thiết bị thật/race sâu được ghi riêng. Thu hồi và sửa nội dung TEXT đã triển khai/nghiệm thu. Key gửi giữ RAM, reload mất key chưa xác nhận;
@@ -1211,9 +1225,9 @@ matching-social-network/
 
 ## 5. Các bước tiếp theo (Next Steps)
 
-1. Nghiệm thu Hẹn hò và Hủy tương hợp trên thiết bị thật khi có điều kiện.
-   Chọn phạm vi Hẹn hò tiếp theo với người dùng. Super Like, khoảng cách và AI
-   là các phạm vi riêng. Giữ công việc ml/CSV riêng.
+1. Nghiệm thu Thích nổi bật trên desktop/mobile khi Browser Use khả dụng.
+   Nghiệm thu Hẹn hò trên thiết bị thật khi có điều kiện. Khoảng cách, AI và
+   giới hạn lượt Thích nổi bật là các phạm vi riêng. Giữ công việc ml/CSV riêng.
 2. **Review bản sửa auth với nhóm backend:** đọc `AUTH_REFRESH_TOKEN_FIX.md`, xác
    nhận rollout cookie cũ cần re-login, strict replay và access JWT TTL. Bản sửa đã
    pass local; chưa push/merge/deploy. Không có migration/reset token cần chạy.

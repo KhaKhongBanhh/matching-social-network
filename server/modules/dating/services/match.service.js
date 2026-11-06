@@ -11,7 +11,6 @@ const {
 } = require('../helpers/dating.helper');
 
 const { DatingProfile, DatingMedia, DatingPreference, DatingMatch, SwipeInteraction, Friendship, Message, User } = models;
-const positive = { [Op.in]: ['RIGHT', 'SUPER'] };
 const participant = userId => ({ [Op.or]: [{ user_id_1: userId }, { user_id_2: userId }] });
 const peerId = (row, userId) => row.user_id_1 === userId ? row.user_id_2 : row.user_id_1;
 
@@ -89,6 +88,7 @@ class MatchService {
     const excluded = await excludedIds(userId);
     const inbound = 'FROM dating.swipe_interactions s WHERE s.swiper_id = "DatingProfile"."user_id" AND s.swiped_id = $viewer AND s.direction IN (\'RIGHT\', \'SUPER\')';
     const { count, rows } = await DatingProfile.findAndCountAll({
+      attributes: { include: [[Sequelize.literal('(SELECT s.direction ' + inbound + ')'), 'like_direction']] },
       where: {
         is_active: true,
         user_id: { [Op.notIn]: excluded },
@@ -102,7 +102,7 @@ class MatchService {
     const media = await DatingMedia.findAll({ where: { dating_profile_id: rows.map(row => row.dating_profile_id) } });
     const items = rows.map(row => {
       row.media = media.filter(item => item.dating_profile_id === row.dating_profile_id);
-      return formatCard(row);
+      return { ...formatCard(row), like_direction: row.get('like_direction') };
     });
     return { items, meta: getPaginationMeta(page, limit, count) };
   }
