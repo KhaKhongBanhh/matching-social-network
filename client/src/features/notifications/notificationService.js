@@ -8,6 +8,7 @@ const countValid = value => Number.isSafeInteger(value) && value >= 0
 export function notificationDestination(item, viewerId) {
   if (item.type === 'FRIEND_REQUEST') return '/friends?tab=received'
   if (item.type === 'FRIEND_ACCEPT') return userProfilePath(item.sender_id, viewerId)
+  if (item.type === 'DATING_MATCH') return '/dating?tab=matches'
   if (['POST_LIKE', 'POST_COMMENT', 'COMMENT_LIKE', 'POST_SHARE'].includes(item.type)) return postPath(item.data?.post_id)
   return null
 }

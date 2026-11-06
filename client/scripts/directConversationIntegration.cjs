@@ -18,7 +18,7 @@ async function main() {
     await sequelize.transaction(async transaction => {
       await models.Account.create({ account_id: accountId, username: `${label}-${marker}`, email,
         password_hash: await bcrypt.hash(password, 4), role: 'USER', is_active: true, is_email_verified: true }, { transaction });
-      await models.User.create({ user_id: userId, account_id: accountId, full_name: `${marker} ${label}` }, { transaction });
+      await models.User.create({ user_id: userId, account_id: accountId, full_name: `${marker} ${label}`, date_of_birth: '1995-01-15' }, { transaction });
       await models.UserProfile.create({ user_id: userId, privacy_level: 'PRIVATE' }, { transaction });
     });
     fixtures.push({ accountId, userId, email });

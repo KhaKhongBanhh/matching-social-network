@@ -31,6 +31,7 @@
     "test:groups:integration": "node scripts/groupCreationIntegration.cjs",
     "test:media:integration": "node scripts/mediaMessageIntegration.cjs",
     "test:direct:integration": "node scripts/directConversationIntegration.cjs",
+    "test:dating:integration": "node scripts/datingIntegration.cjs",
     "preview": "vite preview"
   },
   "dependencies": {

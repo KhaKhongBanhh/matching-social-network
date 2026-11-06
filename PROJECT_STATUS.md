@@ -1,6 +1,6 @@
 # PROJECT STATUS — Matching Social Network
 
-Cập nhật **2026-11-06**. Đã triển khai sửa nội dung tin TEXT trong chat cá nhân và nhóm: menu chung với thu hồi, nhãn Đã chỉnh sửa, cập nhật hai phía và giữ bản nháp khi xung đột. 266 client tests, 9 backend tests, 11 integration, lint/build pass; đã nghiệm thu browser hai tài khoản desktop/mobile viewport. **Task kế tiếp: lên plan Hẹn hò để duyệt.**
+Cập nhật **2026-11-06**. Đã triển khai Hẹn hò theo luồng Facebook Dating: hồ sơ riêng, Khám phá, Đã thích bạn, Tương hợp và mở Tin nhắn. Đã nghiệm thu hai tài khoản trên trình duyệt ở kích thước desktop/mobile và dọn dữ liệu thử. Mốc trước là sửa nội dung tin nhắn.
 Đây là trạng thái workspace local, không phải xác nhận code đã được đẩy lên GitHub.
 
 ## Môi trường đã dựng lại 2026-11-05
@@ -76,7 +76,42 @@ kết bạn, nhắn tin và tìm người phù hợp. Tên giao diện tạm là
 | AI thử nghiệm riêng | Python, pandas/NumPy, scikit-learn, XGBoost; artifacts/report trong ml/, chưa nối backend |
 | Kiểm tra frontend | ESLint, Node test runner, Vite production build, HTTP integration, Chrome/in-app browser desktop và mobile |
 
-## Mốc hiện tại — chỉnh sửa tin nhắn
+## Mốc hiện tại — Hẹn hò
+
+Người dùng chọn luồng Facebook Dating làm mẫu cho Gần và duyệt triển khai.
+Route `/dating` có hồ sơ opt-in, giới thiệu, tối đa 6 ảnh/video lưu trên hồ sơ
+(UI tải ảnh), chọn ảnh chính, tạm ẩn/bật lại, bộ lọc tuổi và giới tính. Ba mục
+**Khám phá**, **Đã thích bạn** và **Tương hợp** dùng thanh icon chung của Gần.
+Thích hai chiều mở hộp tương hợp. Nút Nhắn tin từ hộp thoại hoặc danh sách mở
+DIRECT chuẩn, dùng lại hội thoại cũ và tạo khi tương hợp seed chưa có hội thoại.
+Thông báo DATING_MATCH dẫn tới danh sách Tương hợp.
+
+Backend kiểm tra ngày sinh đủ 18, tài khoản hoạt động, opt-in và chặn hai chiều.
+Hồ sơ công khai trong Hẹn hò trả tuổi, không trả ngày sinh hay bộ lọc cá nhân.
+Ảnh tải lên trong `/uploads/dating` được đọc qua API có xác thực và kiểm tra
+quyền; URL ảnh mẫu ngoài máy chủ vẫn theo nhà cung cấp. Danh sách lượt thích
+đến phân trang theo lượt mới nhất. Cùng lựa chọn gửi lại trả kết quả cũ;
+`GET /dating/swipe/:userId` giúp đối chiếu sau mất phản hồi. Cùng khóa cặp người
+dùng với DIRECT để tránh trùng match/hội thoại/tin hệ thống. Preview ở API
+tương hợp tôn trọng cleared_at, bỏ tin đã thu hồi. Dùng schema, unique index và
+dữ liệu mẫu hiện có, không cần migration hoặc reset DB trong mốc này.
+
+Browser local dùng hai phiên đăng nhập riêng trong IAB, viewport 1280×900 và
+390×844. Đã tạo hồ sơ, tải/đọc ảnh, lọc ứng viên, tạm ẩn/bật lại, Thích, Thích
+lại, thấy hộp tương hợp, mở cùng hội thoại từ hai phía và mở mục Tương hợp từ
+thông báo. Ca cạnh tranh, truy vấn trạng thái sau gửi, phân trang lượt thích,
+quyền ảnh, tài khoản dưới 18/không hoạt động, chặn hai chiều và cleared_at đã
+được kiểm tra qua integration. Chưa thử thiết bị thật hoặc cắt mạng ở browser.
+Danh sách có Làm mới để thấy lượt đến khi đang mở trang.
+
+266 client tests, 9 backend message tests, lint/build và integration dating,
+direct, media đã pass. Dữ liệu thử đã dọn về baseline: 22 account, 20 user, 15 hội
+thoại, 30 tin, 33 thông báo, 20 hồ sơ Hẹn hò, 20 preferences, 20 media,
+25 lượt swipe và 10 tương hợp. API/Vite/DB local hoạt động. Mã thay đổi ở
+`client/src/features/dating/` và `server/modules/dating/`. Nhánh local
+`codex/dating-mvp` từ `ff7b103`, chưa push/merge/deploy.
+
+## Mốc trước — chỉnh sửa tin nhắn
 
 Nhánh local `codex/message-edit` từ `ca1c90f`. Chỉ người gửi còn quyền ghi sửa
 được tin TEXT trong lịch sử chat cá nhân/nhóm. Hộp sửa có Lưu/Hủy, 1–5.000 ký tự
@@ -1035,7 +1070,9 @@ nội dung/quyền/media/LIKE/comments của hai bài có sẵn.
   hoặc cleanup duplicate legacy, writer trực tiếp ngoài service không được bảo vệ.
 - Hồ sơ thành viên đã có danh sách bài viết phân trang. Quyền lấy tại thời điểm API đọc;
   thay đổi từ tab/thiết bị khác cần làm mới. URL ảnh `/uploads` đã biết vẫn công khai.
-- Hẹn hò hiện là trang khung. Tin nhắn đã có hộp thư, lịch sử và gửi TEXT được
+- Hẹn hò bản đầu đã có hồ sơ, Khám phá, Đã thích bạn, Tương hợp và mở chat.
+  Super Like, hủy tương hợp trên UI, khoảng cách và gợi ý AI ngoài phạm vi bản đầu.
+- Tin nhắn đã có hộp thư, lịch sử và gửi TEXT được
   nghiệm thu browser, có nhận realtime/tải bù và mở DIRECT mới từ Friends/Profile.
   Ảnh/PDF, tạo GROUP, Đã xem, typing và quản lý nhóm đã nghiệm thu các ca browser trong FRONTEND_MESSAGES_ACCEPTANCE.md; giới hạn upload Edge/thiết bị thật/race sâu được ghi riêng. Thu hồi và sửa nội dung TEXT đã triển khai/nghiệm thu. Key gửi giữ RAM, reload mất key chưa xác nhận;
   notification/socket side effects best-effort sau commit, chưa có durable outbox.
@@ -1091,9 +1128,10 @@ matching-social-network/
 │   │   │   │                         userProfileService/Store
 │   │   │   ├── friends/              FriendsPage, friends.css, friendsService/Store/Memory/Runtime
 │   │   │   │                         RelationshipControls, relationshipStore
+│   │   │   ├── dating/               DatingPage, DatingProfileEditor, DatingMedia, datingService, dating.css
 │   │   │   ├── messages/             MessagesPage, messageService, inboxReader, messages.css
 │   │   │   │                         MessageComposer, messageSender, messageDrafts, messageRuntime
-│   │   │   │                         MessageRecall, messageRecall, recallRuntime (thu hồi/pending)
+│   │   │   │                         MessageActions, MessageEdit, messageRecall/editRuntime (thu hồi/sửa)
 │   │   │   │                         MessageRealtimeProvider, messageRealtime/Context, threadReader, threadViewport, visibleReads
 │   │   │   │                         StartDirectMessageButton, directConversationService/Opener, direct-message.css
 │   │   │   │                         MessageAttachment, messageAttachments, multipart sender và Blob download
@@ -1119,9 +1157,9 @@ matching-social-network/
 │   │   │   └── helpers/              profileImage.helper.js: validation, decode/crop, owned path
 │   │   ├── friend/                   friend.service.js, friend.helper.js: khóa cặp, đọc quan hệ, lists
 │   │   ├── conversation/             textMessage.service/helper, conversationAccess/Events, directConversation.helper, mediaMessage.service/privateAttachments
-│   │   ├── dating/services/          swipe.service: shared DIRECT helper/pair lock, transactional match
+│   │   ├── dating/                   hồ sơ/ảnh riêng, gợi ý, lượt thích đến, tương hợp, DIRECT
 │   │   └── search/services/          search.service.js: user search + stable ID tie-break
-│   ├── database/migrations/          14 migrations, gồm send_keys, media_fingerprint, group_creation_keys và unique_read_receipts
+│   ├── database/migrations/          15 migrations, gồm metadata sửa tin nhắn
 │   ├── database/mock_data/           Script mock riêng của backend
 │   ├── middlewares/                 profileImageUpload.middleware.js và middleware khác
 │   ├── utils/                       fileStorage.js và utility khác
@@ -1142,11 +1180,9 @@ matching-social-network/
 
 ## 5. Các bước tiếp theo (Next Steps)
 
-1. **Ưu tiên Hẹn hò ngay task kế tiếp**, theo yêu cầu người dùng sau khi hoàn tất
-   sửa nội dung tin nhắn. Rà API dating/khung frontend và dữ liệu nhóm; lên plan hồ sơ hẹn hò,
-   khám phá/quẹt, tương hợp/mở chat để duyệt phạm vi. Giữ ml/CSV riêng; chưa nối AI
-   hoặc thay model trong lượt sửa tin. Không chèn thêm task chat mới trước Hẹn hò;
-   message requests vẫn hoãn. Chưa có phê duyệt triển khai cụ thể Hẹn hò.
+1. Nghiệm thu Hẹn hò trên thiết bị thật khi có điều kiện. Nếu tiếp tục Hẹn hò,
+   lên plan riêng cho hủy tương hợp và cách xử lý hội thoại hiện có. Super Like,
+   khoảng cách và AI là các phạm vi riêng. Giữ công việc ml/CSV riêng.
 2. **Review bản sửa auth với nhóm backend:** đọc `AUTH_REFRESH_TOKEN_FIX.md`, xác
    nhận rollout cookie cũ cần re-login, strict replay và access JWT TTL. Bản sửa đã
    pass local; chưa push/merge/deploy. Không có migration/reset token cần chạy.

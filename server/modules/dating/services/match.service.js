@@ -1,228 +1,188 @@
-const { Op, Sequelize } = require('sequelize');
-const { models } = require('../../../utils/modelRegistry');
+const { Op, QueryTypes, Sequelize } = require('sequelize');
+const { models, sequelize } = require('../../../utils/modelRegistry');
 const ApiError = require('../../../utils/ApiError');
 const { getPaginationMeta } = require('../../../utils/pagination');
-const { getFriendIds, getBlockedUserIds } = require('../../friend/helpers/friend.helper');
+const { getFriendIds, getBlockedUserIds, isBlockedEither, withUserPair } = require('../../friend/helpers/friend.helper');
+const { getOrCreateDirectLocked } = require('../../conversation/helpers/directConversation.helper');
+const { notifyConversation } = require('../../conversation/helpers/conversationEvents');
 const {
-  DATING_USER_ATTRIBUTES,
-  MATCH_USER_ATTRIBUTES,
-  calculateAge,
-  getBirthDateRange,
-  formatMedia,
-  sortMedia,
-  formatDatingUser,
-  requireDatingProfile,
+  DATING_USER_ATTRIBUTES, MATCH_USER_ATTRIBUTES, calculateAge, getBirthDateRange,
+  formatMedia, sortMedia, formatDatingUser, requireDatingProfile, requireActiveProfile, adultBirthDate, eligibleAccount,
 } = require('../helpers/dating.helper');
 
-const {
-  DatingProfile, DatingMedia, DatingPreference, DatingMatch, SwipeInteraction,
-  Friendship, ConversationMember, Conversation, Message, User, Account,
-} = models;
+const { DatingProfile, DatingMedia, DatingPreference, DatingMatch, SwipeInteraction, Friendship, Message, User } = models;
+const positive = { [Op.in]: ['RIGHT', 'SUPER'] };
+const participant = userId => ({ [Op.or]: [{ user_id_1: userId }, { user_id_2: userId }] });
+const peerId = (row, userId) => row.user_id_1 === userId ? row.user_id_2 : row.user_id_1;
 
-// Số candidate lấy ngẫu nhiên gấp bao nhiêu lần limit để còn sắp xếp theo mutual friends
-const CANDIDATE_POOL_FACTOR = 5;
+const eligibleUser = (as, attributes, where = {}) => ({
+  model: User, as, attributes, required: true,
+  where: { date_of_birth: adultBirthDate(), ...where }, include: [eligibleAccount()],
+});
+
+const formatCard = profile => ({
+  dating_profile_id: profile.dating_profile_id,
+  user: formatDatingUser(profile.user),
+  bio: profile.bio,
+  media: sortMedia(profile.media).map(formatMedia),
+  age: calculateAge(profile.user.date_of_birth),
+});
+
+async function excludedIds(userId) {
+  const [swipes, blocks, matches] = await Promise.all([
+    SwipeInteraction.findAll({ where: { swiper_id: userId }, attributes: ['swiped_id'] }),
+    getBlockedUserIds(userId),
+    DatingMatch.findAll({ where: { ...participant(userId), is_active: true }, attributes: ['user_id_1', 'user_id_2'] }),
+  ]);
+  return [...new Set([userId, ...blocks, ...swipes.map(row => row.swiped_id), ...matches.map(row => peerId(row, userId))])];
+}
 
 class MatchService {
-  // ==================== GỢI Ý MATCHING ====================
-
-  /**
-   * Gợi ý dating profile theo preferences:
-   * - đang active, không phải mình, chưa swipe, không có quan hệ chặn
-   * - đúng giới tính ưa thích, đúng khoảng tuổi (lọc ở SQL theo date_of_birth)
-   * - ưu tiên người có bạn chung, còn lại ngẫu nhiên
-   * Lưu ý: DB chưa có toạ độ nên chưa lọc được max_distance_km.
-   */
   static async getSuggestions(userId, limit = 10) {
-    const myProfile = await requireDatingProfile(userId, {
-      include: [{ model: DatingPreference, as: 'preference', required: false }],
+    const profile = await requireActiveProfile(userId, {
+      include: [{ model: DatingPreference, as: 'preference' }],
     });
-    if (!myProfile.is_active) {
-      throw ApiError.badRequest('Dating profile của bạn đang tắt. Hãy bật lại để nhận gợi ý.');
-    }
-    const preference = myProfile.preference;
-
-    const [swiped, blockedIds, myFriendIds] = await Promise.all([
-      SwipeInteraction.findAll({ where: { swiper_id: userId }, attributes: ['swiped_id'] }),
-      getBlockedUserIds(userId),
-      getFriendIds(userId),
-    ]);
-    const excludedIds = [userId, ...swiped.map((s) => s.swiped_id), ...blockedIds];
-
-    // Điều kiện trên bảng users
-    const userWhere = {};
-    if (preference && preference.preferred_gender && preference.preferred_gender !== 'ANY') {
-      userWhere.gender = preference.preferred_gender;
-    }
-    const { latest, earliest } = getBirthDateRange(preference?.min_age ?? null, preference?.max_age ?? null);
-    if (latest || earliest) {
-      userWhere.date_of_birth = {
-        ...(latest && { [Op.lte]: latest }),
-        ...(earliest && { [Op.gte]: earliest }),
-      };
-    }
-
+    const preference = profile.preference;
+    const [excluded, friends] = await Promise.all([excludedIds(userId), getFriendIds(userId)]);
+    const { latest, earliest } = getBirthDateRange(Math.max(preference?.min_age ?? 18, 18), preference?.max_age ?? null);
+    const userWhere = {
+      date_of_birth: { [Op.lte]: latest, ...(earliest && { [Op.gte]: earliest }) },
+      ...(preference?.preferred_gender && preference.preferred_gender !== 'ANY' && { gender: preference.preferred_gender }),
+    };
     const candidates = await DatingProfile.findAll({
-      where: { is_active: true, user_id: { [Op.notIn]: excludedIds } },
-      include: [
-        {
-          model: User,
-          as: 'user',
-          attributes: DATING_USER_ATTRIBUTES,
-          where: userWhere,
-          required: true,
-          include: [{ model: Account, as: 'account', attributes: [], where: { is_active: true }, required: true }],
-        },
-        { model: DatingMedia, as: 'media', required: false },
-      ],
+      where: { is_active: true, user_id: { [Op.notIn]: excluded } },
+      include: [eligibleUser('user', DATING_USER_ATTRIBUTES, userWhere)],
       order: Sequelize.literal('RANDOM()'),
-      limit: limit * CANDIDATE_POOL_FACTOR,
-      subQuery: false,
+      limit: limit * 5,
     });
-
-    const mutualCounts = await MatchService.countMutualFriends(
-      myFriendIds,
-      candidates.map((c) => c.user_id),
-    );
-
-    return candidates
-      .map((profile) => {
-        const user = formatDatingUser(profile.user);
-        return {
-          dating_profile_id: profile.dating_profile_id,
-          user,
-          bio: profile.bio,
-          media: sortMedia(profile.media).map(formatMedia),
-          age: calculateAge(user.date_of_birth),
-          mutual_friends_count: mutualCounts.get(profile.user_id) || 0,
-        };
-      })
-      .sort((a, b) => b.mutual_friends_count - a.mutual_friends_count)
-      .slice(0, limit);
+    const ids = candidates.map(row => row.user_id);
+    const counts = await MatchService.countMutualFriends(friends, ids);
+    const selected = candidates.sort((a, b) => (counts.get(b.user_id) || 0) - (counts.get(a.user_id) || 0)).slice(0, limit);
+    const media = await DatingMedia.findAll({ where: { dating_profile_id: selected.map(row => row.dating_profile_id) } });
+    return selected.map(row => {
+      row.media = media.filter(item => item.dating_profile_id === row.dating_profile_id);
+      return { ...formatCard(row), mutual_friends_count: counts.get(row.user_id) || 0 };
+    });
   }
 
-  /**
-   * Đếm bạn chung của mỗi candidate với mình (batch, 1 query)
-   * @returns {Promise<Map<string, number>>}
-   */
   static async countMutualFriends(myFriendIds, candidateIds) {
     const counts = new Map();
-    if (myFriendIds.length === 0 || candidateIds.length === 0) return counts;
-
+    if (!myFriendIds.length || !candidateIds.length) return counts;
     const friendships = await Friendship.findAll({
-      where: {
-        [Op.or]: [
-          { user_id_1: candidateIds, user_id_2: myFriendIds },
-          { user_id_1: myFriendIds, user_id_2: candidateIds },
-        ],
-      },
+      where: { [Op.or]: [
+        { user_id_1: candidateIds, user_id_2: myFriendIds },
+        { user_id_1: myFriendIds, user_id_2: candidateIds },
+      ] },
       attributes: ['user_id_1', 'user_id_2'],
     });
-
-    const candidateSet = new Set(candidateIds);
+    const friendIds = new Set(myFriendIds);
+    const candidates = new Set(candidateIds);
     friendships.forEach(({ user_id_1: a, user_id_2: b }) => {
-      // Phía là candidate nhận +1 bạn chung (phía còn lại là bạn của mình)
-      const candidate = candidateSet.has(a) && myFriendIds.includes(b) ? a : b;
-      counts.set(candidate, (counts.get(candidate) || 0) + 1);
+      if (candidates.has(a) && friendIds.has(b)) counts.set(a, (counts.get(a) || 0) + 1);
+      if (candidates.has(b) && friendIds.has(a)) counts.set(b, (counts.get(b) || 0) + 1);
     });
     return counts;
   }
 
-  // ==================== DANH SÁCH MATCHES ====================
+  static async getIncomingLikes(userId, { page, limit, offset }) {
+    await requireActiveProfile(userId);
+    const excluded = await excludedIds(userId);
+    const inbound = 'FROM dating.swipe_interactions s WHERE s.swiper_id = "DatingProfile"."user_id" AND s.swiped_id = $viewer AND s.direction IN (\'RIGHT\', \'SUPER\')';
+    const { count, rows } = await DatingProfile.findAndCountAll({
+      where: {
+        is_active: true,
+        user_id: { [Op.notIn]: excluded },
+        [Op.and]: Sequelize.literal('EXISTS (SELECT 1 ' + inbound + ')'),
+      },
+      bind: { viewer: userId },
+      include: [eligibleUser('user', DATING_USER_ATTRIBUTES)],
+      order: [[Sequelize.literal('(SELECT s.created_at ' + inbound + ')'), 'DESC'], ['dating_profile_id', 'DESC']],
+      limit, offset,
+    });
+    const media = await DatingMedia.findAll({ where: { dating_profile_id: rows.map(row => row.dating_profile_id) } });
+    const items = rows.map(row => {
+      row.media = media.filter(item => item.dating_profile_id === row.dating_profile_id);
+      return formatCard(row);
+    });
+    return { items, meta: getPaginationMeta(page, limit, count) };
+  }
 
   static async getMatches(userId, { page, limit, offset }) {
+    await requireDatingProfile(userId);
+    const blocked = await getBlockedUserIds(userId);
     const { count, rows } = await DatingMatch.findAndCountAll({
       where: {
         is_active: true,
-        [Op.or]: [{ user_id_1: userId }, { user_id_2: userId }],
+        [Op.or]: [
+          { user_id_1: userId, user_id_2: { [Op.notIn]: blocked } },
+          { user_id_2: userId, user_id_1: { [Op.notIn]: blocked } },
+        ],
       },
-      include: [
-        { model: User, as: 'user1', attributes: MATCH_USER_ATTRIBUTES },
-        { model: User, as: 'user2', attributes: MATCH_USER_ATTRIBUTES },
-      ],
-      order: [['matched_at', 'DESC']],
-      limit,
-      offset,
+      include: [eligibleUser('user1', MATCH_USER_ATTRIBUTES), eligibleUser('user2', MATCH_USER_ATTRIBUTES)],
+      order: [['matched_at', 'DESC'], ['match_id', 'DESC']],
+      limit, offset,
     });
-
-    const conversationByUser = await MatchService.mapConversations(
-      userId,
-      rows.map((m) => (m.user_id_1 === userId ? m.user_id_2 : m.user_id_1)),
-    );
-
-    const items = await Promise.all(rows.map(async (match) => {
-      const matchedUser = match.user_id_1 === userId ? match.user2 : match.user1;
-      const conversationId = conversationByUser.get(matchedUser.user_id) || null;
-      const lastMessage = conversationId
-        ? await Message.findOne({
-          where: { conversation_id: conversationId, is_deleted: false },
-          order: [['createdAt', 'DESC']],
-          attributes: ['message_id', 'content', 'type', 'sender_id', 'createdAt'],
-        })
-        : null;
-
+    const conversationByUser = await MatchService.mapConversations(userId, rows.map(row => peerId(row, userId)));
+    const items = await Promise.all(rows.map(async match => {
+      const peer = match.user_id_1 === userId ? match.user2 : match.user1;
+      const chat = conversationByUser.get(peer.user_id);
+      const lastMessage = chat ? await Message.findOne({
+        where: { conversation_id: chat.conversation_id, is_deleted: false,
+          ...(chat.cleared_at && { createdAt: { [Op.gt]: chat.cleared_at } }) },
+        order: [['createdAt', 'DESC'], ['message_id', 'DESC']],
+        attributes: ['message_id', 'content', 'type', 'sender_id', 'createdAt'],
+      }) : null;
       return {
         match_id: match.match_id,
-        matched_user: {
-          user_id: matchedUser.user_id,
-          full_name: matchedUser.full_name,
-          avatar_url: matchedUser.avatar_url,
-        },
-        conversation_id: conversationId,
+        matched_user: { user_id: peer.user_id, full_name: peer.full_name, avatar_url: peer.avatar_url },
+        conversation_id: chat?.conversation_id ?? null,
         last_message: lastMessage ? {
-          message_id: lastMessage.message_id,
-          content: lastMessage.content,
-          type: lastMessage.type,
-          sender_id: lastMessage.sender_id,
-          created_at: lastMessage.createdAt,
+          message_id: lastMessage.message_id, content: lastMessage.content, type: lastMessage.type,
+          sender_id: lastMessage.sender_id, created_at: lastMessage.createdAt,
         } : null,
         is_active: match.is_active,
         matched_at: match.matched_at,
       };
     }));
-
     return { items, meta: getPaginationMeta(page, limit, count) };
   }
 
-  /**
-   * Map otherUserId -> conversation_id (DIRECT) giữa mình và từng user (batch)
-   */
-  static async mapConversations(userId, otherUserIds) {
-    const result = new Map();
-    if (otherUserIds.length === 0) return result;
-
-    const mine = await ConversationMember.findAll({
-      where: { user_id: userId },
-      attributes: ['conversation_id'],
-      include: [{ model: Conversation, as: 'conversation', attributes: [], where: { type: 'DIRECT' }, required: true }],
-    });
-    if (mine.length === 0) return result;
-
-    const others = await ConversationMember.findAll({
-      where: { conversation_id: mine.map((m) => m.conversation_id), user_id: otherUserIds },
-      attributes: ['conversation_id', 'user_id'],
-    });
-    others.forEach((member) => {
-      if (!result.has(member.user_id)) result.set(member.user_id, member.conversation_id);
-    });
-    return result;
+  static async mapConversations(userId, otherUserIds, transaction) {
+    if (!otherUserIds.length) return new Map();
+    const sql = [
+      'SELECT DISTINCT ON (peer.user_id) peer.user_id, c.conversation_id, mine.cleared_at',
+      'FROM conversation.conversations c',
+      'JOIN conversation.conversation_members mine ON mine.conversation_id = c.conversation_id AND mine.user_id = :viewer',
+      'JOIN conversation.conversation_members peer ON peer.conversation_id = c.conversation_id AND peer.user_id IN (:peers)',
+      "WHERE c.type = 'DIRECT' AND (SELECT COUNT(*) FROM conversation.conversation_members m WHERE m.conversation_id = c.conversation_id) = 2",
+      'ORDER BY peer.user_id, c.created_at ASC, c.conversation_id ASC',
+    ].join('\n');
+    const rows = await sequelize.query(sql, { replacements: { viewer: userId, peers: otherUserIds }, type: QueryTypes.SELECT, transaction });
+    return new Map(rows.map(row => [row.user_id, row]));
   }
 
-  // ==================== UNMATCH ====================
+  static async openConversation(userId, matchId) {
+    const where = { ...participant(userId), match_id: matchId, is_active: true };
+    const match = await DatingMatch.findOne({ where });
+    if (!match) throw ApiError.notFound('Không tìm thấy tương hợp.');
+    const otherId = peerId(match, userId);
+    const result = await withUserPair(userId, otherId, async transaction => {
+      await requireDatingProfile(userId, { transaction });
+      await requireDatingProfile(otherId, { transaction });
+      const current = await DatingMatch.findOne({ where, transaction, lock: transaction.LOCK.UPDATE });
+      if (!current || await isBlockedEither(userId, otherId, { transaction })) throw ApiError.notFound('Không tìm thấy tương hợp.');
+      return getOrCreateDirectLocked(userId, otherId, transaction);
+    }, true);
+    if (result.created) await notifyConversation(result.conversationId);
+    return { conversation_id: result.conversationId };
+  }
 
-  /**
-   * Hủy match: is_active = false. Conversation được giữ nguyên (có thể là cuộc trò chuyện
-   * đã tồn tại từ trước giữa 2 người bạn bè).
-   */
   static async unmatch(userId, matchId) {
-    const match = await DatingMatch.findByPk(matchId);
-    if (!match || (match.user_id_1 !== userId && match.user_id_2 !== userId)) {
-      throw ApiError.notFound('Không tìm thấy match');
-    }
-    if (!match.is_active) throw ApiError.badRequest('Match này đã được hủy trước đó');
-
-    await match.update({ is_active: false });
+    const match = await DatingMatch.findOne({ where: { ...participant(userId), match_id: matchId } });
+    if (!match) throw ApiError.notFound('Không tìm thấy tương hợp.');
+    const [changed] = await DatingMatch.update({ is_active: false }, { where: { match_id: matchId, is_active: true } });
+    if (!changed) throw ApiError.badRequest('Tương hợp này đã được hủy trước đó.');
   }
 }
 
 module.exports = MatchService;
-

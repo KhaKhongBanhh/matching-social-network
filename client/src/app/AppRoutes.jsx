@@ -14,6 +14,7 @@ import SearchPage from '../features/search/SearchPage.jsx'
 import { lazy, Suspense } from 'react'
 const CreateGroupPage = lazy(() => import('../features/messages/CreateGroupPage.jsx'))
 const MessagesPage = lazy(() => import('../features/messages/MessagesPage.jsx'))
+const DatingPage = lazy(() => import('../features/dating/DatingPage.jsx'))
 import FriendsPage from '../features/friends/FriendsPage.jsx'
 import UserProfilePage from '../features/profile/UserProfilePage.jsx'
 import ConnectionPage from '../features/development/ConnectionPage.jsx'
@@ -28,13 +29,14 @@ export default function AppRoutes() {
       <Route element={<AppLayout />}>
         <Route index element={<HomePage />} />
         <Route element={<RequireAuth />}>
-          {Object.entries(featurePages).filter(([path]) => !['profile', 'feed', 'friends', 'notifications', 'search', 'messages'].includes(path)).map(([path, page]) => (
+          {Object.entries(featurePages).filter(([path]) => !['profile', 'feed', 'friends', 'notifications', 'search', 'messages', 'dating'].includes(path)).map(([path, page]) => (
             <Route key={path} path={path} element={<FeaturePreviewPage {...page} />} />
           ))}
           <Route path="profile" element={<MyProfilePage />} />
           <Route path="feed" element={<FeedPage />} />
           <Route path="notifications" element={<NotificationsPage />} />
           <Route path="search" element={<SearchPage />} />
+          <Route path="dating" element={<Suspense fallback={<p role="status">Đang mở Hẹn hò…</p>}><DatingPage /></Suspense>} />
           <Route path="messages" element={<Suspense fallback={<p role="status">Đang tải tin nhắn…</p>}><MessagesPage /></Suspense>} />
           <Route path="messages/new" element={<Suspense fallback={<p role="status">Đang tải trang tạo nhóm…</p>}><CreateGroupPage /></Suspense>} />
           <Route path="messages/:conversationId" element={<Suspense fallback={<p role="status">Đang tải tin nhắn…</p>}><MessagesPage /></Suspense>} />

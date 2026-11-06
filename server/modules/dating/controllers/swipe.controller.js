@@ -11,5 +11,10 @@ const swipe = asyncHandler(async (req, res) => {
   return ApiResponse.success(res, 200, data.is_match ? 'Đã match!' : 'Đã ghi nhận.', data);
 });
 
-module.exports = { swipe };
+const status = asyncHandler(async (req, res) => {
+  const data = await SwipeService.status(req.user.userId, req.params.userId);
+  return ApiResponse.success(res, 200, 'Success', data);
+});
+
+module.exports = { swipe, status };
 

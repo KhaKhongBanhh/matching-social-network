@@ -1,0 +1,90 @@
+import { api } from '../../services/api.js'
+import { ApiError } from '../../services/apiClient.js'
+import { validProfileId } from '../../services/userProfilePath.js'
+import { messagePath } from '../messages/messageService.js'
+
+const invalid = () => new ApiError('Chưa xác nhận được dữ liệu Hẹn hò.', { code: 'INVALID_RESPONSE' })
+const pathId = value => {
+  if (!validProfileId(value)) throw invalid()
+  return encodeURIComponent(value)
+}
+const request = (path, options = {}) => api.request('/v1/dating' + path, { auth: true, ...options })
+const validUser = user => validProfileId(user?.user_id) && typeof user.full_name === 'string'
+const directions = [null, 'LEFT', 'RIGHT', 'SUPER']
+
+function parseProfile(profile) {
+  if (!validProfileId(profile?.dating_profile_id) || !validUser(profile.user) ||
+      !Number.isInteger(profile.age) || profile.age < 18 || !Array.isArray(profile.media) ||
+      !profile.media.every(item => validProfileId(item?.media_id) && typeof item.url === 'string')) throw invalid()
+  return profile
+}
+
+function parseOwnProfile(profile) {
+  const own = parseProfile(profile)
+  const p = own.preferences
+  if (typeof own.is_active !== 'boolean' || !Number.isInteger(p?.min_age) ||
+      !Number.isInteger(p?.max_age) || typeof p.preferred_gender !== 'string') throw invalid()
+  return own
+}
+
+function parseMatch(match) {
+  if (!validProfileId(match?.match_id) || !validUser(match.matched_user)) throw invalid()
+  return match
+}
+
+function parseSwipe(result, targetId) {
+  if (!directions.includes(result?.direction) || typeof result.is_match !== 'boolean' ||
+      (result.is_match && parseMatch(result.match).matched_user.user_id !== targetId)) throw invalid()
+  return result
+}
+
+async function page(path, pageNumber, parse, signal) {
+  const payload = await request(path, { query: { page: pageNumber, limit: 12 }, signal })
+  if (!Array.isArray(payload?.data) || payload.meta?.current_page !== pageNumber ||
+      typeof payload.meta.has_next !== 'boolean') throw invalid()
+  return { items: payload.data.map(parse), hasNext: payload.meta.has_next }
+}
+
+export const uncertainWrite = error => !error?.status || error.status >= 500 || error.code === 'INVALID_RESPONSE'
+
+export const dating = {
+  async profile(signal) {
+    try { return parseOwnProfile((await request('/profile', { signal })).data) }
+    catch (error) { if (error.status === 404) return null; throw error }
+  },
+  async saveProfile({ bio, active, files = [] }) {
+    const body = new FormData()
+    if (bio !== undefined) body.set('bio', bio.trim())
+    if (active !== undefined) body.set('is_active', String(active))
+    for (const file of files) body.append('media', file)
+    return parseOwnProfile((await request('/profile', { method: 'PUT', body })).data)
+  },
+  async savePreferences(body) {
+    return (await request('/preferences', { method: 'PUT', body })).data
+  },
+  async deleteMedia(id) { await request('/profile/media/' + pathId(id), { method: 'DELETE' }) },
+  async primaryMedia(id) { await request('/profile/media/' + pathId(id) + '/primary', { method: 'PUT' }) },
+  media(id, signal) { return request('/media/' + pathId(id), { signal, responseType: 'blob' }) },
+  async suggestions(signal) {
+    const { data } = await request('/suggestions', { signal })
+    if (!Array.isArray(data)) throw invalid()
+    return { items: data.map(parseProfile), hasNext: false }
+  },
+  likes: (number, signal) => page('/likes', number, parseProfile, signal),
+  matches: (number, signal) => page('/matches', number, parseMatch, signal),
+  async swipe(id, direction) {
+    const { data } = await request('/swipe', { method: 'POST', body: { swiped_id: id, direction } })
+    const result = parseSwipe(data, id)
+    if (result.direction !== direction) throw invalid()
+    return result
+  },
+  async swipeStatus(id) {
+    return parseSwipe((await request('/swipe/' + pathId(id))).data, id)
+  },
+  async openChat(id) {
+    const { data } = await request('/matches/' + pathId(id) + '/conversation', { method: 'POST' })
+    const path = messagePath(data?.conversation_id)
+    if (!path) throw invalid()
+    return path
+  },
+}

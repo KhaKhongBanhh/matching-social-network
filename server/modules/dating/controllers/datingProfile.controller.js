@@ -1,4 +1,7 @@
+const path = require('node:path');
 const DatingProfileService = require('../services/datingProfile.service');
+const { UPLOAD_ROOT } = require('../../../utils/fileStorage');
+const ApiError = require('../../../utils/ApiError');
 const ApiResponse = require('../../../utils/ApiResponse');
 const asyncHandler = require('../../../utils/asyncHandler');
 
@@ -58,7 +61,15 @@ const updatePreferences = asyncHandler(async (req, res) => {
   return ApiResponse.success(res, 200, 'Đã cập nhật sở thích hẹn hò.', data);
 });
 
+const getMedia = asyncHandler(async (req, res, next) => {
+  const filename = await DatingProfileService.getMediaFilename(req.user.userId, req.params.mediaId);
+  res.sendFile(filename, { root: path.join(UPLOAD_ROOT, 'dating'), cacheControl: false }, error => {
+    if (error) next(error.status === 404 ? ApiError.notFound('Không tìm thấy ảnh hoặc video.') : error);
+  });
+});
+
 module.exports = {
+  getMedia,
   getMyProfile,
   upsertProfile,
   getUserProfile,

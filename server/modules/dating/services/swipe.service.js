@@ -1,134 +1,113 @@
-const { getOrCreateDirectLocked } = require('../../conversation/helpers/directConversation.helper');
-const { notifyConversation } = require('../../conversation/helpers/conversationEvents');
 const { Op } = require('sequelize');
 const { models } = require('../../../utils/modelRegistry');
 const ApiError = require('../../../utils/ApiError');
-const NotificationService = require('../../notification/services/notification.service');
+const { getOrCreateDirectLocked } = require('../../conversation/helpers/directConversation.helper');
+const { notifyConversation } = require('../../conversation/helpers/conversationEvents');
 const { isBlockedEither, withUserPair } = require('../../friend/helpers/friend.helper');
-const {
-  MATCH_USER_ATTRIBUTES,
-  requireDatingProfile,
-  orderedPair,
-} = require('../helpers/dating.helper');
+const NotificationService = require('../../notification/services/notification.service');
+const { MATCH_USER_ATTRIBUTES, requireActiveProfile, orderedPair } = require('../helpers/dating.helper');
 
-const {
-  DatingProfile, DatingMatch, SwipeInteraction,
-  Conversation, Message, User,
-} = models;
+const { DatingMatch, SwipeInteraction, Conversation, Message, User } = models;
+
+function findMatch(userId, targetId, transaction) {
+  return DatingMatch.findOne({
+    where: { [Op.or]: [
+      { user_id_1: userId, user_id_2: targetId },
+      { user_id_1: targetId, user_id_2: userId },
+    ] },
+    transaction,
+  });
+}
+
+function withDatingPair(userId, targetId, work) {
+  if (userId === targetId) throw ApiError.badRequest('Bạn không thể thích hoặc bỏ qua chính mình.');
+  return withUserPair(userId, targetId, async transaction => {
+    await requireActiveProfile(userId, { transaction });
+    if (await isBlockedEither(userId, targetId, { transaction })) throw ApiError.notFound('Hồ sơ Hẹn hò không khả dụng.');
+    try {
+      await requireActiveProfile(targetId, { transaction });
+    } catch (error) {
+      if ([403, 404].includes(error.statusCode)) throw ApiError.notFound('Hồ sơ Hẹn hò không khả dụng.');
+      throw error;
+    }
+    return work(transaction);
+  }, true);
+}
+
+async function outcome(userId, targetId, direction, transaction, match, conversationId) {
+  if (direction === 'LEFT' || !match?.is_active) return { direction, is_match: false };
+  const [target, chats] = await Promise.all([
+    User.findByPk(targetId, { attributes: MATCH_USER_ATTRIBUTES, transaction }),
+    conversationId ? new Map() : require('./match.service').mapConversations(userId, [targetId], transaction),
+  ]);
+  return {
+    direction,
+    is_match: true,
+    match: {
+      match_id: match.match_id,
+      matched_user: { user_id: target.user_id, full_name: target.full_name, avatar_url: target.avatar_url },
+      conversation_id: conversationId ?? chats.get(targetId)?.conversation_id ?? null,
+    },
+  };
+}
 
 class SwipeService {
-  /**
-   * Swipe LEFT / RIGHT / SUPER. Nếu 2 bên cùng thích -> tạo match + conversation + system message.
-   * @returns {Promise<{ is_match: boolean, match?: object }>}
-   */
-  static async swipe(userId, swipedId, direction) {
-    // 1. Validate
-    if (userId === swipedId) throw ApiError.badRequest('Bạn không thể swipe chính mình');
-
-    const myProfile = await requireDatingProfile(userId);
-    if (!myProfile.is_active) {
-      throw ApiError.badRequest('Dating profile của bạn đang tắt. Hãy bật lại để swipe.');
-    }
-
-    const [targetUser, targetProfile] = await Promise.all([
-      User.findByPk(swipedId, { attributes: MATCH_USER_ATTRIBUTES }),
-      DatingProfile.findOne({ where: { user_id: swipedId, is_active: true }, attributes: ['dating_profile_id'] }),
-    ]);
-    if (!targetUser || !targetProfile) throw ApiError.notFound('Không tìm thấy người dùng này trong hẹn hò');
-
-    if (await isBlockedEither(userId, swipedId)) {
-      throw ApiError.notFound('Không tìm thấy người dùng này trong hẹn hò');
-    }
-
-    const existingSwipe = await SwipeInteraction.findOne({
-      where: { swiper_id: userId, swiped_id: swipedId },
-      attributes: ['swipe_id'],
+  static async status(userId, targetId) {
+    return withDatingPair(userId, targetId, async transaction => {
+      const swipe = await SwipeInteraction.findOne({ where: { swiper_id: userId, swiped_id: targetId }, transaction });
+      if (!swipe) return { direction: null, is_match: false };
+      return outcome(userId, targetId, swipe.direction, transaction, await findMatch(userId, targetId, transaction));
     });
-    if (existingSwipe) throw ApiError.conflict('Bạn đã swipe người này trước đó');
+  }
 
-    // 2. LEFT -> chỉ ghi nhận
-    if (direction === 'LEFT') {
-      await SwipeInteraction.create({ swiper_id: userId, swiped_id: swipedId, direction });
-      return { is_match: false };
-    }
+  static async swipe(userId, targetId, direction) {
+    const result = await withDatingPair(userId, targetId, async transaction => {
+      const where = { swiper_id: userId, swiped_id: targetId };
+      const existing = await SwipeInteraction.findOne({ where, transaction });
+      if (existing) {
+        if (existing.direction !== direction) throw ApiError.conflict('Bạn đã chọn thao tác khác cho hồ sơ này.');
+        return { data: await outcome(userId, targetId, direction, transaction, await findMatch(userId, targetId, transaction)) };
+      }
 
-    // 3. RIGHT / SUPER -> ghi nhận + kiểm tra match trong 1 transaction
-    const result = await withUserPair(userId, swipedId, async (transaction) => {
-      if (await isBlockedEither(userId, swipedId, { transaction })) throw ApiError.notFound('Không tìm thấy người dùng này trong hẹn hò');
-      if (await SwipeInteraction.findOne({ where: { swiper_id: userId, swiped_id: swipedId }, transaction })) throw ApiError.conflict('Bạn đã swipe người này trước đó');
-      await SwipeInteraction.create({ swiper_id: userId, swiped_id: swipedId, direction }, { transaction });
+      await SwipeInteraction.create({ ...where, direction }, { transaction });
+      if (direction === 'LEFT') return { data: { direction, is_match: false } };
 
+      let match = await findMatch(userId, targetId, transaction);
+      if (match?.is_active) return { data: await outcome(userId, targetId, direction, transaction, match) };
       const reciprocal = await SwipeInteraction.findOne({
-        where: {
-          swiper_id: swipedId,
-          swiped_id: userId,
-          direction: { [Op.in]: ['RIGHT', 'SUPER'] },
-        },
+        where: { swiper_id: targetId, swiped_id: userId, direction: { [Op.in]: ['RIGHT', 'SUPER'] } },
         transaction,
       });
-      if (!reciprocal) return { isMatch: false };
+      if (!reciprocal) return { data: { direction, is_match: false } };
 
-      const [id1, id2] = orderedPair(userId, swipedId);
-      const [match] = await DatingMatch.findOrCreate({
-        where: { user_id_1: id1, user_id_2: id2 },
-        defaults: { user_id_1: id1, user_id_2: id2, is_active: true, matched_at: new Date() },
-        transaction,
-      });
-      if (!match.is_active) await match.update({ is_active: true, matched_at: new Date() }, { transaction });
-
-      const { conversationId } = await getOrCreateDirectLocked(userId, swipedId, transaction);
-
+      const [id1, id2] = orderedPair(userId, targetId);
+      if (match) await match.update({ is_active: true, matched_at: new Date() }, { transaction });
+      else match = await DatingMatch.create({ user_id_1: id1, user_id_2: id2 }, { transaction });
+      const { conversationId } = await getOrCreateDirectLocked(userId, targetId, transaction);
       await Message.create({
-        conversation_id: conversationId,
-        sender_id: userId,
-        content: 'Hai bạn đã match! Hãy bắt đầu trò chuyện nào 💕',
-        type: 'SYSTEM',
+        conversation_id: conversationId, sender_id: userId, type: 'SYSTEM',
+        content: 'Hai bạn đã tương hợp! Hãy bắt đầu trò chuyện nào 💕',
       }, { transaction });
-
-      const conversation = await Conversation.findByPk(conversationId, { transaction });
-      conversation.changed('updatedAt', true);
-      await conversation.save({ fields: ['updatedAt'], transaction });
-      return { isMatch: true, match, conversationId };
-    }, true);
-
-    if (!result.isMatch) return { is_match: false };
-
-    await notifyConversation(result.conversationId);
-
-    // 4. Notification cho cả 2 (fire-and-forget, sau khi commit)
-    const me = await User.findByPk(userId, { attributes: MATCH_USER_ATTRIBUTES });
-    const data = { match_id: result.match.match_id, conversation_id: result.conversationId };
-    NotificationService.notify({
-      recipientId: swipedId,
-      senderId: userId,
-      type: 'DATING_MATCH',
-      title: 'Match mới! 💕',
-      body: `Bạn và ${me ? me.full_name : 'một người dùng'} đã match!`,
-      data,
-    });
-    NotificationService.notify({
-      recipientId: userId,
-      senderId: swipedId,
-      type: 'DATING_MATCH',
-      title: 'Match mới! 💕',
-      body: `Bạn và ${targetUser.full_name} đã match!`,
-      data,
+      const chat = await Conversation.findByPk(conversationId, { transaction });
+      chat.changed('updatedAt', true);
+      await chat.save({ fields: ['updatedAt'], transaction });
+      return { createdMatch: true, data: await outcome(userId, targetId, direction, transaction, match, conversationId) };
     });
 
-    return {
-      is_match: true,
-      match: {
-        match_id: result.match.match_id,
-        matched_user: {
-          user_id: targetUser.user_id,
-          full_name: targetUser.full_name,
-          avatar_url: targetUser.avatar_url,
-        },
-        conversation_id: result.conversationId,
-      },
-    };
+    if (result.createdMatch) {
+      const match = result.data.match;
+      await notifyConversation(match.conversation_id);
+      const me = await User.findByPk(userId, { attributes: MATCH_USER_ATTRIBUTES });
+      const data = { match_id: match.match_id, conversation_id: match.conversation_id };
+      for (const [recipientId, senderId, name] of [[targetId, userId, me?.full_name], [userId, targetId, match.matched_user.full_name]]) {
+        NotificationService.notify({
+          recipientId, senderId, type: 'DATING_MATCH', title: 'Tương hợp mới!',
+          body: 'Bạn và ' + (name || 'một người dùng') + ' đã tương hợp.', data,
+        });
+      }
+    }
+    return result.data;
   }
 }
 
 module.exports = SwipeService;
-

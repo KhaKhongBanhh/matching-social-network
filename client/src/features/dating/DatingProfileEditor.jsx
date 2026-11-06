@@ -1,0 +1,156 @@
+import { useRef, useState } from 'react'
+import Button from '../../components/ui/Button.jsx'
+import DatingMedia from './DatingMedia.jsx'
+import { dating, uncertainWrite } from './datingService.js'
+
+const photoTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
+const MAX_PHOTOS = 6
+
+export default function DatingProfileEditor({ profile, onChange }) {
+  const [bio, setBio] = useState(profile?.bio ?? '')
+  const [files, setFiles] = useState([])
+  const [preferences, setPreferences] = useState(profile?.preferences ?? {})
+  const [confirm, setConfirm] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [needsCheck, setNeedsCheck] = useState(false)
+  const [notice, setNotice] = useState(null)
+  const [error, setError] = useState(null)
+  const inFlight = useRef(false)
+
+  async function run(work, success, { mutation = true } = {}) {
+    if (inFlight.current) return
+    inFlight.current = true
+    setBusy(true)
+    setError(null)
+    setNotice(null)
+    try {
+      await work()
+      setNotice(success)
+    } catch (failure) {
+      setError(failure.message)
+      if (mutation && uncertainWrite(failure) && failure.code !== 'RETRY_REQUIRED') setNeedsCheck(true)
+    } finally {
+      inFlight.current = false
+      setBusy(false)
+    }
+  }
+
+  const check = () => run(async () => {
+    const latest = await dating.profile()
+    if (latest?.media.some(item => !profile?.media.some(old => old.media_id === item.media_id))) setFiles([])
+    onChange(latest)
+    setNeedsCheck(false)
+  }, 'Đã kiểm tra hồ sơ trên máy chủ.', { mutation: false })
+
+  const pickFiles = event => {
+    const selected = Array.from(event.currentTarget.files)
+    event.currentTarget.value = ''
+    if (!selected.length) return
+    if (selected.some(file => !photoTypes.includes(file.type) || file.size > 10 * 1024 * 1024 || file.size === 0)) {
+      setError('Chọn ảnh JPG, PNG, WebP hoặc GIF, tối đa 10 MiB mỗi ảnh.')
+      return
+    }
+    if ((profile?.media.length ?? 0) + files.length + selected.length > MAX_PHOTOS) {
+      setError('Hồ sơ có thể có tối đa 6 ảnh hoặc video.')
+      return
+    }
+    setError(null)
+    setFiles([...files, ...selected])
+  }
+
+  const saveProfile = event => {
+    event.preventDefault()
+    void run(async () => {
+      const latest = await dating.saveProfile({ bio, active: profile ? undefined : true, files })
+      onChange(latest)
+      setBio(latest.bio ?? '')
+      setFiles([])
+    }, profile ? 'Đã lưu hồ sơ Hẹn hò.' : 'Đã bật hồ sơ Hẹn hò. Bạn có thể vào Khám phá.')
+  }
+
+  const toggleVisibility = () => run(async () => {
+    onChange(await dating.saveProfile({ active: !profile.is_active }))
+  }, profile.is_active ? 'Đã tạm ẩn hồ sơ.' : 'Hồ sơ đã hiển thị trong Khám phá.')
+
+  const savePreferences = event => {
+    event.preventDefault()
+    const current = { ...profile.preferences, ...preferences }
+    const minAge = Number(current.min_age), maxAge = Number(current.max_age)
+    if (!Number.isInteger(minAge) || !Number.isInteger(maxAge) || minAge < 18 || maxAge > 100 || minAge > maxAge) {
+      setError('Chọn khoảng tuổi hợp lệ từ 18 đến 100.')
+      return
+    }
+    void run(async () => {
+      const saved = await dating.savePreferences({ min_age: minAge, max_age: maxAge, preferred_gender: current.preferred_gender })
+      setPreferences(saved)
+      onChange({ ...profile, preferences: saved })
+    }, 'Đã lưu bộ lọc Khám phá.')
+  }
+
+  const changePhoto = (id, remove) => run(async () => {
+    if (remove) await dating.deleteMedia(id)
+    else await dating.primaryMedia(id)
+    try { onChange(await dating.profile()) }
+    catch { setNeedsCheck(true); throw new Error('Thao tác đã lưu. Hãy kiểm tra để tải lại ảnh mới nhất.') }
+    setConfirm(null)
+  }, remove ? 'Đã xóa ảnh hoặc video.' : 'Đã đổi ảnh chính.')
+
+  const disabled = busy || needsCheck
+  const name = profile?.user.full_name ?? 'bạn'
+  return <div className="dating-settings">
+    <section className="dating-panel">
+      <h2>{profile ? 'Hồ sơ Hẹn hò' : 'Tạo hồ sơ Hẹn hò'}</h2>
+      <p className="dating-muted">{profile
+        ? 'Ảnh và giới thiệu này dành cho những người tham gia Hẹn hò.'
+        : 'Dành cho người từ 18 tuổi. Khi bật, hồ sơ này có thể xuất hiện trong gợi ý Hẹn hò.'}</p>
+      {profile && <div className="dating-visibility">
+        <span>{profile.is_active ? 'Hồ sơ đang hiển thị' : 'Hồ sơ đang tạm ẩn'}</span>
+        <Button variant="secondary" onClick={toggleVisibility} disabled={disabled}>{profile.is_active ? 'Tạm ẩn hồ sơ' : 'Hiện lại hồ sơ'}</Button>
+      </div>}
+      <form className="dating-form" onSubmit={saveProfile}>
+        <label htmlFor="dating-bio">Giới thiệu</label>
+        <textarea id="dating-bio" rows={4} maxLength={1000} value={bio} onChange={event => setBio(event.target.value)} disabled={disabled} placeholder="Một điều bạn muốn người khác biết về mình…" />
+        {profile?.media.length > 0 && <ul className="dating-photo-grid">
+          {profile.media.map((media, index) => <li key={media.media_id}>
+            <div className="dating-photo-preview"><DatingMedia media={media} name={name} /></div>
+            {media.is_primary ? <span className="dating-photo-main">Ảnh chính</span> :
+              <button type="button" disabled={disabled} aria-label={'Đặt ảnh ' + (index + 1) + ' làm ảnh chính'} onClick={() => changePhoto(media.media_id, false)}>Đặt ảnh chính</button>}
+            {confirm === media.media_id ? <div className="dating-inline-actions">
+              <button type="button" disabled={disabled} onClick={() => changePhoto(media.media_id, true)}>Xác nhận xóa</button>
+              <button type="button" onClick={() => setConfirm(null)}>Hủy</button>
+            </div> : <button type="button" disabled={disabled} aria-label={'Xóa ảnh ' + (index + 1)} onClick={() => setConfirm(media.media_id)}>Xóa</button>}
+          </li>)}
+        </ul>}
+        <label htmlFor="dating-photo">Thêm ảnh</label>
+        <input id="dating-photo" type="file" accept={photoTypes.join(',')} multiple onChange={pickFiles} disabled={disabled || (profile?.media.length ?? 0) + files.length >= MAX_PHOTOS} />
+        {files.length > 0 && <ul className="dating-file-list">{files.map((file, index) =>
+          <li key={index}><span>{file.name}</span><button type="button" disabled={disabled} aria-label={'Bỏ ảnh ' + file.name} onClick={() => setFiles(files.filter((_, item) => item !== index))}>Bỏ</button></li>)}</ul>}
+        <Button type="submit" disabled={disabled || (profile && bio.trim() === (profile.bio ?? '') && !files.length)}>
+          {profile ? 'Lưu hồ sơ' : 'Bật hồ sơ Hẹn hò'}
+        </Button>
+      </form>
+    </section>
+    {profile && <section className="dating-panel">
+      <h2>Bạn muốn gặp ai?</h2>
+      <p className="dating-muted">Dùng các lựa chọn này để điều chỉnh gợi ý trong Khám phá.</p>
+      <form className="dating-form" onSubmit={savePreferences}>
+        <div className="dating-age-fields">
+          <label>Tuổi từ<input type="number" min="18" max="100" required value={preferences.min_age ?? profile.preferences.min_age}
+            onChange={event => setPreferences({ ...profile.preferences, ...preferences, min_age: event.target.value })} disabled={disabled} /></label>
+          <label>Đến tuổi<input type="number" min="18" max="100" required value={preferences.max_age ?? profile.preferences.max_age}
+            onChange={event => setPreferences({ ...profile.preferences, ...preferences, max_age: event.target.value })} disabled={disabled} /></label>
+        </div>
+        <label htmlFor="dating-gender">Giới tính muốn gặp</label>
+        <select id="dating-gender" value={preferences.preferred_gender ?? profile.preferences.preferred_gender}
+          onChange={event => setPreferences({ ...profile.preferences, ...preferences, preferred_gender: event.target.value })} disabled={disabled}>
+          <option value="ANY">Tất cả</option><option value="FEMALE">Nữ</option><option value="MALE">Nam</option><option value="OTHER">Khác</option>
+        </select>
+        <Button type="submit" disabled={disabled}>Lưu bộ lọc</Button>
+      </form>
+    </section>}
+    {busy && <p role="status">Đang cập nhật Hẹn hò…</p>}
+    {error && <p className="dating-error" role="alert">{error}</p>}
+    {needsCheck && <Button variant="secondary" disabled={busy} onClick={check}>Kiểm tra trạng thái hồ sơ</Button>}
+    {notice && <p className="dating-notice" role="status">{notice}</p>}
+  </div>
+}

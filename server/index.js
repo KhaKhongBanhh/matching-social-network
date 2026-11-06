@@ -33,7 +33,8 @@ app.use('/uploads', (req, res, next) => {
   let requested;
   try { requested = require('node:path').posix.normalize(decodeURIComponent(req.path).replace(/\\/g, '/')); }
   catch { return res.sendStatus(404); }
-  if (requested.split('/').filter(Boolean)[0]?.replace(/[. ]+$/, '').toLowerCase() === 'messages') {
+  const folder = requested.split('/').filter(Boolean)[0]?.replace(/[. ]+$/, '').toLowerCase();
+  if (folder === 'messages' || folder === 'dating') {
     res.setHeader('Cache-Control', 'no-store');
     return res.sendStatus(404);
   }
