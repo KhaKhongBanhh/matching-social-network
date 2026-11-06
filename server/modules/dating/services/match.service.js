@@ -4,10 +4,10 @@ const ApiError = require('../../../utils/ApiError');
 const { getPaginationMeta } = require('../../../utils/pagination');
 const { getFriendIds, getBlockedUserIds, isBlockedEither, withUserPair } = require('../../friend/helpers/friend.helper');
 const { getOrCreateDirectLocked } = require('../../conversation/helpers/directConversation.helper');
-const { notifyConversation } = require('../../conversation/helpers/conversationEvents');
+const { notifyConversation, notifyUsers } = require('../../conversation/helpers/conversationEvents');
 const {
   DATING_USER_ATTRIBUTES, MATCH_USER_ATTRIBUTES, calculateAge, getBirthDateRange,
-  formatMedia, sortMedia, formatDatingUser, requireDatingProfile, requireActiveProfile, adultBirthDate, eligibleAccount,
+  formatMedia, sortMedia, formatDatingUser, requireDatingProfile, requireActiveProfile, requireEligibleUser, adultBirthDate, eligibleAccount,
 } = require('../helpers/dating.helper');
 
 const { DatingProfile, DatingMedia, DatingPreference, DatingMatch, SwipeInteraction, Friendship, Message, User } = models;
@@ -32,7 +32,7 @@ async function excludedIds(userId) {
   const [swipes, blocks, matches] = await Promise.all([
     SwipeInteraction.findAll({ where: { swiper_id: userId }, attributes: ['swiped_id'] }),
     getBlockedUserIds(userId),
-    DatingMatch.findAll({ where: { ...participant(userId), is_active: true }, attributes: ['user_id_1', 'user_id_2'] }),
+    DatingMatch.findAll({ where: participant(userId), attributes: ['user_id_1', 'user_id_2'] }),
   ]);
   return [...new Set([userId, ...blocks, ...swipes.map(row => row.swiped_id), ...matches.map(row => peerId(row, userId))])];
 }
@@ -136,6 +136,7 @@ class MatchService {
         match_id: match.match_id,
         matched_user: { user_id: peer.user_id, full_name: peer.full_name, avatar_url: peer.avatar_url },
         conversation_id: chat?.conversation_id ?? null,
+        dating_conversation: chat?.dating_match_id === match.match_id,
         last_message: lastMessage ? {
           message_id: lastMessage.message_id, content: lastMessage.content, type: lastMessage.type,
           sender_id: lastMessage.sender_id, created_at: lastMessage.createdAt,
@@ -150,7 +151,7 @@ class MatchService {
   static async mapConversations(userId, otherUserIds, transaction) {
     if (!otherUserIds.length) return new Map();
     const sql = [
-      'SELECT DISTINCT ON (peer.user_id) peer.user_id, c.conversation_id, mine.cleared_at',
+      'SELECT DISTINCT ON (peer.user_id) peer.user_id, c.conversation_id, c.dating_match_id, mine.cleared_at',
       'FROM conversation.conversations c',
       'JOIN conversation.conversation_members mine ON mine.conversation_id = c.conversation_id AND mine.user_id = :viewer',
       'JOIN conversation.conversation_members peer ON peer.conversation_id = c.conversation_id AND peer.user_id IN (:peers)',
@@ -171,17 +172,31 @@ class MatchService {
       await requireDatingProfile(otherId, { transaction });
       const current = await DatingMatch.findOne({ where, transaction, lock: transaction.LOCK.UPDATE });
       if (!current || await isBlockedEither(userId, otherId, { transaction })) throw ApiError.notFound('Không tìm thấy tương hợp.');
-      return getOrCreateDirectLocked(userId, otherId, transaction);
+      return getOrCreateDirectLocked(userId, otherId, transaction, { datingMatchId: matchId });
     }, true);
     if (result.created) await notifyConversation(result.conversationId);
     return { conversation_id: result.conversationId };
   }
 
   static async unmatch(userId, matchId) {
-    const match = await DatingMatch.findOne({ where: { ...participant(userId), match_id: matchId } });
+    const where = { ...participant(userId), match_id: matchId };
+    const match = await DatingMatch.findOne({ where });
     if (!match) throw ApiError.notFound('Không tìm thấy tương hợp.');
-    const [changed] = await DatingMatch.update({ is_active: false }, { where: { match_id: matchId, is_active: true } });
-    if (!changed) throw ApiError.badRequest('Tương hợp này đã được hủy trước đó.');
+    const otherId = peerId(match, userId);
+    const result = await withUserPair(userId, otherId, async transaction => {
+      await requireEligibleUser(userId, transaction);
+      const current = await DatingMatch.findOne({ where, transaction, lock: transaction.LOCK.UPDATE });
+      if (!current) throw ApiError.notFound('Không tìm thấy tương hợp.');
+      if (!current.is_active) return null;
+      await current.update({ is_active: false }, { transaction });
+      const linked = await models.Conversation.findOne({
+        where: { dating_match_id: matchId }, attributes: ['conversation_id'], transaction,
+      });
+      const chat = linked ?? (await MatchService.mapConversations(userId, [otherId], transaction)).get(otherId);
+      return { conversationId: chat?.conversation_id ?? null };
+    });
+    if (result) notifyUsers([userId, otherId], result.conversationId, 'dating');
+    return { match_id: matchId, is_active: false };
   }
 }
 

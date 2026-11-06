@@ -117,6 +117,8 @@
 .thread-load-more { display: flex; margin: 8px auto; font-size: 11px; padding: 6px 12px; min-height: 30px; }
 .thread-new-messages { position: absolute; bottom: 115px; align-self: center; box-shadow: 0 3px 20px #3920521a; z-index: 1; min-height: 34px; font-size: 12px; border-radius: 20px; }
 .typing-indicator { min-height: 22px; padding: 0 32px; color: #96849e; font-size: 11px; overflow-wrap: anywhere; }
+.thread-dating-closed { display: flex; align-items: center; gap: 8px; padding: 14px 20px; background: #f6f0fa; color: #5d4169; font-size: 13px; }
+.thread-dating-closed svg { flex: none; width: 16px; height: 16px; }
 .message-composer { padding: 0 26px 15px; }
 .composer-pill { display: flex; align-items: center; gap: 8px; min-height: 52px; border: 1px solid #e5dfed; border-radius: 27px; padding: 6px 8px; }
 .composer-pill:focus-within { border-color: #b49bd9; box-shadow: 0 0 0 2px #f6f1fd; }

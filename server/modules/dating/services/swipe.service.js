@@ -64,16 +64,17 @@ class SwipeService {
     const result = await withDatingPair(userId, targetId, async transaction => {
       const where = { swiper_id: userId, swiped_id: targetId };
       const existing = await SwipeInteraction.findOne({ where, transaction });
+      const previousMatch = await findMatch(userId, targetId, transaction);
       if (existing) {
         if (existing.direction !== direction) throw ApiError.conflict('Bạn đã chọn thao tác khác cho hồ sơ này.');
-        return { data: await outcome(userId, targetId, direction, transaction, await findMatch(userId, targetId, transaction)) };
+        return { data: await outcome(userId, targetId, direction, transaction, previousMatch) };
       }
+      if (previousMatch && !previousMatch.is_active) throw ApiError.notFound('Hồ sơ Hẹn hò không khả dụng.');
 
       await SwipeInteraction.create({ ...where, direction }, { transaction });
       if (direction === 'LEFT') return { data: { direction, is_match: false } };
 
-      let match = await findMatch(userId, targetId, transaction);
-      if (match?.is_active) return { data: await outcome(userId, targetId, direction, transaction, match) };
+      if (previousMatch) return { data: await outcome(userId, targetId, direction, transaction, previousMatch) };
       const reciprocal = await SwipeInteraction.findOne({
         where: { swiper_id: targetId, swiped_id: userId, direction: { [Op.in]: ['RIGHT', 'SUPER'] } },
         transaction,
@@ -81,9 +82,8 @@ class SwipeService {
       if (!reciprocal) return { data: { direction, is_match: false } };
 
       const [id1, id2] = orderedPair(userId, targetId);
-      if (match) await match.update({ is_active: true, matched_at: new Date() }, { transaction });
-      else match = await DatingMatch.create({ user_id_1: id1, user_id_2: id2 }, { transaction });
-      const { conversationId } = await getOrCreateDirectLocked(userId, targetId, transaction);
+      const match = await DatingMatch.create({ user_id_1: id1, user_id_2: id2 }, { transaction });
+      const { conversationId } = await getOrCreateDirectLocked(userId, targetId, transaction, { datingMatchId: match.match_id });
       await Message.create({
         conversation_id: conversationId, sender_id: userId, type: 'SYSTEM',
         content: 'Hai bạn đã tương hợp! Hãy bắt đầu trò chuyện nào 💕',

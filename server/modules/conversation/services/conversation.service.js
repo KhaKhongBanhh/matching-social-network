@@ -1,4 +1,5 @@
 const { getOrCreateDirectLocked } = require('../helpers/directConversation.helper');
+const { isDatingReadOnly } = require('../helpers/conversationAccess');
 const { notifyUsers, notifyConversation } = require('../helpers/conversationEvents');
 const { Op, fn, col, literal } = require('sequelize');
 const { models, sequelize } = require('../../../utils/modelRegistry');
@@ -81,6 +82,7 @@ class ConversationService {
     return {
       conversation_id: conversation.conversation_id,
       type: conversation.type,
+      dating_read_only: await isDatingReadOnly(conversation, transaction),
       name: conversation.name,
       avatar_url: conversation.avatar_url,
       members: conversation.members.map(formatMember),

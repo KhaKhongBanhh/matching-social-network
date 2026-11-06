@@ -56,7 +56,7 @@ const getConversationOrThrow = async (conversationId) => {
  * Là message request khi: DIRECT + 2 user chưa bạn bè + chưa có tin nhắn từ cả 2 phía
  */
 const isMessageRequest = async (conversation, userId) => {
-  if (conversation.type !== 'DIRECT') return false;
+  if (conversation.type !== 'DIRECT' || conversation.dating_match_id) return false;
 
   // Lấy thành viên còn lại
   const members = await ConversationMember.findAll({

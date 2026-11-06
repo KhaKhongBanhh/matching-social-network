@@ -24,8 +24,8 @@ const getMatches = asyncHandler(async (req, res) => {
  * DELETE /api/v1/dating/matches/:matchId
  */
 const unmatch = asyncHandler(async (req, res) => {
-  await MatchService.unmatch(req.user.userId, req.params.matchId);
-  return ApiResponse.success(res, 200, 'Đã hủy match.');
+  const data = await MatchService.unmatch(req.user.userId, req.params.matchId);
+  return ApiResponse.success(res, 200, 'Đã hủy tương hợp.', data);
 });
 
 const getIncomingLikes = asyncHandler(async (req, res) => {

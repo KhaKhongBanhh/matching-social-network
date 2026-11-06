@@ -34,6 +34,6 @@ async function get(id, userId, ids) {
         user_id: row.user_id, full_name: row.full_name, read_at: row.read_at,
       })) };
     });
-  });
+  }, { allowDatingHistory: true });
 }
 module.exports = { get };

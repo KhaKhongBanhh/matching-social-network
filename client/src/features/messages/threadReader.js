@@ -53,7 +53,8 @@ export function createThreadReader(service, id) {
     const [page, detail] = await Promise.all([service.history(id, null, signal), service.detail(id, signal)])
     if (!current()) return
     serverItems = page.items; confirmed.clear(); after = serverItems.at(-1)?.message_id || null
-    data('first', { status: 'ready', detail, next: page.next, error: null, moreError: null, syncError: null, loadingMore: false })
+    const currentDetail = state.detail?.dating_read_only ? { ...detail, dating_read_only: true } : detail
+    data('first', { status: 'ready', detail: currentDetail, next: page.next, error: null, moreError: null, syncError: null, loadingMore: false })
   }
   async function refreshMetadata() {
     if (!active) return

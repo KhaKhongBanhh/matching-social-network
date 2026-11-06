@@ -87,4 +87,8 @@ export const dating = {
     if (!path) throw invalid()
     return path
   },
+  async unmatch(id) {
+    const { data } = await request('/matches/' + pathId(id), { method: 'DELETE' })
+    if (data?.match_id !== id || data.is_active !== false) throw invalid()
+  },
 }

@@ -62,7 +62,7 @@ class TextMessageService {
       // null is not proof an earlier in-flight POST will never commit. Retry must
       // still use the same key and payload.
       return message ? formatOwn(message) : null;
-    });
+    }, { allowDatingHistory: true });
   }
 }
 module.exports = TextMessageService;

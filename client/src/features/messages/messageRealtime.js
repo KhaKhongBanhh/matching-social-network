@@ -31,9 +31,9 @@ export function createMessageRealtime(session, socketFactory) {
       try { await lifetime.refreshAuth(); if (current()) socket.connect() } catch { if (current()) update() }
     }
     socket.on('conversation_changed', event => {
-      if (!current() || !['messages', 'read', 'receipts', 'reset', 'access', 'group', 'left', 'recall', 'edit'].includes(event?.kind)
-        || !(validProfileId(event.conversation_id) || (event.kind === 'access' && event.conversation_id === null))) return
-      if (event.kind === 'left' || event.kind === 'group') typingState.clear()
+      if (!current() || !['messages', 'read', 'receipts', 'reset', 'access', 'group', 'left', 'recall', 'edit', 'dating'].includes(event?.kind)
+        || !(validProfileId(event.conversation_id) || (['access', 'dating'].includes(event.kind) && event.conversation_id === null))) return
+      if (['left', 'group', 'dating'].includes(event.kind)) typingState.clear()
       invalidate(event)
     })
     for (const [name, typing] of [['user_typing', true], ['user_stop_typing', false]]) {

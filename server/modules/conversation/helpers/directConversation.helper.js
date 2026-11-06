@@ -2,7 +2,7 @@ const { sequelize, models } = require('../../../utils/modelRegistry');
 const { Conversation, ConversationMember } = models;
 
 // Call only inside a transaction holding the ordered User locks for this pair.
-async function getOrCreateDirectLocked(userId, participantId, transaction) {
+async function getOrCreateDirectLocked(userId, participantId, transaction, { datingMatchId = null } = {}) {
   if (!transaction) throw new Error('DIRECT creation requires a transaction');
   const [existing] = await sequelize.query(`
     SELECT c.conversation_id FROM conversation.conversations c
@@ -18,7 +18,9 @@ async function getOrCreateDirectLocked(userId, participantId, transaction) {
   let conversationId = existing[0]?.conversation_id;
   const created = !conversationId;
   if (created) {
-    const conversation = await Conversation.create({ type: 'DIRECT', created_by: userId }, { transaction });
+    const conversation = await Conversation.create({
+      type: 'DIRECT', created_by: userId, dating_match_id: datingMatchId,
+    }, { transaction });
     conversationId = conversation.conversation_id;
     await ConversationMember.bulkCreate([
       { conversation_id: conversationId, user_id: userId, role: 'MEMBER' },

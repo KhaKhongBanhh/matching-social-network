@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import Avatar from '../../components/ui/Avatar.jsx'
 import Button from '../../components/ui/Button.jsx'
 import Icon from '../../components/ui/Icon.jsx'
 import { useAuth } from '../auth/useAuth.js'
+import { MessageRealtimeContext } from '../messages/messageRealtimeContext.js'
 import DatingMedia from './DatingMedia.jsx'
 import DatingProfileEditor from './DatingProfileEditor.jsx'
 import { dating, uncertainWrite } from './datingService.js'
@@ -19,6 +20,7 @@ const loaders = { discover: (_page, signal) => dating.suggestions(signal), likes
 function useDatingData(load, page) {
   const [revision, setRevision] = useState(0)
   const [result, setResult] = useState(null)
+  const reload = useCallback(() => setRevision(value => value + 1), [])
   useEffect(() => {
     const controller = new AbortController()
     load(page, controller.signal).then(value => {
@@ -30,7 +32,7 @@ function useDatingData(load, page) {
   }, [load, page, revision])
   return {
     result: result?.page === page && result.revision === revision ? result : null,
-    reload: () => setRevision(value => value + 1),
+    reload,
   }
 }
 
@@ -91,15 +93,69 @@ function useOpenChat() {
   return { open, busy, error }
 }
 
-function MatchCard({ match }) {
+function MatchCard({ match, onUnmatch }) {
   const { open, busy, error } = useOpenChat()
   const peer = match.matched_user
   return <li className="dating-match-card">
     <Avatar name={peer.full_name} url={peer.avatar_url} />
     <strong>{peer.full_name}</strong>
-    <Button onClick={() => open(match.match_id)} disabled={busy}><Icon name="message" />{busy ? 'Đang mở…' : 'Nhắn tin'}</Button>
+    <div className="dating-match-actions">
+      <Button onClick={() => open(match.match_id)} disabled={busy}><Icon name="message" />{busy ? 'Đang mở…' : 'Nhắn tin'}</Button>
+      <details className="dating-match-menu">
+        <summary aria-label={'Tùy chọn tương hợp với ' + peer.full_name}>⋯</summary>
+        <button type="button" disabled={busy} onClick={event => {
+          event.currentTarget.closest('details').open = false
+          onUnmatch(match)
+        }}>Hủy tương hợp</button>
+      </details>
+    </div>
     {error && <p className="dating-error" role="alert">{error}</p>}
   </li>
+}
+
+function UnmatchDialog({ match, onClose, onDone }) {
+  const dialog = useRef(null)
+  const inFlight = useRef(false)
+  const mounted = useRef(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
+  useEffect(() => {
+    mounted.current = true
+    const element = dialog.current
+    element.showModal()
+    return () => { mounted.current = false; element.close() }
+  }, [])
+  async function confirm() {
+    if (inFlight.current) return
+    inFlight.current = true
+    setBusy(true)
+    setError(null)
+    try {
+      await dating.unmatch(match.match_id)
+      if (mounted.current) onDone()
+    } catch (failure) {
+      if (mounted.current) setError(uncertainWrite(failure) && failure.code !== 'RETRY_REQUIRED'
+        ? 'Chưa xác nhận được kết quả. Bấm Hủy tương hợp để thử lại.'
+        : failure.message)
+    } finally {
+      inFlight.current = false
+      if (mounted.current) setBusy(false)
+    }
+  }
+  return <dialog ref={dialog} className="dating-dialog" aria-labelledby="dating-unmatch-title" aria-describedby="dating-unmatch-impact"
+    onCancel={event => { event.preventDefault(); if (!inFlight.current) onClose() }}>
+    <h2 id="dating-unmatch-title">Hủy tương hợp?</h2>
+    <p className="dating-muted">Bạn và {match.matched_user.full_name} sẽ biến mất khỏi danh sách Tương hợp của nhau.</p>
+    <p id="dating-unmatch-impact" className="dating-muted">{match.dating_conversation
+      ? 'Hai bạn vẫn xem được tin nhắn cũ nhưng không thể gửi tin mới trong hội thoại Hẹn hò.'
+      : match.conversation_id ? 'Hội thoại hai bạn đã có từ trước vẫn hoạt động trong Tin nhắn.'
+      : 'Hai bạn sẽ không thể mở hội thoại từ tương hợp này.'}</p>
+    <div className="dating-card-actions">
+      <Button variant="secondary" autoFocus onClick={onClose} disabled={busy}>Quay lại</Button>
+      <Button onClick={confirm} disabled={busy}>{busy ? 'Đang hủy…' : 'Hủy tương hợp'}</Button>
+    </div>
+    {error && <p className="dating-error" role="alert">{error}</p>}
+  </dialog>
 }
 
 function MatchDialog({ match, viewer, onClose }) {
@@ -135,10 +191,15 @@ function DatingBrowse({ view, onMatch, onProfile }) {
   const [pending, setPending] = useState(null)
   const [busy, setBusy] = useState(false)
   const [feedback, setFeedback] = useState(null)
+  const [unmatch, setUnmatch] = useState(null)
   const lock = useRef(false)
   const mounted = useRef(false)
   useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
   const { result, reload } = useDatingData(loaders[view], page)
+  const realtime = useContext(MessageRealtimeContext)
+  useEffect(() => realtime?.listen(event => {
+    if (event.kind === 'dating' || event.kind === 'resume') reload()
+  }), [realtime, reload])
   const visible = (result?.value?.items ?? []).filter(item => !dismissed.has(item.user?.user_id))
   const discovery = view === 'discover'
   const matches = view === 'matches'
@@ -214,7 +275,7 @@ function DatingBrowse({ view, onMatch, onProfile }) {
     {result?.value && (visible.length === 0 ? <EmptyState title={
       discovery ? 'Bạn đã xem hết gợi ý hiện tại' : matches ? 'Chưa có tương hợp ở đây' : 'Chưa có lượt thích mới ở đây'
     }>{discovery && <Button variant="secondary" onClick={onProfile}>Điều chỉnh bộ lọc</Button>}</EmptyState> :
-      matches ? <ul className="dating-match-list">{visible.map(match => <MatchCard match={match} key={match.match_id} />)}</ul> :
+      matches ? <ul className="dating-match-list">{visible.map(match => <MatchCard match={match} key={match.match_id} onUnmatch={setUnmatch} />)}</ul> :
         <div className={discovery ? 'dating-discover-grid' : 'dating-likes-grid'}>
           {(discovery ? visible.slice(0, 1) : visible).map(profile => <ProfileCard key={profile.dating_profile_id} profile={profile}
             incoming={!discovery} disabled={busy || Boolean(pending)} onSwipe={direction => submit({ id: profile.user.user_id, direction })} />)}
@@ -224,6 +285,12 @@ function DatingBrowse({ view, onMatch, onProfile }) {
       <span>Trang {page}</span>
       <Button variant="secondary" disabled={busy || Boolean(pending) || !result?.value?.hasNext} onClick={() => setPage(page + 1)}>Trang sau</Button>
     </div>}
+    {unmatch && <UnmatchDialog match={unmatch} onClose={() => setUnmatch(null)} onDone={() => {
+      setUnmatch(null)
+      setFeedback({ text: 'Đã hủy tương hợp.' })
+      setPage(1)
+      reload()
+    }} />}
   </section>
 }
 
@@ -235,6 +302,12 @@ function DatingWorkspace({ user }) {
   const tab = ['likes', 'matches', 'profile'].includes(requested) ? requested : 'discover'
   const [override, setOverride] = useState(null)
   const [match, setMatch] = useState(null)
+  const realtime = useContext(MessageRealtimeContext)
+  useEffect(() => realtime?.listen(event => {
+    if (event.kind === 'dating' && event.conversation_id) {
+      setMatch(current => current?.conversation_id === event.conversation_id ? null : current)
+    }
+  }), [realtime])
   const { result, reload } = useDatingData(loadProfile, 1)
   const profile = override ? override.profile : result?.value
   const display = profile === null ? 'profile' : tab

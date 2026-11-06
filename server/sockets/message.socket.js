@@ -28,7 +28,7 @@ module.exports = (io) => {
             await withAccess(member.conversation_id, socket.userId, async () => {
               await socket.join(`conversation:${member.conversation_id}`);
               joined.push(member.conversation_id);
-            });
+            }, { allowDatingHistory: true });
           } catch { /* Membership or access may have changed since the list query. */ }
         }
         socket.emit('joined_conversations', {
@@ -61,7 +61,7 @@ module.exports = (io) => {
         const { conversation_id, message_id } = data;
 
         // Tạo read receipt
-        await withAccess(conversation_id, socket.userId, async () => {});
+        await withAccess(conversation_id, socket.userId, async () => {}, { allowDatingHistory: true });
         const result = await ConversationService.markAsRead(conversation_id, socket.userId, [message_id]);
         if (!result.message_ids.includes(message_id)) return;
 

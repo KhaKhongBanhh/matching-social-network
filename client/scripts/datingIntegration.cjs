@@ -77,7 +77,7 @@ const swipe = (actor, target, direction) => actor.request('dating/swipe', {
 
 async function main() {
   const backend = localBackend(), { models, sequelize } = backend;
-  const fixtures = [], sessions = [];
+  const fixtures = [], sessions = [], connections = [];
   const register = async (name, options) => {
     const fixture = await createFixture(backend, name, options);
     fixtures.push(fixture);
@@ -179,17 +179,77 @@ async function main() {
     assert.ok(!(await matches()).data.some(row => row.match_id === match.match_id));
     await models.Account.update({ is_active: true }, { where: { account_id: b.accountId } });
 
+    const cancel = (actor, id) => actor.request('dating/matches/' + id, { method: 'DELETE' });
+    const chat = (actor, id, suffix = '', options) => actor.request('conversations/' + id + suffix, options);
+    const send = (actor, id, content, key = randomUUID()) => chat(actor, id, '/messages', {
+      method: 'POST', body: { content, client_message_id: key },
+    });
+    const hasMatch = async (actor, id) => (await actor.request('dating/matches')).data.some(row => row.match_id === id);
+    await assert.rejects(cancel(c, match.match_id), { status: 404 });
+    assert.equal((await cancel(a, match.match_id)).data.is_active, false);
+    assert.deepEqual((await cancel(b, match.match_id)).data, { match_id: match.match_id, is_active: false });
+    assert.equal(await hasMatch(a, match.match_id), false);
+    assert.equal(await hasMatch(b, match.match_id), false);
+    await assert.rejects(openMatch(a), { status: 404 });
+    assert.equal((await chat(b, chatId)).data.dating_read_only, false);
+    assert.equal((await send(b, chatId, 'Hội thoại đã có vẫn gửi được')).data.content, 'Hội thoại đã có vẫn gửi được');
+    assert.equal((await swipe(b, a, 'RIGHT')).data.is_match, false);
+
     const legacy = await models.DatingMatch.create({ user_id_1: c.userId, user_id_2: a.userId, is_active: true });
     const openLegacy = () => a.request('dating/matches/' + legacy.match_id + '/conversation', { method: 'POST' });
     const legacyChats = await Promise.all(Array.from({ length: 4 }, openLegacy));
     assert.equal(new Set(legacyChats.map(row => row.data.conversation_id)).size, 1);
     assert.equal(await models.Message.count({ where: { conversation_id: legacyChats[0].data.conversation_id } }), 0);
+    const newChatId = legacyChats[0].data.conversation_id;
+    assert.equal((await models.Conversation.findByPk(newChatId)).dating_match_id, legacy.match_id);
+    assert.equal((await chat(a, newChatId)).data.dating_read_only, false);
+    const oldKey = randomUUID();
+    const oldMessage = (await send(a, newChatId, 'Tin cũ vẫn đọc được', oldKey)).data;
+    const { io } = await import('socket.io-client');
+    const socket = c.session.openRealtime(options => io(host, { ...options, autoConnect: false, transports: ['websocket'] }));
+    connections.push(socket);
+    const socketReady = new Promise((resolve, reject) => {
+      socket.socket.once('connect', resolve);
+      socket.socket.once('connect_error', reject);
+    });
+    socket.socket.connect();
+    await socketReady;
+    const unmatchHint = new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('Missing unmatch hint')), 4500);
+      socket.socket.on('conversation_changed', event => {
+        if (event.kind === 'dating' && event.conversation_id === newChatId) { clearTimeout(timer); resolve(event); }
+      });
+    });
+    await models.SwipeInteraction.create({ swiper_id: c.userId, swiped_id: a.userId, direction: 'RIGHT' });
+    const outcomes = await Promise.allSettled([openLegacy(), cancel(a, legacy.match_id), cancel(c, legacy.match_id), unmatchHint]);
+    assert.ok(outcomes[0].status === 'fulfilled' || outcomes[0].reason.status === 404);
+    assert.ok(outcomes.slice(1).every(result => result.status === 'fulfilled'));
+    assert.equal(await hasMatch(c, legacy.match_id), false);
+    assert.ok(!(await a.request('dating/likes')).data.some(row => row.user.user_id === c.userId));
+    await assert.rejects(swipe(a, c, 'RIGHT'), { status: 404 });
+    await assert.rejects(openLegacy(), { status: 404 });
+    const reopened = (await a.request('conversations', { method: 'POST', body: { type: 'DIRECT', participant_id: c.userId } })).data;
+    assert.equal(reopened.conversation_id, newChatId);
+    assert.equal(reopened.dating_read_only, true);
+    assert.equal((await chat(c, newChatId, '/messages')).data[0].content, 'Tin cũ vẫn đọc được');
+    assert.equal((await chat(a, newChatId, '/messages/by-client-id/' + oldKey)).data.message_id, oldMessage.message_id);
+    await assert.rejects(send(a, newChatId, 'Không được gửi'), { status: 403 });
+    await assert.rejects(send(c, newChatId, 'Không được gửi'), { status: 403 });
+    const file = new FormData();
+    file.append('files', new Blob([photo], { type: 'image/png' }), 'qa.png');
+    await assert.rejects(chat(c, newChatId, '/messages/media', { method: 'POST', body: file }), { status: 403 });
+    await assert.rejects(chat(c, newChatId, '/calls', { method: 'POST', body: { type: 'AUDIO', participant_ids: [a.userId] } }), { status: 403 });
+    const socketSend = await socket.socket.timeout(4000).emitWithAck('send_message', { conversation_id: newChatId, content: 'Không gửi qua socket' });
+    assert.match(socketSend.error, /hủy tương hợp/);
+    assert.equal(await models.Message.count({ where: { conversation_id: newChatId } }), 1);
     await a.request('dating/profile/media/' + other.media_id, { method: 'DELETE' });
     assert.equal((await a.request('dating/profile')).data.media.filter(item => item.is_primary).length, 1);
     await assert.rejects(a.request('dating/media/' + other.media_id, { responseType: 'blob' }), { status: 404 });
     console.log('PASS: adult opt-in, scoped media, concurrent photo limit, preferences, private incoming likes, pass, pause, retry/status, match reuse, legacy chat, block both ways, inactive accounts and cleared history.');
+    console.log('PASS: scoped/idempotent unmatch, concurrent open, both lists updated, real socket hint, existing DIRECT still writable, dating DIRECT history readable and new text/media/call/socket send denied.');
   } finally {
     try {
+      connections.forEach(connection => connection.close());
       await Promise.allSettled(sessions.map(session => session.logout()));
       await cleanupFixtures(backend, fixtures);
     } finally { await sequelize.close(); }

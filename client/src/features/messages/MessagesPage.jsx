@@ -91,11 +91,11 @@ function Inbox({ service, viewerId, user, selectedId }) {
     <div className="inbox-footer"><Icon name="lock" size={13} /><span>Những câu chuyện, chỉ giữa chúng ta.</span></div>
   </section>
 }
-function Bubble({ message, own, service, conversationId, viewerId, receipt, group, onRecalled, onEdited }) {
+function Bubble({ message, own, service, conversationId, viewerId, receipt, group, readOnly, onRecalled, onEdited }) {
   if (message.type === 'SYSTEM') return <li className="message-system" data-message-id={message.message_id}><p>{preview(message)}</p><time dateTime={message.created_at}>{time(message.created_at)}</time></li>
   return <li className={`message-row${own ? ' mine' : ''}`} data-message-id={message.message_id}>
     {!own && <Avatar name={message.sender?.full_name || 'Thành viên'} url={message.sender?.avatar_url} />}
-    {own && ['TEXT', 'IMAGE', 'FILE'].includes(message.type) && <MessageActions message={message} viewerId={viewerId} conversationId={conversationId} service={service} onRecalled={onRecalled} onEdited={onEdited} />}
+    {own && !readOnly && ['TEXT', 'IMAGE', 'FILE'].includes(message.type) && <MessageActions message={message} viewerId={viewerId} conversationId={conversationId} service={service} onRecalled={onRecalled} onEdited={onEdited} />}
     <div className="message-stack">{!own && group && <small className="message-sender">{message.sender?.full_name || 'Thành viên'}</small>}
       <div className={`message-bubble${message.is_deleted ? ' is-deleted' : ''}`}><p>{preview(message)}</p>
         {!message.is_deleted && message.attachments.map(file => <MessageAttachment key={file.attachment_id} file={file} service={service} conversationId={conversationId} />)}</div>
@@ -161,6 +161,11 @@ function Thread({ service, id, viewerId }) {
       navigate('/messages', { replace: true }); return
     }
     if (event.kind === 'group' && event.conversation_id === id) return Promise.all([reader.refreshMetadata(), reader.sync()])
+    if (event.kind === 'dating') {
+      if (event.conversation_id === id) return Promise.all([reader.refreshMetadata(), reader.sync()])
+      return
+    }
+    if (event.kind === 'resume') return Promise.all([reader.refreshMetadata(), reader.sync()])
     if (event.kind === 'receipts') return
     if (event.kind === 'read' || (event.conversation_id && event.conversation_id !== id)) return
     if (event.kind === 'reset') return reader.refresh()
@@ -192,6 +197,7 @@ function Thread({ service, id, viewerId }) {
       window.removeEventListener('resize', schedule); window.removeEventListener('focus', schedule); document.removeEventListener('visibilitychange', schedule) }
   }, [state.items, state.status, viewerId, reads])
   const person = state.detail ? identity(state.detail, viewerId) : { name: 'Hội thoại' }
+  const readOnly = state.detail?.dating_read_only === true
   return <section className="thread-panel" aria-label={`Trò chuyện với ${person.name}`}>
     <header className="thread-header"><Link className="message-icon-button thread-back" to="/messages" aria-label="Về hộp thư"><Icon name="back" /></Link><Avatar name={person.name} url={person.url} /><div className="thread-identity"><h2>{person.name}</h2><span>{state.detail?.type === 'GROUP' ? `${state.detail.members.length} thành viên` : 'Cuộc trò chuyện của bạn'}</span></div>
       <div className="thread-header-actions"><button className="message-icon-button" type="button" disabled={sending} onClick={reader.refresh} aria-label="Làm mới hội thoại" title="Làm mới hội thoại"><Icon name="refresh" size={20} /></button><button ref={infoButton} className="message-icon-button" type="button" aria-label="Thông tin hội thoại" title="Thông tin hội thoại" aria-expanded={infoOpen} aria-controls="conversation-info" onClick={() => infoOpen ? hideInfo() : setInfoOpen(true)}><Icon name="info" /></button></div></header>
@@ -204,13 +210,15 @@ function Thread({ service, id, viewerId }) {
           {receiptState.error && <div role="alert">Chưa tải được trạng thái đọc. <Button variant="secondary" onClick={receipts.refresh}>Thử tải trạng thái đọc</Button></div>}
           {readState.error && <div role="alert"><p>{readState.error}</p><Button variant="secondary" onClick={reads.retry}>Thử xác nhận đã đọc</Button></div>}
           <div className="thread-intro"><Avatar name={person.name} url={person.url} /><h3>{person.name}</h3><p>{state.detail?.type === 'GROUP' ? 'Một không gian để cùng chia sẻ.' : 'Mỗi kết nối, một câu chuyện.'}</p></div>
-          {state.items.length ? <ol className="thread-messages">{state.items.map(message => <Bubble receipt={receiptState.items[message.message_id]} group={state.detail?.type === 'GROUP'} service={service} conversationId={id} viewerId={viewerId} key={message.message_id} message={message} own={message.sender_id === viewerId}
+          {state.items.length ? <ol className="thread-messages">{state.items.map(message => <Bubble receipt={receiptState.items[message.message_id]} group={state.detail?.type === 'GROUP'} readOnly={readOnly} service={service} conversationId={id} viewerId={viewerId} key={message.message_id} message={message} own={message.sender_id === viewerId}
             onRecalled={ids => { reader.mergeRecalled(ids); void reader.sync(); requestAnimationFrame(() => viewport.current?.focus({ preventScroll: true })) }}
-            onEdited={row => { reader.mergeEdited(row); void reader.sync() }} />)}</ol> : <p className="thread-no-messages">Gửi lời chào đầu tiên nhé!</p>}
+            onEdited={row => { reader.mergeEdited(row); void reader.sync() }} />)}</ol> : <p className="thread-no-messages">{readOnly ? 'Chưa có tin nhắn trong hội thoại này.' : 'Gửi lời chào đầu tiên nhé!'}</p>}
         </div>
         {scrollState.newCount > 0 && <Button className="thread-new-messages" variant="secondary" onClick={() => scroll.latest(viewport.current)}>{scrollState.newCount} tin mới · Xem tin mới</Button>}
-        <TypingIndicator id={id} viewerId={viewerId} detail={state.detail} />
-        <MessageComposer service={service} id={id} viewerId={viewerId} disabled={state.loadingMore} onConfirmed={reader.mergeConfirmed} />
+        {readOnly ? <p className="thread-dating-closed" role="status"><Icon name="lock" />Hai bạn đã hủy tương hợp. Hội thoại chỉ còn để xem lại.</p> : <>
+          <TypingIndicator id={id} viewerId={viewerId} detail={state.detail} />
+          <MessageComposer service={service} id={id} viewerId={viewerId} disabled={state.loadingMore} onConfirmed={reader.mergeConfirmed} />
+        </>}
       </>}
     </div>
     {infoOpen && <aside id="conversation-info" className="conversation-info" aria-label="Thông tin hội thoại" onKeyDown={event => { if (event.key === 'Escape' && !event.target.closest('dialog')) { event.stopPropagation(); hideInfo() } }}>

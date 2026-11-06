@@ -39,6 +39,14 @@
 .dating-match-list { list-style: none; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
 .dating-match-card { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; border: 1px solid var(--dating-line); border-radius: 17px; background: #fff; padding: 16px; overflow-wrap: anywhere; }
 .dating-match-card > p { grid-column: 1 / -1; }
+.dating-match-actions { display: flex; align-items: center; gap: 6px; }
+.dating-match-menu { position: relative; }
+.dating-match-menu summary { display: grid; place-items: center; width: 34px; min-height: 44px; cursor: pointer; list-style: none; border-radius: 10px; font-size: 20px; }
+.dating-match-menu summary::-webkit-details-marker { display: none; }
+.dating-match-menu summary:hover, .dating-match-menu[open] summary { background: #f3e9fa; }
+.dating-match-menu button { position: absolute; inset-inline-end: 0; top: calc(100% + 4px); z-index: 2; padding: 10px 14px; border: 1px solid var(--dating-line); border-radius: 10px; background: #fff; color: #942a44; white-space: nowrap; box-shadow: 0 4px 18px #36204022; }
+.dating-match-menu button:hover { background: #ffeff3; }
+.dating-dialog #dating-unmatch-impact { margin-top: 9px; }
 .dating-match-card .avatar, .dating-duo .avatar { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: #f3e9fa; color: var(--dating-accent); overflow: hidden; }
 .dating-match-card img, .dating-duo img { width: 100%; height: 100%; object-fit: cover; }
 .dating-pagination { display: flex; justify-content: center; align-items: center; gap: 12px; margin-top: 20px; }
