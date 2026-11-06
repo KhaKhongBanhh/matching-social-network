@@ -16,6 +16,7 @@ module.exports = (sequelize) => {
       type: DataTypes.TEXT,
       allowNull: true,
     },
+    region_code: { type: DataTypes.STRING(2), allowNull: true },
     is_active: {
       type: DataTypes.BOOLEAN,
       defaultValue: true,

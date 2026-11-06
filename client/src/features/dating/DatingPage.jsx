@@ -62,6 +62,9 @@ function ProfileCard({ profile, incoming, disabled, onSwipe }) {
       </span>}
       <h2>{user.full_name}, {age}</h2>
       <p className="dating-bio">{bio || 'Chưa có lời giới thiệu.'}</p>
+      {!incoming && Number.isFinite(profile.distance_km) && <p className="dating-muted">
+        {profile.distance_km === 0 ? 'Cùng khu vực' : `Cách khoảng ${profile.distance_km} km`}
+      </p>}
       {profile.mutual_friends_count > 0 && <p className="dating-muted">{profile.mutual_friends_count} bạn chung</p>}
       <div className={incoming ? 'dating-card-actions' : 'dating-card-actions dating-card-actions--discover'}>
         <Button variant="secondary" onClick={() => onSwipe('LEFT')} disabled={disabled}><Icon name="close" />Bỏ qua</Button>
@@ -191,7 +194,7 @@ function MatchDialog({ match, viewer, onClose }) {
   </dialog>
 }
 
-function DatingBrowse({ view, onMatch, onProfile }) {
+function DatingBrowse({ view, onMatch, onProfile, distanceRadius }) {
   const [page, setPage] = useState(1)
   const [dismissed, setDismissed] = useState(() => new Set())
   const [pending, setPending] = useState(null)
@@ -281,7 +284,10 @@ function DatingBrowse({ view, onMatch, onProfile }) {
     {result?.error && <p className="dating-error" role="alert">{result.error.message}</p>}
     {result?.value && (visible.length === 0 ? <EmptyState title={
       discovery ? 'Bạn đã xem hết gợi ý hiện tại' : matches ? 'Chưa có tương hợp ở đây' : 'Chưa có lượt thích mới ở đây'
-    }>{discovery && <Button variant="secondary" onClick={onProfile}>Điều chỉnh bộ lọc</Button>}</EmptyState> :
+    }>{discovery && <>
+      {distanceRadius && <p className="dating-muted">Bạn có thể tăng bán kính {distanceRadius} km hoặc tắt bộ lọc khoảng cách.</p>}
+      <Button variant="secondary" onClick={onProfile}>Điều chỉnh bộ lọc</Button>
+    </>}</EmptyState> :
       matches ? <ul className="dating-match-list">{visible.map(match => <MatchCard match={match} key={match.match_id} onUnmatch={setUnmatch} />)}</ul> :
         <div className={discovery ? 'dating-discover-grid' : 'dating-likes-grid'}>
           {(discovery ? visible.slice(0, 1) : visible).map(profile => <ProfileCard key={profile.dating_profile_id} profile={profile}
@@ -346,7 +352,8 @@ function DatingWorkspace({ user }) {
         <p>Bật hiển thị hồ sơ để tiếp tục khám phá hoặc xem lượt thích.</p>
         <Button onClick={toProfile}>Mở hồ sơ của bạn</Button>
       </EmptyState> :
-        <DatingBrowse key={display} view={display} onMatch={setMatch} onProfile={toProfile} />)}
+        <DatingBrowse key={display} view={display} onMatch={setMatch} onProfile={toProfile}
+          distanceRadius={profile.preferences.distance_filter_enabled ? profile.preferences.max_distance_km ?? 100 : null} />)}
     {match && <MatchDialog match={match} viewer={user} onClose={() => setMatch(null)} />}
   </div>
 }

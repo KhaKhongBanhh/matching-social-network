@@ -5,6 +5,7 @@ const { getPaginationMeta } = require('../../../utils/pagination');
 const { getFriendIds, getBlockedUserIds, isBlockedEither, withUserPair } = require('../../friend/helpers/friend.helper');
 const { getOrCreateDirectLocked } = require('../../conversation/helpers/directConversation.helper');
 const { notifyConversation, notifyUsers } = require('../../conversation/helpers/conversationEvents');
+const { regionDistances } = require('../helpers/datingRegions');
 const {
   DATING_USER_ATTRIBUTES, MATCH_USER_ATTRIBUTES, calculateAge, getBirthDateRange,
   formatMedia, sortMedia, formatDatingUser, requireDatingProfile, requireActiveProfile, requireEligibleUser, adultBirthDate, eligibleAccount,
@@ -42,6 +43,13 @@ class MatchService {
       include: [{ model: DatingPreference, as: 'preference' }],
     });
     const preference = profile.preference;
+    const distances = regionDistances(profile.region_code);
+    const radius = preference?.max_distance_km ?? 100;
+    const filterByDistance = preference?.distance_filter_enabled === true;
+    const nearbyCodes = filterByDistance
+      ? [...distances].filter(([, km]) => km <= radius).map(([code]) => code)
+      : null;
+    if (nearbyCodes?.length === 0) return [];
     const [excluded, friends] = await Promise.all([excludedIds(userId), getFriendIds(userId)]);
     const { latest, earliest } = getBirthDateRange(Math.max(preference?.min_age ?? 18, 18), preference?.max_age ?? null);
     const userWhere = {
@@ -49,7 +57,10 @@ class MatchService {
       ...(preference?.preferred_gender && preference.preferred_gender !== 'ANY' && { gender: preference.preferred_gender }),
     };
     const candidates = await DatingProfile.findAll({
-      where: { is_active: true, user_id: { [Op.notIn]: excluded } },
+      where: {
+        is_active: true, user_id: { [Op.notIn]: excluded },
+        ...(nearbyCodes && { region_code: { [Op.in]: nearbyCodes } }),
+      },
       include: [eligibleUser('user', DATING_USER_ATTRIBUTES, userWhere)],
       order: Sequelize.literal('RANDOM()'),
       limit: limit * 5,
@@ -60,7 +71,12 @@ class MatchService {
     const media = await DatingMedia.findAll({ where: { dating_profile_id: selected.map(row => row.dating_profile_id) } });
     return selected.map(row => {
       row.media = media.filter(item => item.dating_profile_id === row.dating_profile_id);
-      return { ...formatCard(row), mutual_friends_count: counts.get(row.user_id) || 0 };
+      const distance = distances.get(row.region_code);
+      return {
+        ...formatCard(row),
+        mutual_friends_count: counts.get(row.user_id) || 0,
+        ...(distance !== undefined && { distance_km: Math.round(distance) }),
+      };
     });
   }
 

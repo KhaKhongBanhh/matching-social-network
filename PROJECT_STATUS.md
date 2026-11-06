@@ -1,6 +1,6 @@
 # PROJECT STATUS — Matching Social Network
 
-Cập nhật **2026-11-06**. Đã triển khai **Thích nổi bật** trong Hẹn hò. Khám phá có nút gửi và mục Đã thích bạn có nhãn dành cho người nhận. Đã xác nhận API, kiểm thử tự động và bản build local. Nghiệm thu trực quan desktop/mobile đang chờ Browser Use.
+Cập nhật **2026-11-06**. Đã triển khai và nghiệm thu **lọc khoảng cách trong Hẹn hò**. Người dùng tự chọn khu vực, bật lọc theo bán kính và xem khoảng cách ước tính trong Khám phá. Kiểm thử API, giao diện desktop/mobile và bản build local đều đạt.
 Đây là trạng thái workspace local, không phải xác nhận code đã được đẩy lên GitHub.
 
 ## Môi trường đã dựng lại 2026-11-05
@@ -76,7 +76,30 @@ kết bạn, nhắn tin và tìm người phù hợp. Tên giao diện tạm là
 | AI thử nghiệm riêng | Python, pandas/NumPy, scikit-learn, XGBoost; artifacts/report trong ml/, chưa nối backend |
 | Kiểm tra frontend | ESLint, Node test runner, Vite production build, HTTP integration, Chrome/in-app browser desktop và mobile |
 
-## Mốc hiện tại — Thích nổi bật
+## Mốc hiện tại — Lọc khoảng cách Hẹn hò
+
+Hồ sơ Hẹn hò có khu vực tùy chọn. Mục **Bạn muốn gặp ai?** có công tắc
+lọc bán kính mặc định tắt và bán kính từ 1 đến 500 km. Khi bật, Khám phá lọc
+theo khoảng cách đường thẳng giữa hai điểm đại diện, cùng tuổi và giới tính.
+Ứng viên thiếu khu vực bị loại khi lọc. Gỡ khu vực đồng thời tắt lọc.
+Thẻ Khám phá hiển thị khoảng cách làm tròn hoặc Cùng khu vực khi có đủ dữ liệu.
+Vị trí đến từ lựa chọn cấp tỉnh, thành và không có dữ liệu GPS. Hồ sơ
+người khác không trả mã khu vực hoặc tọa độ.
+
+Danh mục trong `server/modules/dating/helpers/datingRegions.js` lấy điểm
+đại diện từ Open Admin Data (CC BY 4.0), với mã tỉnh, thành theo Quyết định
+19/2025/QĐ-TTg. API `GET /v1/dating/regions` trả mã và tên. Migration
+`20260017_dating_region_filter.js` đã chạy local. Xác nhận 20 hồ sơ cũ có
+khu vực rỗng và 20 cấu hình cũ có công tắc tắt sau migration.
+
+266 kiểm thử client, lint/build, integration dating/direct đều đạt. Browser
+desktop 1280×900 xác nhận chọn khu vực, bật lọc 50 km và nhận trạng thái rỗng.
+Mobile viewport 390×844 hiển thị hồ sơ Bắc Ninh ở khoảng 56 km khi tăng bán
+kính lên 60 km. Tắt lọc vẫn giữ sau tải lại. Đã dọn bốn hồ sơ thử, xác nhận
+số liệu DB khớp trước nghiệm thu và API health 200. Nhánh local
+`codex/dating-distance` từ `6be6541`, chưa push/merge/deploy.
+
+## Mốc trước — Thích nổi bật
 
 Khám phá có nút **Thích nổi bật** và xác nhận khi gửi thành công. Đã thích bạn
 hiện nhãn có biểu tượng riêng cho lượt `SUPER`. Danh sách vẫn theo thứ tự lượt
@@ -89,6 +112,11 @@ lượt, quyền xem nhãn, thứ tự giữa lượt thường và nổi bật,
 và không tạo lại tương hợp đã hủy. 266 client tests, lint/build pass.
 Vite và API local trả 200. Giao diện tại `client/src/features/dating/`.
 Nhánh local `codex/dating-super-like` từ `1fc7264`.
+
+Nghiệm thu Browser Use trên desktop 1280×900 và mobile 390×844 bằng hai phiên
+đăng nhập thử. Desktop thấy nút và xác nhận gửi. Mobile thấy nhãn, bỏ qua
+một hồ sơ và thích lại hồ sơ còn lại, sau đó mở đúng hội thoại tương hợp.
+Đã dọn dữ liệu thử và đối chiếu số lượng bản ghi trước và sau.
 
 ## Mốc trước — Hủy tương hợp
 
@@ -1115,8 +1143,8 @@ nội dung/quyền/media/LIKE/comments của hai bài có sẵn.
   hoặc cleanup duplicate legacy, writer trực tiếp ngoài service không được bảo vệ.
 - Hồ sơ thành viên đã có danh sách bài viết phân trang. Quyền lấy tại thời điểm API đọc;
   thay đổi từ tab/thiết bị khác cần làm mới. URL ảnh `/uploads` đã biết vẫn công khai.
-- Hẹn hò có hồ sơ, Khám phá, Đã thích bạn, Thích nổi bật, Tương hợp, mở chat
-  và hủy tương hợp. Khoảng cách và gợi ý AI là các phạm vi riêng.
+- Hẹn hò có hồ sơ, Khám phá và lọc bán kính theo khu vực, Đã thích bạn,
+  Thích nổi bật, Tương hợp, mở chat và hủy tương hợp.
 - Tin nhắn đã có hộp thư, lịch sử và gửi TEXT được
   nghiệm thu browser, có nhận realtime/tải bù và mở DIRECT mới từ Friends/Profile.
   Ảnh/PDF, tạo GROUP, Đã xem, typing và quản lý nhóm đã nghiệm thu các ca browser trong FRONTEND_MESSAGES_ACCEPTANCE.md; giới hạn upload Edge/thiết bị thật/race sâu được ghi riêng. Thu hồi và sửa nội dung TEXT đã triển khai/nghiệm thu. Key gửi giữ RAM, reload mất key chưa xác nhận;
@@ -1204,7 +1232,7 @@ matching-social-network/
 │   │   ├── conversation/             textMessage.service/helper, conversationAccess/Events, directConversation.helper, mediaMessage.service/privateAttachments
 │   │   ├── dating/                   hồ sơ/ảnh riêng, gợi ý, lượt thích đến, tương hợp, DIRECT
 │   │   └── search/services/          search.service.js: user search + stable ID tie-break
-│   ├── database/migrations/          16 migrations, gồm metadata sửa tin và nguồn hội thoại Hẹn hò
+│   ├── database/migrations/          17 migrations, gồm khu vực và bộ lọc khoảng cách Hẹn hò
 │   ├── database/mock_data/           Script mock riêng của backend
 │   ├── middlewares/                 profileImageUpload.middleware.js và middleware khác
 │   ├── utils/                       fileStorage.js và utility khác
@@ -1225,9 +1253,8 @@ matching-social-network/
 
 ## 5. Các bước tiếp theo (Next Steps)
 
-1. Nghiệm thu Thích nổi bật trên desktop/mobile khi Browser Use khả dụng.
-   Nghiệm thu Hẹn hò trên thiết bị thật khi có điều kiện. Khoảng cách, AI và
-   giới hạn lượt Thích nổi bật là các phạm vi riêng. Giữ công việc ml/CSV riêng.
+1. Nghiệm thu Hẹn hò trên thiết bị thật khi có điều kiện. AI và giới hạn lượt
+   Thích nổi bật là các phạm vi riêng. Giữ công việc ml/CSV riêng.
 2. **Review bản sửa auth với nhóm backend:** đọc `AUTH_REFRESH_TOKEN_FIX.md`, xác
    nhận rollout cookie cũ cần re-login, strict replay và access JWT TTL. Bản sửa đã
    pass local; chưa push/merge/deploy. Không có migration/reset token cần chạy.

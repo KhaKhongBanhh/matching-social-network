@@ -72,6 +72,8 @@
 .dating-form textarea, .dating-form select, .dating-form input { width: 100%; min-width: 0; padding: 10px; border: 1px solid var(--dating-line); border-radius: 10px; color: inherit; background: #fff; font: inherit; }
 .dating-form textarea { resize: vertical; }
 .dating-form > .button { justify-self: start; }
+.dating-distance-toggle { display: flex; align-items: center; gap: 9px; }
+.dating-form .dating-distance-toggle input { width: auto; flex: none; accent-color: var(--dating-accent); }
 .dating-age-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .dating-age-fields input { margin-top: 5px; }
 .dating-photo-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 135px), 1fr)); gap: 12px; padding: 0; list-style: none; }

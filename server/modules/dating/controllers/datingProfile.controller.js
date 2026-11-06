@@ -4,6 +4,9 @@ const { UPLOAD_ROOT } = require('../../../utils/fileStorage');
 const ApiError = require('../../../utils/ApiError');
 const ApiResponse = require('../../../utils/ApiResponse');
 const asyncHandler = require('../../../utils/asyncHandler');
+const { regionOptions } = require('../helpers/datingRegions');
+
+const getRegions = (_req, res) => ApiResponse.success(res, 200, 'Success', regionOptions);
 
 /**
  * GET /api/v1/dating/profile
@@ -69,6 +72,7 @@ const getMedia = asyncHandler(async (req, res, next) => {
 });
 
 module.exports = {
+  getRegions,
   getMedia,
   getMyProfile,
   upsertProfile,

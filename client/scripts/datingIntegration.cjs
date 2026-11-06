@@ -107,6 +107,38 @@ async function main() {
     await putProfile(b, { bio: 'Thích leo núi', is_active: true });
     await putProfile(c, { bio: 'Đọc sách', is_active: true });
     await putProfile(d, { is_active: true });
+    const catalog = (await a.request('dating/regions')).data;
+    assert.equal(catalog.length, 34);
+    assert.ok(catalog.every(region => Object.keys(region).sort().join(',') === 'code,name'));
+    const nearby = async () => (await a.request('dating/suggestions', { query: { limit: 30 } })).data;
+    const preference = body => a.request('dating/preferences', { method: 'PUT', body });
+    const includes = (rows, actor) => rows.some(row => row.user.user_id === actor.userId);
+    await assert.rejects(preference({ distance_filter_enabled: true }), { status: 400 });
+    await assert.rejects(putProfile(a, { region_code: '99' }), { status: 400 });
+    const origin = (await putProfile(a, { region_code: '01' })).data;
+    assert.equal(origin.region_code, '01');
+    assert.equal(origin.preferences.distance_filter_enabled, false);
+    await putProfile(b, { region_code: '24' });
+    await putProfile(c, { region_code: '79' });
+    assert.equal('region_code' in (await a.request('dating/profiles/' + b.userId)).data, false);
+    assert.ok(includes(await nearby(), c));
+    assert.ok(includes(await nearby(), d));
+    await preference({ distance_filter_enabled: true, max_distance_km: 50 });
+    const narrow = await nearby();
+    assert.ok(![b, c, d].some(actor => includes(narrow, actor)));
+    await preference({ max_distance_km: 60 });
+    const wide = await nearby();
+    const nearCard = wide.find(row => row.user.user_id === b.userId);
+    assert.ok(nearCard.distance_km >= 54 && nearCard.distance_km <= 57);
+    assert.ok(![c, d].some(actor => includes(wide, actor)));
+    assert.ok(!('region_code' in nearCard) && !('lat' in nearCard) && !('lon' in nearCard));
+    await putProfile(d, { region_code: '01' });
+    assert.equal((await nearby()).find(row => row.user.user_id === d.userId)?.distance_km, 0);
+    const clearedRegion = (await putProfile(a, { region_code: '' })).data;
+    assert.equal(clearedRegion.region_code, null);
+    assert.equal(clearedRegion.preferences.distance_filter_enabled, false);
+    assert.ok(includes(await nearby(), c));
+    assert.ok((await nearby()).every(row => !('distance_km' in row)));
     const publicProfile = (await b.request('dating/profiles/' + a.userId)).data;
     assert.equal(publicProfile.user.date_of_birth, undefined);
     assert.equal(publicProfile.preferences, undefined);
@@ -263,6 +295,7 @@ async function main() {
     console.log('PASS: adult opt-in, scoped media, concurrent photo limit, preferences, private incoming likes, pass, pause, retry/status, match reuse, legacy chat, block both ways, inactive accounts and cleared history.');
     console.log('PASS: scoped/idempotent unmatch, concurrent open, both lists updated, real socket hint, existing DIRECT still writable, dating DIRECT history readable and new text/media/call/socket send denied.');
     console.log('PASS: Super Like retry, receiver-only label, normal like order, like back, pass and no rematch.');
+    console.log('PASS: region catalog, opt-in radius, near/far/unknown/same region, private location and reset on clear.');
   } finally {
     try {
       connections.forEach(connection => connection.close());

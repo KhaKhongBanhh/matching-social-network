@@ -52,10 +52,16 @@ export const dating = {
     try { return parseOwnProfile((await request('/profile', { signal })).data) }
     catch (error) { if (error.status === 404) return null; throw error }
   },
-  async saveProfile({ bio, active, files = [] }) {
+  async regions(signal) {
+    const { data } = await request('/regions', { signal })
+    if (!Array.isArray(data) || !data.every(region => /^\d{2}$/.test(region?.code) && typeof region.name === 'string')) throw invalid()
+    return data
+  },
+  async saveProfile({ bio, active, files = [], regionCode }) {
     const body = new FormData()
     if (bio !== undefined) body.set('bio', bio.trim())
     if (active !== undefined) body.set('is_active', String(active))
+    if (regionCode !== undefined) body.set('region_code', regionCode ?? '')
     for (const file of files) body.append('media', file)
     return parseOwnProfile((await request('/profile', { method: 'PUT', body })).data)
   },

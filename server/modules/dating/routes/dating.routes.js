@@ -22,6 +22,7 @@ router.use((_req, res, next) => {
 
 // ----- Dating profile -----
 router.get('/profile', datingProfileController.getMyProfile);
+router.get('/regions', datingProfileController.getRegions);
 router.put(
   '/profile',
   upload.array('media', 6),

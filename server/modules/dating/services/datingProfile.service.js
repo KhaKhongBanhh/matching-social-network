@@ -3,6 +3,7 @@ const { models } = require('../../../utils/modelRegistry');
 const ApiError = require('../../../utils/ApiError');
 const { saveFiles, deleteFile, deleteFiles } = require('../../../utils/fileStorage');
 const { isBlockedEither, withUserPair } = require('../../friend/helpers/friend.helper');
+const { isRegionCode } = require('../helpers/datingRegions');
 const {
   MAX_DATING_MEDIA, DEFAULT_PREFERENCES, DATING_USER_ATTRIBUTES, calculateAge,
   formatMedia, sortMedia, formatPreferences, formatDatingUser, requireDatingProfile,
@@ -33,14 +34,19 @@ async function fetchProfile(userId, transaction, publicView = false) {
     user: formatDatingUser(profile.user),
     age: calculateAge(profile.user.date_of_birth),
     media: sortMedia(profile.media).map(formatMedia),
-    ...(!publicView && { preferences: formatPreferences(profile.preference) }),
+    ...(!publicView && {
+      region_code: profile.region_code ?? null,
+      preferences: formatPreferences(profile.preference),
+    }),
     created_at: profile.createdAt,
     updated_at: profile.updatedAt,
   };
 }
 
 class DatingProfileService {
-  static async upsertProfile(userId, { bio, is_active: isActive } = {}, files = []) {
+  static async upsertProfile(userId, { bio, is_active: isActive, region_code: requestedRegion } = {}, files = []) {
+    const regionCode = requestedRegion === '' ? null : requestedRegion;
+    if (regionCode != null && !isRegionCode(regionCode)) throw ApiError.badRequest('Khu vực Hẹn hò không hợp lệ.');
     let savedFiles = [];
     try {
       await withUserPair(userId, userId, async transaction => {
@@ -50,18 +56,24 @@ class DatingProfileService {
         if (count + files.length > MAX_DATING_MEDIA) throw ApiError.badRequest('Hồ sơ Hẹn hò chứa tối đa 6 ảnh hoặc video.');
         savedFiles = await saveFiles(files, 'dating');
         if (!profile) {
-          profile = await DatingProfile.create({ user_id: userId, bio: bio ?? null, is_active: isActive ?? true }, { transaction });
+          profile = await DatingProfile.create({
+            user_id: userId, bio: bio ?? null, is_active: isActive ?? true, region_code: regionCode ?? null,
+          }, { transaction });
         } else {
           const updates = {};
           if (bio !== undefined) updates.bio = bio;
           if (isActive !== undefined) updates.is_active = isActive;
+          if (regionCode !== undefined) updates.region_code = regionCode;
           if (Object.keys(updates).length) await profile.update(updates, { transaction });
         }
 
         const profileId = profile.dating_profile_id;
-        await DatingPreference.findOrCreate({
+        const [preference] = await DatingPreference.findOrCreate({
           where: { dating_profile_id: profileId }, defaults: DEFAULT_PREFERENCES, transaction,
         });
+        if (regionCode === null && preference.distance_filter_enabled) {
+          await preference.update({ distance_filter_enabled: false }, { transaction });
+        }
         if (savedFiles.length) {
           const hasPrimary = await DatingMedia.count({ where: { dating_profile_id: profileId, is_primary: true }, transaction }) > 0;
           await DatingMedia.bulkCreate(savedFiles.map((file, index) => ({
@@ -148,6 +160,9 @@ class DatingProfileService {
       }
       if ((updates.min_age ?? preference.min_age) > (updates.max_age ?? preference.max_age)) {
         throw ApiError.badRequest('Tuổi tối đa phải lớn hơn hoặc bằng tuổi tối thiểu.');
+      }
+      if ((updates.distance_filter_enabled ?? preference.distance_filter_enabled) && !isRegionCode(profile.region_code)) {
+        throw ApiError.badRequest('Lưu khu vực Hẹn hò trước khi bật lọc khoảng cách.');
       }
       if (Object.keys(updates).length) await preference.update(updates, { transaction });
       return formatPreferences(preference);

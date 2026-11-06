@@ -11,6 +11,7 @@ const DEFAULT_PREFERENCES = {
   max_age: 35,
   preferred_gender: 'ANY',
   max_distance_km: 100,
+  distance_filter_enabled: false,
 };
 
 const DATING_USER_ATTRIBUTES = ['user_id', 'full_name', 'avatar_url', 'date_of_birth', 'gender'];
@@ -90,6 +91,7 @@ const formatPreferences = (preference) => {
     max_age: preference.max_age,
     preferred_gender: preference.preferred_gender,
     max_distance_km: preference.max_distance_km,
+    distance_filter_enabled: preference.distance_filter_enabled,
   };
 };
 
