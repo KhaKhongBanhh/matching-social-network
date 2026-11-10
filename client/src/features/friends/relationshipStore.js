@@ -2,10 +2,10 @@ import { ApiError } from '../../services/apiClient.js'
 import { uncertainWrite } from '../feed/feedStore.js'
 import { ACTION_STATUS } from './friendsService.js'
 
-const notices = { send: 'Đã gửi lời mời kết bạn.', accept: 'Đã chấp nhận lời mời kết bạn.', reject: 'Đã từ chối lời mời.', cancel: 'Đã hủy lời mời đã gửi.', unfriend: 'Đã hủy kết bạn.', check: 'Đã kiểm tra trạng thái mới nhất.' }
+const notices = { send: 'Đã gửi lời mời kết bạn.', accept: 'Đã chấp nhận lời mời kết bạn.', reject: 'Đã từ chối lời mời.', cancel: 'Đã hủy lời mời đã gửi.', unfriend: 'Đã hủy kết bạn.', block: 'Đã chặn người dùng.', unblock: 'Đã bỏ chặn người dùng.', check: 'Đã kiểm tra trạng thái mới nhất.' }
 const cancelled = () => new DOMException('Đã rời màn hình quan hệ.', 'AbortError')
 
-export const sameRelationship = (first, second) => first?.status === second?.status && first?.request_id === second?.request_id && first?.friendship_id === second?.friendship_id
+export const sameRelationship = (first, second) => first?.status === second?.status && first?.request_id === second?.request_id && first?.friendship_id === second?.friendship_id && first?.block_id === second?.block_id
 
 // Shared by friends lists and profile views. The caller owns all list/profile reads.
 export function createRelationshipStore(service, memory, onSettled = () => {}) {
@@ -23,13 +23,14 @@ export function createRelationshipStore(service, memory, onSettled = () => {}) {
     job.promise = (async () => {
       let confirmed = false, observed = null
       try {
-        try { observed = await service.status(id, { signal: job.controller.signal }) }
+        const checkingAction = action === 'check' ? memory.getSnapshot()[id]?.action : action
+        try { observed = await service.status(id, { signal: job.controller.signal, action: checkingAction }) }
         catch (error) { if (error.status === 404) observed = { status: 'UNAVAILABLE' }; else throw error }
         if (!active || job.controller.signal.aborted) throw cancelled()
         setRelation(id, observed)
         let relation = observed
         if (action !== 'check') {
-          if (relation.status !== ACTION_STATUS[action] || ['request_id', 'friendship_id'].some(key => expected?.[key] && expected[key] !== relation[key])) {
+          if (!Object.hasOwn(ACTION_STATUS, action) || !ACTION_STATUS[action].includes(relation.status) || ['request_id', 'friendship_id', 'block_id'].some(key => expected?.[key] && expected[key] !== relation[key])) {
             throw new ApiError('Quan hệ đã thay đổi. Hãy xem trạng thái mới trước khi thao tác tiếp.', { status: 409, code: 'STATUS_CHANGED' })
           }
           memory.mark(user, action); job.wrote = true

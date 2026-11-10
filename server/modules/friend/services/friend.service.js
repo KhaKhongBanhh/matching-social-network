@@ -10,6 +10,7 @@ const {
   findFriendship,
   areFriends,
   isBlockedEither,
+  getBlockedUserIds,
   escapeLike,
   formatUser,
   withUserPair,
@@ -234,10 +235,11 @@ class FriendService {
 
   /**
    * Lấy danh sách bạn bè của 1 user (dùng chung cho "của mình" và "của user khác")
+   * @param {string} viewerId
    * @param {string} targetUserId
    * @param {object} options - { page, limit, offset, search, sort: 'recent'|'name' }
    */
-  static async _listFriendsOf(targetUserId, { page, limit, offset, search, sort }) {
+  static async _listFriendsOf(viewerId, targetUserId, { page, limit, offset, search, sort }) {
     // 1. Lấy toàn bộ friendships (chỉ các cột cần thiết), mới nhất trước
     const friendships = await Friendship.findAll({
       where: { [Op.or]: [{ user_id_1: targetUserId }, { user_id_2: targetUserId }] },
@@ -245,10 +247,12 @@ class FriendService {
       order: [['createdAt', 'DESC'], ['friendship_id', 'DESC']],
     });
 
+    const blockedIds = new Set(friendships.length ? await getBlockedUserIds(viewerId) : []);
     const friendshipByFriendId = new Map();
     const orderedFriendIds = [];
     for (const f of friendships) {
       const friendId = f.user_id_1 === targetUserId ? f.user_id_2 : f.user_id_1;
+      if (blockedIds.has(friendId)) continue;
       friendshipByFriendId.set(friendId, f);
       orderedFriendIds.push(friendId);
     }
@@ -308,7 +312,7 @@ class FriendService {
    * Danh sách bạn bè của mình
    */
   static async getMyFriends(userId, options) {
-    return FriendService._listFriendsOf(userId, options);
+    return FriendService._listFriendsOf(userId, userId, options);
   }
 
   /**
@@ -316,7 +320,7 @@ class FriendService {
    */
   static async getUserFriends(viewerId, targetUserId, options) {
     if (viewerId === targetUserId) {
-      return FriendService._listFriendsOf(targetUserId, options);
+      return FriendService.getMyFriends(viewerId, options);
     }
 
     const target = await User.findByPk(targetUserId, {
@@ -337,7 +341,7 @@ class FriendService {
       throw ApiError.forbidden('Chỉ bạn bè mới xem được danh sách bạn bè của người dùng này');
     }
 
-    return FriendService._listFriendsOf(targetUserId, options);
+    return FriendService._listFriendsOf(viewerId, targetUserId, options);
   }
 
   /**
@@ -415,10 +419,13 @@ class FriendService {
   /**
    * Bỏ chặn người dùng (hard delete)
    */
-  static async unblockUser(userId, blockedId) {
+  static async unblockUser(userId, blockedId, expectedBlockId) {
     return FriendService._withPair(userId, blockedId, async transaction => {
       const block = await UserBlock.findOne({ where: { blocker_id: userId, blocked_id: blockedId }, transaction });
       if (!block) throw ApiError.notFound('Bạn chưa chặn người dùng này');
+      if (expectedBlockId && block.block_id !== expectedBlockId) {
+        throw ApiError.conflict('Lệnh chặn đã thay đổi. Hãy kiểm tra trạng thái mới nhất.');
+      }
       await block.destroy({ transaction });
       return { blocked_id: blockedId };
     });
@@ -427,11 +434,11 @@ class FriendService {
   /**
    * Danh sách người mình đã chặn
    */
-  static async getBlockedUsers(userId, { page, limit, offset }) {
+  static async getBlockedUsers(userId, { page, limit, offset, blockedId }) {
     const { rows, count } = await UserBlock.findAndCountAll({
-      where: { blocker_id: userId },
+      where: { blocker_id: userId, ...(blockedId ? { blocked_id: blockedId } : {}) },
       include: [{ model: User, as: 'blocked', attributes: USER_BASIC_ATTRIBUTES }],
-      order: [['createdAt', 'DESC']],
+      order: [['createdAt', 'DESC'], ['block_id', 'DESC']],
       limit,
       offset,
     });

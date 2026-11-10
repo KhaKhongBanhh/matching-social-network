@@ -1,7 +1,8 @@
 # Thông báo
 
-2026-11-04, branch `codex/frontend-notifications` từ `0a52542`. Đã triển khai và
-kiểm thử unit/HTTP local; chưa push/merge. Không sửa backend/schema/dependencies.
+Triển khai ban đầu 2026-11-04 trên `codex/frontend-notifications`; đã bổ sung
+realtime và nghiệm thu UI hai tài khoản/nhiều tab ngày 2026-11-09. Chưa push/merge.
+Chi tiết: [nghiệm thu UI realtime](NOTIFICATIONS_UI_ACCEPTANCE_2026_11_09.md).
 
 ## Luồng sử dụng
 
@@ -12,16 +13,23 @@ kiểm thử unit/HTTP local; chưa push/merge. Không sửa backend/schema/depe
 - Bấm nội dung thông báo có đích sẽ mở trang và yêu cầu đánh dấu đã đọc. Lời mời
   đến `/friends?tab=received`; chấp nhận đến hồ sơ người gửi; like/comment/share
   đến `/posts/:postId`. Không dùng URL tùy ý trong payload. Loại chưa có màn hình
-  đích chỉ hiển thị nội dung, vẫn đánh dấu đã đọc được.
+  đích chỉ hiển thị nội dung, vẫn đánh dấu đã đọc được. MESSAGE mở đúng chat
+  bằng conversation_id hợp lệ; DATING_MATCH mở tab Tương hợp.
 - Đánh dấu tất cả dùng API riêng. Sau ghi được xác nhận, đọc lại trang 1 và số
-  đếm từ server (cả khi đang lọc Chưa đọc). Nội dung đích bị xóa hoặc mất quyền
+  đếm từ server (cả khi đang lọc Chưa đọc). Tab khác nhận read/read_all cập nhật
+  trạng thái dòng ngay; snapshot Chưa đọc được đối chiếu khi tải cập nhật.
+  Nội dung đích bị xóa hoặc mất quyền
   do trang đích xử lý; notification không cấp quyền xem bài.
 
 ## Code
 
 `NotificationProvider` bao layout, tạo store theo user đã đăng nhập và hủy khi
 đổi tài khoản/kết thúc phiên. `NotificationBell` và `NotificationsPage` dùng
-chung store. Không lưu dữ liệu vào localStorage, không thêm polling/Socket.IO.
+chung store. Realtime dùng socket/session đã có qua
+`messageRealtime.listenNotifications`, không mở socket riêng hoặc polling.
+Thông báo mới cập nhật badge và hiện nút tải, giữ trang/dòng đang đọc; vị trí
+dòng được giữ khi banner thay đổi. Tải thêm khóa đến khi tải bản cập nhật.
+Focus/reconnect đối chiếu lại count. Không lưu dữ liệu vào localStorage.
 
 `notificationService` kiểm tra recipient, ID, thời gian, boolean đọc, metadata,
 số đếm và response ghi; chỉ giữ field cần dùng. `notificationStore` hủy GET cũ,
@@ -35,6 +43,13 @@ API sử dụng: GET `/notifications`, GET `/notifications/unread-count`, PUT
 
 ## Bằng chứng kiểm thử
 
+- Mốc hiện tại 2026-11-09: 372 tests/lint/build và notifications HTTP/realtime,
+  reactions realtime integration đạt. UI hai user/nhiều tab, đọc một/tất cả,
+  12→24→31, đường mở bài/lời mời/hồ sơ/chat, reload trực tiếp, API ngắt rồi
+  reconnect, desktop/390/320 đạt. Sửa MESSAGE link, read_all dòng cũ, giữ
+  vị trí đọc và initial loading/StrictMode. QA dọn, 26 số đếm/hash khớp sau
+  mọi suite; dữ liệu cũ giữ nguyên. Main chunk cảnh báo 508,30 kB.
+- Các mục 186 tests/bước browser bị tắt bên dưới là bằng chứng mốc đầu 2026-11-04.
 - 186 client tests pass (8 mới cho notification), lint/build pass.
 - `npm.cmd run test:notifications:integration`: hai tài khoản mới, 16 thông báo
   fixture, một bài; guest 401, recipient isolation, unread count/filter, hai trang
@@ -50,12 +65,9 @@ API sử dụng: GET `/notifications`, GET `/notifications/unread-count`, PUT
 
 ## Nghiệm thu tiếp và giới hạn
 
-Khi bật browser, kiểm tra desktop 1280×900/mobile 390×844: hai tab, tải thêm,
-badge và mark-one/all, điều hướng tới lời mời/hồ sơ/bài, reload và đổi tài khoản,
-focus và không tràn ngang. Dùng fixture riêng, không dùng dữ liệu demo để sửa.
-
-Count cập nhật khi layout có phiên và khi đọc trang/ghi thông báo; chưa realtime
-hoặc tự đồng bộ giữa các tab. Lỗi count ẩn badge, không giả số 0. Offset pagination
-có thể lệch khi thông báo mới tới; refresh để lấy danh sách mới. Không có xóa,
-cài đặt thông báo hoặc push trong task này. Notification là lịch sử sự kiện;
-nội dung title/body được hiển thị theo DTO API, quyền nội dung đích kiểm tra riêng.
+Còn điện thoại thật/screen reader, badge99+ và gián đoạn đúng lúc ghi qua UI.
+Lỗi count ẩn badge, không giả0. Offset có thể dịch khi có ghi mới nên đọc lại
+trang đầu khi tải bản cập nhật. UI xóa/push hệ điều hành chưa có; tuỳ chọn nhóm
+thông báo nằm ở Cài đặt. Notification là lịch sử sự kiện; title/body theo DTO
+API, quyền nội dung đích kiểm tra riêng. Ghi chưa rõ không tự replay; lifecycle/
+race đã kiểm tra ở unit/integration, không thay cho nghiệm thu UI tương ứng.

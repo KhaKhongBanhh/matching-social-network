@@ -49,9 +49,18 @@ const paginationValidator = [
   query('limit').optional().isInt({ min: 1, max: 50 }).withMessage('limit phải từ 1-50'),
 ];
 
+const blockedUsersValidator = [
+  ...paginationValidator,
+  query('user_id').optional().isString().bail().isLength({ min: 1, max: 50 }).withMessage('user_id không hợp lệ'),
+];
+
+const unblockUserValidator = [idField('block_id', 'block_id').optional()];
+
 module.exports = {
   sendFriendRequestValidator,
   blockUserValidator,
   listFriendsValidator,
   paginationValidator,
+  blockedUsersValidator,
+  unblockUserValidator,
 };

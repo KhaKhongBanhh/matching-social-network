@@ -36,6 +36,7 @@ async function cleanupFixtures(backend, fixtures) {
   await models.Notification.destroy({ where: { recipient_id: owned } });
   await models.DatingMatch.destroy({ where: { user_id_1: owned, user_id_2: owned } });
   await models.SwipeInteraction.destroy({ where: { [Op.or]: [{ swiper_id: owned }, { swiped_id: owned }] } });
+  await models.Friendship.destroy({ where: { user_id_1: owned, user_id_2: owned } });
   await models.DatingProfile.destroy({ where: { user_id: owned } });
   await deleteFiles(media.map(row => row.url).filter(url => url.startsWith('/uploads/dating/')));
   for (const fixture of fixtures) {
@@ -113,6 +114,15 @@ async function main() {
     const nearby = async () => (await a.request('dating/suggestions', { query: { limit: 30 } })).data;
     const preference = body => a.request('dating/preferences', { method: 'PUT', body });
     const includes = (rows, actor) => rows.some(row => row.user.user_id === actor.userId);
+    const setCriteria = (actor, body) => actor.request('dating/preferences', { method: 'PUT', body });
+    const assertRanksBefore = async (first, second) => {
+      const rows = await nearby();
+      const firstIndex = rows.findIndex(row => row.user.user_id === first.userId);
+      const secondIndex = rows.findIndex(row => row.user.user_id === second.userId);
+      assert.ok(firstIndex >= 0 && secondIndex > firstIndex, 'Expected both profiles in the requested order');
+      assert.ok(rows.every(row => !('preferences' in row) && !('reciprocal_fit' in row)));
+      return rows;
+    };
     await assert.rejects(preference({ distance_filter_enabled: true }), { status: 400 });
     await assert.rejects(putProfile(a, { region_code: '99' }), { status: 400 });
     const origin = (await putProfile(a, { region_code: '01' })).data;
@@ -120,6 +130,26 @@ async function main() {
     assert.equal(origin.preferences.distance_filter_enabled, false);
     await putProfile(b, { region_code: '24' });
     await putProfile(c, { region_code: '79' });
+    const friendPair = (left, right) => {
+      const [user_id_1, user_id_2] = [left.userId, right.userId].sort();
+      return { user_id_1, user_id_2 };
+    };
+    await models.Friendship.bulkCreate([friendPair(a, d), friendPair(c, d)]);
+    const legacyProfile = await models.DatingProfile.findOne({ where: { user_id: c.userId } });
+    const legacyCriteria = { dating_profile_id: legacyProfile.dating_profile_id };
+    await setCriteria(b, { preferred_gender: 'MALE', distance_filter_enabled: true, max_distance_km: 60 });
+    await setCriteria(c, { distance_filter_enabled: true, max_distance_km: 500 });
+    const ranked = await assertRanksBefore(b, c);
+    assert.equal(ranked.find(row => row.user.user_id === c.userId).mutual_friends_count, 1);
+    await setCriteria(c, { distance_filter_enabled: false });
+    await assertRanksBefore(c, b); // Both fit, so the common friend breaks the tie.
+    await setCriteria(c, { preferred_gender: 'FEMALE' });
+    await assertRanksBefore(b, c);
+    await setCriteria(c, { preferred_gender: 'ANY', min_age: 18, max_age: 18 });
+    await assertRanksBefore(b, c);
+    await models.DatingPreference.destroy({ where: legacyCriteria });
+    await assertRanksBefore(b, c);
+    await setCriteria(c, { max_age: 100 });
     assert.equal('region_code' in (await a.request('dating/profiles/' + b.userId)).data, false);
     assert.ok(includes(await nearby(), c));
     assert.ok(includes(await nearby(), d));
@@ -137,7 +167,9 @@ async function main() {
     const clearedRegion = (await putProfile(a, { region_code: '' })).data;
     assert.equal(clearedRegion.region_code, null);
     assert.equal(clearedRegion.preferences.distance_filter_enabled, false);
-    assert.ok(includes(await nearby(), c));
+    await models.Friendship.destroy({ where: friendPair(c, d) });
+    await models.Friendship.create(friendPair(b, d));
+    await assertRanksBefore(c, b);
     assert.ok((await nearby()).every(row => !('distance_km' in row)));
     const publicProfile = (await b.request('dating/profiles/' + a.userId)).data;
     assert.equal(publicProfile.user.date_of_birth, undefined);
@@ -166,9 +198,12 @@ async function main() {
 
     assert.equal((await a.request('dating/swipe/' + b.userId)).data.direction, null);
     const superResults = await Promise.all(Array.from({ length: 6 }, () => swipe(a, b, 'SUPER')));
-    assert.ok(superResults.every(row => row.data.direction === 'SUPER' && row.data.is_match === false));
+    assert.ok(superResults.every(row => row.data.direction === 'SUPER' && row.data.is_match === false &&
+      row.meta.super_like_quota.remaining === 0));
     assert.equal(await models.SwipeInteraction.count({ where: { swiper_id: a.userId, swiped_id: b.userId } }), 1);
-    assert.equal((await a.request('dating/swipe/' + b.userId)).data.direction, 'SUPER');
+    const confirmedSuper = await a.request('dating/swipe/' + b.userId);
+    assert.equal(confirmedSuper.data.direction, 'SUPER');
+    assert.equal(confirmedSuper.meta.super_like_quota.remaining, 0);
     assert.equal((await b.request('dating/swipe/' + a.userId)).data.direction, null);
     await assert.rejects(swipe(a, b, 'LEFT'), { status: 409 });
     assert.equal((await b.request('dating/likes')).data.some(row => row.user.user_id === a.userId), true);
@@ -279,6 +314,11 @@ async function main() {
     assert.equal(reopened.conversation_id, newChatId);
     assert.equal(reopened.dating_read_only, true);
     assert.equal((await chat(c, newChatId, '/messages')).data[0].content, 'Tin cũ vẫn đọc được');
+    const synced = await chat(c, newChatId, '/messages', { query: { sync: '1' } });
+    assert.deepEqual(synced.data.map(row => row.message_id), [oldMessage.message_id]);
+    const caughtUp = await chat(c, newChatId, '/messages', { query: { sync: '1', after: oldMessage.message_id } });
+    assert.deepEqual(caughtUp.data, []);
+    assert.equal(caughtUp.meta.next_after, oldMessage.message_id);
     assert.equal((await chat(a, newChatId, '/messages/by-client-id/' + oldKey)).data.message_id, oldMessage.message_id);
     await assert.rejects(send(a, newChatId, 'Không được gửi'), { status: 403 });
     await assert.rejects(send(c, newChatId, 'Không được gửi'), { status: 403 });
@@ -292,10 +332,52 @@ async function main() {
     await a.request('dating/profile/media/' + other.media_id, { method: 'DELETE' });
     assert.equal((await a.request('dating/profile')).data.media.filter(item => item.is_primary).length, 1);
     await assert.rejects(a.request('dating/media/' + other.media_id, { responseType: 'blob' }), { status: 404 });
+
+    const quotaSender = await register('QA Hẹn hò Hạn mức');
+    await putProfile(quotaSender, { is_active: true });
+    const secondDevice = await login(quotaSender);
+    sessions.push(secondDevice.session);
+    const readQuota = async actor => (await actor.request('dating/suggestions')).meta.super_like_quota;
+    const initialQuota = await readQuota(quotaSender);
+    assert.equal(initialQuota.limit, 1);
+    assert.equal(initialQuota.remaining, 1);
+    assert.match(initialQuota.resets_at, /T17:00:00\.000Z$/);
+    const targets = [b, c];
+    const sends = await Promise.allSettled([swipe(quotaSender, b, 'SUPER'), swipe(secondDevice, c, 'SUPER')]);
+    const winner = sends.findIndex(result => result.status === 'fulfilled');
+    assert.ok(winner >= 0);
+    const accepted = targets[winner], rejected = targets[1 - winner];
+    const rejection = sends[1 - winner];
+    assert.equal(rejection.status, 'rejected');
+    assert.equal(rejection.reason.status, 429);
+    assert.equal(rejection.reason.errors.super_like_quota.remaining, 0);
+    assert.equal((await readQuota(secondDevice)).remaining, 0);
+    assert.equal((await secondDevice.request('dating/swipe/' + rejected.userId)).data.direction, null);
+    assert.equal((await swipe(secondDevice, accepted, 'SUPER')).meta.super_like_quota.remaining, 0);
+    assert.equal(await models.SwipeInteraction.count({ where: { swiper_id: quotaSender.userId, direction: 'SUPER' } }), 1);
+
+    // Move only this fixture across Vietnam midnight, without changing the server clock.
+    const dayStart = Date.parse(initialQuota.resets_at) - 86_400_000;
+    const moveSend = timestamp => sequelize.getQueryInterface().bulkUpdate(
+      { schema: 'dating', tableName: 'swipe_interactions' },
+      { created_at: new Date(timestamp) },
+      { swiper_id: quotaSender.userId, swiped_id: accepted.userId },
+    );
+    await moveSend(dayStart);
+    assert.equal((await readQuota(quotaSender)).remaining, 0);
+    await moveSend(dayStart - 1);
+    assert.equal((await readQuota(quotaSender)).remaining, 1);
+    assert.equal((await swipe(quotaSender, accepted, 'SUPER')).meta.super_like_quota.remaining, 1);
+    assert.equal((await swipe(quotaSender, rejected, 'SUPER')).meta.super_like_quota.remaining, 0);
+    assert.equal((await swipe(quotaSender, d, 'RIGHT')).data.direction, 'RIGHT');
+    assert.equal((await swipe(quotaSender, a, 'LEFT')).data.direction, 'LEFT');
+
     console.log('PASS: adult opt-in, scoped media, concurrent photo limit, preferences, private incoming likes, pass, pause, retry/status, match reuse, legacy chat, block both ways, inactive accounts and cleared history.');
     console.log('PASS: scoped/idempotent unmatch, concurrent open, both lists updated, real socket hint, existing DIRECT still writable, dating DIRECT history readable and new text/media/call/socket send denied.');
     console.log('PASS: Super Like retry, receiver-only label, normal like order, like back, pass and no rematch.');
     console.log('PASS: region catalog, opt-in radius, near/far/unknown/same region, private location and reset on clear.');
+    console.log('PASS: reciprocal age/gender/radius, mutual friends tie-break, missing criteria/region fallback and private preferences.');
+    console.log('PASS: daily Super Like quota across two sessions, retries, Vietnam midnight and unlimited normal swipes.');
   } finally {
     try {
       connections.forEach(connection => connection.close());

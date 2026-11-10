@@ -55,6 +55,9 @@ async function main() {
       const author = i === 1 ? viewer : owner;
       const root = await author.comments.create(post.post_id, { content: `  Bình luận ${i}  ` });
       assert.equal(root.content, `Bình luận ${i}`); assert.equal(root.author.user_id, author.userId);
+      const stored = await models.Comment.findByPk(root.comment_id);
+      assert.equal(stored.post_id, post.post_id); assert.equal(stored.user_id, author.userId);
+      assert.equal(stored.content, root.content); assert.equal(stored.parent_comment_id, null);
       roots.push(root);
     }
     const first = await viewer.comments.list(post.post_id, null, { page: 1, limit: 2 });
@@ -72,6 +75,7 @@ async function main() {
       auth: true, method: 'POST', body: { content: 'Trả lời một trả lời', parent_comment_id: replies[0].comment_id },
     });
     assert.equal(nested.data.parent_comment_id, rootId);
+    assert.equal((await models.Comment.findByPk(nested.data.comment_id)).parent_comment_id, rootId);
     const replyPage1 = await viewer.comments.list(post.post_id, rootId, { page: 1, limit: 2 });
     const replyPage2 = await viewer.comments.list(post.post_id, rootId, { page: 2, limit: 2 });
     assert.equal(replyPage1.hasNext, true); assert.equal(replyPage2.hasNext, false);
@@ -97,6 +101,7 @@ async function main() {
     await assert.rejects(remove(viewer, rootId), { status: 403 });
     for (const content of ['', 'a'.repeat(2001)]) await assert.rejects(update(owner, rootId, content), { status: 400 });
     assert.equal((await like(viewer, rootId)).data.is_liked, true);
+    assert.equal(await models.CommentLike.count({ where: { comment_id: rootId, user_id: viewer.userId } }), 1);
     const likedRoot = (await viewer.comments.list(post.post_id, null)).items.find(item => item.comment_id === rootId);
     assert.equal(likedRoot.is_liked, true); assert.equal(likedRoot.likes_count, 1);
     const detail = await viewer.session.request(`/v1/comments/${rootId}`, { auth: true });
@@ -104,6 +109,7 @@ async function main() {
     assert.equal(detail.data.author.user_id, owner.userId);
     assert.equal((await fetch(`${baseUrl}/v1/comments/${rootId}`)).status, 401);
     assert.equal((await like(viewer, rootId)).data.likes_count, 0);
+    assert.equal(await models.CommentLike.count({ where: { comment_id: rootId, user_id: viewer.userId } }), 0);
     await Promise.all(Array.from({ length: 24 }, () => like(viewer, rootId)));
     const afterConcurrentLikes = await viewer.session.request(`/v1/comments/${rootId}`, { auth: true });
     assert.equal(afterConcurrentLikes.data.likes_count, 0); assert.equal(afterConcurrentLikes.data.is_liked, false);

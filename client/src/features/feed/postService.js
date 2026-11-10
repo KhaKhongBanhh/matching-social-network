@@ -1,6 +1,7 @@
 import { ApiError } from '../../services/apiClient.js'
 import { buildPostForm } from './postValidation.js'
 import { buildPostEditForm } from './postEditValidation.js'
+import { isReactionType, validReactionState } from './reactions.js'
 
 function postFrom(payload) {
   if (typeof payload?.data?.post_id !== 'string') {
@@ -10,7 +11,21 @@ function postFrom(payload) {
 }
 
 export function createPostService(api) {
+  async function toggleReaction(id, type, { signal } = {}) {
+    if (!isReactionType(type)) throw new ApiError('Cảm xúc không hợp lệ.', { code: 'INVALID_REACTION', status: 400 })
+    const payload = await api.request(`/v1/posts/${encodeURIComponent(id)}/reactions`, {
+      auth: true, method: 'POST', body: { type }, signal,
+    })
+    const result = payload?.data
+    if (!validReactionState(result) || !['CREATED', 'UPDATED', 'REMOVED'].includes(result.action)
+      || result.my_reaction !== (result.action === 'REMOVED' ? null : type)) {
+      throw new ApiError('Chưa xác nhận được trạng thái cảm xúc.', { code: 'INVALID_RESPONSE' })
+    }
+    return result
+  }
   return {
+    toggleReaction,
+    toggleLike: (id, options) => toggleReaction(id, 'LIKE', options),
     async updatePost(id, draft, { signal } = {}) {
       const result = postFrom(await api.request(`/v1/posts/${encodeURIComponent(id)}`, { auth: true, method: 'PUT', body: buildPostEditForm(draft), signal }))
       if (result.post_id !== id) throw new ApiError('Chưa xác nhận được bài viết đã sửa.', { code: 'INVALID_RESPONSE' })
@@ -37,15 +52,6 @@ export function createPostService(api) {
       const post = postFrom(await api.request(`/v1/posts/${encodeURIComponent(id)}`, { auth: true, signal }))
       if (post.post_id !== id) throw new ApiError('Máy chủ trả về bài viết không khớp.', { code: 'INVALID_RESPONSE' })
       return post
-    },
-    async toggleLike(id, { signal } = {}) {
-      const payload = await api.request(`/v1/posts/${encodeURIComponent(id)}/reactions`, {
-        auth: true, method: 'POST', body: { type: 'LIKE' }, signal,
-      })
-      if (!payload?.data?.reactions_count || !['CREATED', 'UPDATED', 'REMOVED'].includes(payload.data.action)) {
-        throw new ApiError('Chưa xác nhận được trạng thái cảm xúc.', { code: 'INVALID_RESPONSE' })
-      }
-      return payload.data
     },
   }
 }

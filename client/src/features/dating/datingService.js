@@ -38,6 +38,21 @@ function parseSwipe(result, targetId) {
   return result
 }
 
+function parseQuota(quota) {
+  if (!Number.isInteger(quota?.limit) || quota.limit < 1 ||
+      !Number.isInteger(quota.remaining) || quota.remaining < 0 || quota.remaining > quota.limit ||
+      !Number.isFinite(Date.parse(quota.resets_at)) ||
+      !Number.isInteger(quota.reset_in_ms) || quota.reset_in_ms < 1 || quota.reset_in_ms > 86_400_000) return null
+  return quota
+}
+
+export const quotaFromError = error => error?.status === 429 ? parseQuota(error.errors?.super_like_quota) : null
+
+function parseSwipeResponse(payload, targetId) {
+  const result = parseSwipe(payload?.data, targetId)
+  return { ...result, superLikeQuota: parseQuota(payload.meta?.super_like_quota) }
+}
+
 async function page(path, pageNumber, parse, signal) {
   const payload = await request(path, { query: { page: pageNumber, limit: 12 }, signal })
   if (!Array.isArray(payload?.data) || payload.meta?.current_page !== pageNumber ||
@@ -72,20 +87,21 @@ export const dating = {
   async primaryMedia(id) { await request('/profile/media/' + pathId(id) + '/primary', { method: 'PUT' }) },
   media(id, signal) { return request('/media/' + pathId(id), { signal, responseType: 'blob' }) },
   async suggestions(signal) {
-    const { data } = await request('/suggestions', { signal })
+    const { data, meta } = await request('/suggestions', { signal })
+    const superLikeQuota = parseQuota(meta?.super_like_quota)
     if (!Array.isArray(data)) throw invalid()
-    return { items: data.map(parseProfile), hasNext: false }
+    return { items: data.map(parseProfile), hasNext: false, superLikeQuota }
   },
   likes: (number, signal) => page('/likes', number, parseProfile, signal),
   matches: (number, signal) => page('/matches', number, parseMatch, signal),
   async swipe(id, direction) {
-    const { data } = await request('/swipe', { method: 'POST', body: { swiped_id: id, direction } })
-    const result = parseSwipe(data, id)
+    const payload = await request('/swipe', { method: 'POST', body: { swiped_id: id, direction } })
+    const result = parseSwipeResponse(payload, id)
     if (result.direction !== direction) throw invalid()
     return result
   },
   async swipeStatus(id) {
-    return parseSwipe((await request('/swipe/' + pathId(id))).data, id)
+    return parseSwipeResponse(await request('/swipe/' + pathId(id)), id)
   },
   async openChat(id) {
     const { data } = await request('/matches/' + pathId(id) + '/conversation', { method: 'POST' })

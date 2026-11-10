@@ -49,7 +49,7 @@ function CommentForm({ draft, store, state, user, input }) {
   </form>
 }
 
-export default function CommentsSection({ defaultOpen = false, postId, count, user, feedStore, children, actionError }) {
+export default function CommentsSection({ defaultOpen = false, postId, count, user, feedStore, children, actionError, trailingAction }) {
   const [store] = useState(() => createCommentStore(commentService, postId, {
     onCount: feedStore.setCommentCount, onUnavailable: feedStore.removeUnavailablePost,
   }))
@@ -68,6 +68,7 @@ export default function CommentsSection({ defaultOpen = false, postId, count, us
     <div className="post-actions">
       {children}
       <button type="button" className="comments-toggle" aria-expanded={state.open} aria-controls={id} title={state.open ? 'Thu gọn bình luận' : 'Xem bình luận'} disabled={busy} onClick={store.toggle}><Icon name="message" size={18} />Bình luận<span>{count}</span></button>
+      {trailingAction}
     </div>
     {actionError}
     <div className="comments-section">

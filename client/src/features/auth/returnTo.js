@@ -2,7 +2,7 @@ import { isUserProfilePath } from '../../services/userProfilePath.js'
 import { isPostPath } from '../../services/postPath.js'
 import { isMessagePath } from '../messages/messageService.js'
 
-const privatePaths = new Set(['/feed', '/friends', '/messages', '/dating', '/profile', '/search', '/notifications'])
+const privatePaths = new Set(['/feed', '/friends', '/messages', '/dating', '/profile', '/search', '/notifications', '/settings', '/saved'])
 
 export function safeReturnTo(value) {
   // Accept only known app pages; never redirect a successful login off-site.

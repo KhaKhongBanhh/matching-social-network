@@ -8,6 +8,6 @@ export function useAuth() {
   return { ...state, login: session.login, logout: session.logout,
     request: session.request,
     updateUserMedia: session.updateUserMedia, reloadUser: session.reloadUser,
-    updateProfile: session.updateProfile, reloadProfile: session.reloadProfile,
+    updateProfile: session.updateProfile, reloadProfile: session.reloadProfile, updatePrivacy: session.updatePrivacy,
     retry: () => session.restore({ retry: true }), dismissNotice: session.dismissNotice }
 }

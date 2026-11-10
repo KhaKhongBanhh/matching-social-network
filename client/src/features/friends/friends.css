@@ -40,6 +40,8 @@
 .friend-confirm > p { font-size: 13px; color: var(--muted); line-height: 1.8; margin-top: 14px; }
 .friend-confirm footer { display: flex; gap: 10px; justify-content: flex-end; border-top: 1px solid var(--line); margin-top: 24px; padding-top: 19px; }
 .friend-confirm footer .button { font-size: 12px; }
+.friend-confirm .button--danger { background: #a34336; color: #fff; border-color: #a34336; }
+.friend-confirm .button--danger:hover { background: #87382e; }
 @media (max-width: 700px) {
   .friend-grid { grid-template-columns: minmax(0, 1fr); }
   .friends-intro { flex-wrap: wrap; }

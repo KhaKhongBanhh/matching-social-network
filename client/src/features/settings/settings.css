@@ -1,0 +1,28 @@
+.settings-page { max-width: 850px; margin-inline: auto; }
+.settings-page > h1 { font-size: clamp(25px, 4vw, 34px); }
+.settings-account { margin-block: 20px; padding: 18px 22px; background: #eef2e7; border-radius: 12px; overflow-wrap: anywhere; line-height: 1.8; }
+.settings-account p { font-size: 14px; }
+.settings-account span { font-size: 12px; color: #576e43; }
+.settings-tabs { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; }
+.settings-tabs [aria-current='page'] { color: var(--forest); background: var(--sage); border-color: #bfcbb4; }
+.settings-card { padding: clamp(18px, 4vw, 30px); border: 1px solid var(--line); border-radius: 15px; background: var(--surface); }
+.settings-card h2 { font-size: 21px; }
+.settings-muted { color: var(--muted); font-size: 13px; line-height: 1.8; margin-block: 10px 18px; overflow-wrap: anywhere; }
+.settings-card form { max-width: 470px; margin-top: 24px; }
+.settings-card-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.settings-card .button { gap: 6px; font-size: 13px; }
+.settings-sessions { list-style: none; padding: 0; margin-block: 20px; }
+.settings-sessions li { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; padding-block: 18px; border-top: 1px solid var(--line); }
+.settings-sessions li > div { min-width: 0; }
+.settings-sessions .settings-muted { margin: 6px 0; }
+.settings-current { display: inline-block; padding: 4px 9px; border-radius: 20px; color: #536a3f; background: #edf3e5; font-size: 12px; }
+.settings-dialog { margin: auto; width: min(460px, calc(100vw - 28px)); max-height: calc(100dvh - 36px); overflow: auto; border: 1px solid var(--line); border-radius: 15px; padding: 24px; background: var(--surface); color: var(--ink); }
+.settings-dialog::backdrop { background: #202b20a6; }
+.settings-dialog h2 { font-size: 21px; }
+.settings-dialog > p { margin-top: 15px; font-size: 14px; line-height: 1.7; }
+.settings-dialog footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 24px; }
+.settings-preferences { border: 0; padding: 0; margin: 0 0 22px; min-width: 0; }
+.settings-preference { display: flex; align-items: flex-start; gap: 12px; padding: 17px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+.settings-preference input { width: 20px; height: 20px; flex-shrink: 0; margin-top: 2px; accent-color: var(--forest); }
+.settings-preference strong { display: block; font-size: 14px; }
+.settings-preference span > span { display: block; margin-top: 6px; font-size: 13px; color: var(--muted); line-height: 1.7; }

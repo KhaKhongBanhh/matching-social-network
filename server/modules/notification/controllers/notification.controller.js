@@ -7,6 +7,7 @@ const { parsePagination } = require('../../../utils/pagination');
  * GET /api/v1/notifications?page&limit&type&unread_only
  */
 const getNotifications = asyncHandler(async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
   const { items, meta } = await NotificationService.getNotifications(req.user.userId, {
     ...parsePagination(req.query),
     type: req.query.type,
@@ -19,6 +20,7 @@ const getNotifications = asyncHandler(async (req, res) => {
  * GET /api/v1/notifications/unread-count
  */
 const getUnreadCount = asyncHandler(async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
   const data = await NotificationService.getUnreadCount(req.user.userId);
   return ApiResponse.success(res, 200, 'Success', data);
 });
@@ -51,6 +53,7 @@ const deleteNotification = asyncHandler(async (req, res) => {
  * GET /api/v1/notifications/settings
  */
 const getSettings = asyncHandler(async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
   const data = await NotificationService.getSettings(req.user.userId);
   return ApiResponse.success(res, 200, 'Success', data);
 });

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useAuth } from '../auth/useAuth.js'
 import Button from '../../components/ui/Button.jsx'
+import Icon from '../../components/ui/Icon.jsx'
 import { profileDrafts, profileService, profileMediaDrafts, profileDetailsDrafts } from './profileRuntime.js'
 import { createProfileMediaStore } from './profileMediaStore.js'
 import ProfileMediaPanel from './ProfileMediaPanel.jsx'
@@ -8,7 +9,10 @@ import { createProfileStore } from './profileStore.js'
 import { GENDERS, websiteUrl } from './profileValidation.js'
 import ProfileEditor from './ProfileEditor.jsx'
 import ProfilePosts from './ProfilePosts.jsx'
+import ProfileGallery from './ProfileGallery.jsx'
+import ProfileFriends from './ProfileFriends.jsx'
 import ProfileDetailsPanel from './ProfileDetailsPanel.jsx'
+import ProfileSections, { ProfileIntro } from './ProfileSections.jsx'
 import { createProfileDetailsService } from './profileDetailsService.js'
 import { detailFieldErrors } from './profileDetailsValidation.js'
 import './profile.css'
@@ -38,21 +42,49 @@ function ProfileWorkspace({ account, user, profile, updateUserMedia, reloadUser,
     wasEditing.current = values.editing
   }, [values.editing])
   const website = websiteUrl(user.website)
-  return <section className="profile-page">
-    <div className="profile-page-intro"><div><p className="eyebrow">KHÔNG GIAN CỦA BẠN</p><h1>Trang cá nhân</h1><p className="page-description">Là chính mình, theo cách của bạn.</p></div>{!values.editing && <Button ref={editButton} variant="secondary" disabled={state.busy || mediaState.busy || detailsValues.editing || detailsState.busy} onClick={() => { store.clearError(); draft.begin(user) }}>Chỉnh sửa hồ sơ</Button>}</div>
-    {state.notice && <p className="profile-feedback" role="status">{state.notice}</p>}
-    <div className="my-profile-card">
-      <ProfileMediaPanel user={user} username={account.username} draft={mediaDraft} values={mediaValues} store={mediaStore} state={mediaState} disabled={state.busy || values.editing || detailsValues.editing || detailsState.busy} />
-      {values.editing ? <ProfileEditor draft={draft} values={values} state={state} store={store} onCancel={() => { draft.cancel(user); store.clearError() }} /> : <>
-        {user.bio && <p className="profile-bio">{user.bio}</p>}
+  return <section className="profile-page profile-shell">
+    <div className="profile-hero">
+      <ProfileMediaPanel user={user} username={account.username} draft={mediaDraft} values={mediaValues} store={mediaStore} state={mediaState}
+        disabled={state.busy || values.editing || detailsValues.editing || detailsState.busy}
+        actions={!values.editing && <Button ref={editButton} disabled={state.busy || mediaState.busy || detailsValues.editing || detailsState.busy}
+          onClick={() => { store.clearError(); draft.begin(user) }}><Icon name="compose" size={17} />Chỉnh sửa hồ sơ</Button>}
+      />
+    </div>
+    <ProfileSections
+      summary={<ProfileIntro bio={user.bio} location={user.location} work={profile?.work} education={profile?.education} />}
+      posts={<ProfilePosts userId={user.user_id} />}
+      photos={<ProfileGallery userId={user.user_id} />}
+      friends={<ProfileFriends userId={user.user_id} />}
+      about={<>
+        <section className="my-profile-card profile-basic-card">
+          <h2>Thông tin cơ bản</h2>
+          {user.bio && <p className="profile-bio">{user.bio}</p>}
+          <dl className="profile-fields">
+            <div><dt>Ngày sinh</dt><dd>{user.date_of_birth ? user.date_of_birth.split('-').reverse().join('/') : 'Chưa cung cấp'}</dd></div>
+            <div><dt>Giới tính</dt><dd>{GENDERS[user.gender || ''] || 'Chưa cung cấp'}</dd></div>
+            <div><dt>Nơi sống</dt><dd>{user.location || 'Chưa cung cấp'}</dd></div>
+            <div><dt>Website</dt><dd>{website ? <a className="text-link" href={website} target="_blank" rel="noopener noreferrer">{user.website}</a> : user.website || 'Chưa cung cấp'}</dd></div>
+          </dl>
+        </section>
+        <ProfileDetailsPanel profile={profile} draft={detailsDraft} values={detailsValues} store={detailsStore} state={detailsState} disabled={values.editing || state.busy || mediaState.busy} />
+        <section className="my-profile-card profile-account-card">
+          <h2>Thông tin tài khoản</h2>
+          <dl className="profile-fields">
+            <div><dt>Tên tài khoản</dt><dd>@{account.username}</dd></div>
+            <div><dt>Email</dt><dd>{account.email}</dd></div>
+            <div><dt>Xác thực email</dt><dd>{account.is_email_verified ? 'Đã xác thực' : 'Chưa xác thực'}</dd></div>
+          </dl>
+        </section>
+      </>}
+    >
+      {state.notice && <p className="profile-feedback" role="status">{state.notice}</p>}
+      {values.editing ? <div className="my-profile-card profile-editor-card">
+        <ProfileEditor draft={draft} values={values} state={state} store={store} onCancel={() => { draft.cancel(user); store.clearError() }} />
+      </div> : <>
         {values.needsCheck && <div className="profile-feedback is-error" role="alert"><p>Thao tác lưu trước đó chưa được xác nhận. Hãy kiểm tra thông tin mới nhất.</p><Button variant="secondary" disabled={state.busy} onClick={() => { void store.reload().catch(() => {}) }}>Kiểm tra thông tin</Button></div>}
         {state.error && <p className="profile-feedback is-error" role="alert">{state.error.message}</p>}
-        <dl className="profile-fields"><div><dt>Ngày sinh</dt><dd>{user.date_of_birth ? user.date_of_birth.split('-').reverse().join('/') : 'Chưa cung cấp'}</dd></div><div><dt>Giới tính</dt><dd>{GENDERS[user.gender || ''] || 'Chưa cung cấp'}</dd></div><div><dt>Nơi sống</dt><dd>{user.location || 'Chưa cung cấp'}</dd></div><div><dt>Website</dt><dd>{website ? <a className="text-link" href={website} target="_blank" rel="noopener noreferrer">{user.website}</a> : user.website || 'Chưa cung cấp'}</dd></div></dl>
       </>}
-    </div>
-    <ProfileDetailsPanel profile={profile} draft={detailsDraft} values={detailsValues} store={detailsStore} state={detailsState} disabled={values.editing || state.busy || mediaState.busy} />
-    <div className="my-profile-card profile-account-card"><h2>Thông tin tài khoản</h2><dl className="profile-fields"><div><dt>Tên tài khoản</dt><dd>@{account.username}</dd></div><div><dt>Email</dt><dd>{account.email}</dd></div><div><dt>Xác thực email</dt><dd>{account.is_email_verified ? 'Đã xác thực' : 'Chưa xác thực'}</dd></div></dl></div>
-    <ProfilePosts userId={user.user_id} />
+    </ProfileSections>
   </section>
 }
 

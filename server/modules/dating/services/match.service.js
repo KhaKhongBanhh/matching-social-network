@@ -28,6 +28,17 @@ const formatCard = profile => ({
   age: calculateAge(profile.user.date_of_birth),
 });
 
+// Rank before sampling so a compatible profile can qualify even with a small limit.
+const reciprocalFit = Sequelize.literal(`CASE WHEN "preference"."pref_id" IS NOT NULL
+  AND $viewerAge >= COALESCE("preference"."min_age", 18)
+  AND ("preference"."max_age" IS NULL OR $viewerAge <= "preference"."max_age")
+  AND (COALESCE("preference"."preferred_gender", 'ANY') = 'ANY'
+    OR "preference"."preferred_gender"::text = $viewerGender)
+  AND ("preference"."distance_filter_enabled" = FALSE
+    OR (CAST($viewerDistances AS jsonb) ->> "DatingProfile"."region_code")::double precision
+      <= COALESCE("preference"."max_distance_km", 100))
+  THEN 1 ELSE 0 END`);
+
 async function excludedIds(userId) {
   const [swipes, blocks, matches] = await Promise.all([
     SwipeInteraction.findAll({ where: { swiper_id: userId }, attributes: ['swiped_id'] }),
@@ -40,7 +51,10 @@ async function excludedIds(userId) {
 class MatchService {
   static async getSuggestions(userId, limit = 10) {
     const profile = await requireActiveProfile(userId, {
-      include: [{ model: DatingPreference, as: 'preference' }],
+      include: [
+        { model: DatingPreference, as: 'preference' },
+        { model: User, as: 'user', attributes: ['date_of_birth', 'gender'] },
+      ],
     });
     const preference = profile.preference;
     const distances = regionDistances(profile.region_code);
@@ -57,17 +71,29 @@ class MatchService {
       ...(preference?.preferred_gender && preference.preferred_gender !== 'ANY' && { gender: preference.preferred_gender }),
     };
     const candidates = await DatingProfile.findAll({
+      attributes: { include: [[reciprocalFit, 'reciprocal_fit']] },
+      bind: {
+        viewerAge: calculateAge(profile.user.date_of_birth),
+        viewerGender: profile.user.gender,
+        viewerDistances: JSON.stringify(Object.fromEntries(distances)),
+      },
       where: {
         is_active: true, user_id: { [Op.notIn]: excluded },
         ...(nearbyCodes && { region_code: { [Op.in]: nearbyCodes } }),
       },
-      include: [eligibleUser('user', DATING_USER_ATTRIBUTES, userWhere)],
-      order: Sequelize.literal('RANDOM()'),
+      include: [
+        eligibleUser('user', DATING_USER_ATTRIBUTES, userWhere),
+        { model: DatingPreference, as: 'preference', attributes: [], required: false },
+      ],
+      order: [[Sequelize.col('reciprocal_fit'), 'DESC'], Sequelize.literal('RANDOM()')],
       limit: limit * 5,
     });
     const ids = candidates.map(row => row.user_id);
     const counts = await MatchService.countMutualFriends(friends, ids);
-    const selected = candidates.sort((a, b) => (counts.get(b.user_id) || 0) - (counts.get(a.user_id) || 0)).slice(0, limit);
+    const selected = candidates.sort((a, b) =>
+      b.get('reciprocal_fit') - a.get('reciprocal_fit') ||
+      (counts.get(b.user_id) || 0) - (counts.get(a.user_id) || 0),
+    ).slice(0, limit);
     const media = await DatingMedia.findAll({ where: { dating_profile_id: selected.map(row => row.dating_profile_id) } });
     return selected.map(row => {
       row.media = media.filter(item => item.dating_profile_id === row.dating_profile_id);

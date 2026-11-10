@@ -130,6 +130,84 @@ test('creation failure never inserts fake posts or clears a user draft', async (
   assert.equal(saved.getSnapshot().content, 'Xin chào')
 })
 
+test('a pending post follows the draft to the next route and survives a stale timeline response', async () => {
+  const draft = createDraftRegistry().forUser('a')
+  const image = photo()
+  draft.set({ content: 'Nháp dùng chung', files: [image], visibility: 'FRIENDS' })
+  const write = deferred(), timeline = deferred()
+  let writes = 0
+  const source = createFeedStore(service({ createPost: async (values, { signal }) => {
+    writes += 1
+    assert.equal(values.files[0], image)
+    assert.equal(values.visibility, 'FRIENDS')
+    assert.equal(signal.aborted, false)
+    return write.promise
+  } }), 10, { composerDraft: draft })
+  await source.start()
+  const sending = source.createPost(draft.getSnapshot())
+  source.dispose()
+
+  const target = createFeedStore(service({ getFeed: async () => timeline.promise }), 10, { composerDraft: draft })
+  const reading = target.start()
+  assert.equal(target.getSnapshot().creating, true)
+  assert.equal(target.createPost(draft.getSnapshot()), sending)
+  write.resolve(post('new'))
+  await sending
+  timeline.resolve(page([post('old'), post('new')]))
+  await reading
+  assert.equal(writes, 1)
+  assert.equal(draft.getSnapshot().content, '')
+  assert.equal(draft.getSnapshot().files.length, 0)
+  assert.deepEqual(target.getSnapshot().posts.map(item => item.post_id), ['new', 'old'])
+  assert.equal(source.getSnapshot().posts.some(item => item.post_id === 'new'), false)
+  target.dispose()
+})
+
+test('an uncertain send locks the shared draft until the user checks and chooses to retry', async () => {
+  const registry = createDraftRegistry()
+  const saved = registry.forUser('a')
+  saved.set(draft())
+  let writes = 0
+  const store = createFeedStore(service({ createPost: async () => {
+    writes += 1
+    throw new ApiError('timeout', { code: 'TIMEOUT' })
+  } }), 10, { composerDraft: saved })
+  await assert.rejects(store.createPost(saved.getSnapshot()), { code: 'TIMEOUT' })
+  store.dispose()
+  const reopened = registry.forUser('a')
+  assert.equal(reopened.getSnapshot().needsCheck, true)
+  reopened.allowRetry()
+  await assert.rejects(reopened.submit(reopened.getSnapshot(), async () => { writes += 1 }))
+  assert.equal(writes, 1)
+  assert.equal(reopened.getSnapshot().content, 'Xin chào')
+  reopened.markChecked()
+  reopened.allowRetry()
+  await reopened.submit(reopened.getSnapshot(), async () => { writes += 1; return post('new') })
+  assert.equal(writes, 2)
+  assert.equal(reopened.getSnapshot().content, '')
+})
+
+test('signing out aborts a shared publication even after the originating route unmounts', async () => {
+  const registry = createDraftRegistry()
+  const saved = registry.forUser('a')
+  saved.set(draft())
+  const gate = deferred()
+  let signal
+  const store = createFeedStore(service({ createPost: async (_, options) => {
+    signal = options.signal
+    return gate.promise
+  } }), 10, { composerDraft: saved })
+  const sending = assert.rejects(store.createPost(saved.getSnapshot()), { name: 'AbortError' })
+  store.dispose()
+  assert.equal(signal.aborted, false)
+  registry.observeSession({ status: 'signing-out' })
+  assert.equal(signal.aborted, true)
+  gate.resolve(post('late'))
+  await sending
+  assert.equal(saved.getSnapshot().published, null)
+  assert.equal(registry.forUser('a').getSnapshot().content, '')
+})
+
 test('leaving the page aborts a write and ignores its late success', async () => {
   const gate = deferred()
   let signal

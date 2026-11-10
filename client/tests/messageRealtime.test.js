@@ -83,6 +83,29 @@ function fakeSocket() {
     connect: () => { connects++ }, disconnect: () => { stops++ }, removeAllListeners: () => handlers.clear(),
     get connects() { return connects }, get stops() { return stops } }
 }
+test('notification consumers reuse one socket, ignore alias and duplicate hints, and catch up on resume', async () => {
+  const socket = fakeSocket(), messages = [], notifications = []
+  let opens = 0
+  const runtime = createMessageRealtime({ openRealtime: () => { opens++; return { socket, close: socket.disconnect } } }, () => socket)
+  runtime.listen(event => messages.push(event))
+  const stop = runtime.listenNotifications(event => notifications.push(event))
+  runtime.start(); socket.fire('connect'); await setImmediate()
+  notifications.length = 0; messages.length = 0
+  socket.fire('notification:new', { notification_id: 'n' })
+  socket.fire('notification:new', { notification_id: 'n' })
+  socket.fire('new_notification', { notification_id: 'n' })
+  socket.fire('notification:new', { notification_id: '../bad' })
+  socket.fire('notification_changed', { kind: 'read', notification_id: 'n' })
+  socket.fire('notification_changed', { kind: 'untrusted' })
+  await setImmediate()
+  assert.equal(opens, 1); assert.equal(messages.length, 0)
+  assert.deepEqual(notifications.map(event => event.kind), ['new', 'read'])
+  runtime.resume(); await setImmediate()
+  assert.equal(notifications.at(-1).kind, 'resume')
+  stop(); runtime.resume(); await setImmediate()
+  assert.equal(notifications.length, 3)
+  runtime.dispose()
+})
 test('one socket lifetime handles reconnect/expiry, validates events and ignores late events after logout', async () => {
   const socket = fakeSocket(), events = []; let refreshes = 0, opens = 0
   const session = { openRealtime: () => { opens++; return { socket, close: socket.disconnect, refreshAuth: async () => { refreshes++ } } } }

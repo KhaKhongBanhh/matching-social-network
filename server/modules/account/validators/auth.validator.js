@@ -73,7 +73,7 @@ const verifyOtpValidator = [
  */
 const resetPasswordValidator = [
   body('reset_token')
-    .notEmpty().withMessage('Reset token không được để trống'),
+    .isString().bail().matches(/^[a-f0-9]{64}$/).withMessage('Reset token không hợp lệ'),
   body('new_password')
     .isLength({ min: 8 }).withMessage('Mật khẩu mới tối thiểu 8 ký tự')
     .matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/).withMessage('Mật khẩu phải chứa chữ hoa, chữ thường và số'),

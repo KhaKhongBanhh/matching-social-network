@@ -9,6 +9,7 @@ import Avatar from '../../components/ui/Avatar.jsx'
 import Icon from '../../components/ui/Icon.jsx'
 import Button from '../../components/ui/Button.jsx'
 import MessageAttachment from './MessageAttachment.jsx'
+import MessageText from './MessageText.jsx'
 import { useAuth } from '../auth/useAuth.js'
 import { createInboxReader } from './inboxReader.js'
 import { createMessageService, messagePath } from './messageService.js'
@@ -97,7 +98,7 @@ function Bubble({ message, own, service, conversationId, viewerId, receipt, grou
     {!own && <Avatar name={message.sender?.full_name || 'Thành viên'} url={message.sender?.avatar_url} />}
     {own && !readOnly && ['TEXT', 'IMAGE', 'FILE'].includes(message.type) && <MessageActions message={message} viewerId={viewerId} conversationId={conversationId} service={service} onRecalled={onRecalled} onEdited={onEdited} />}
     <div className="message-stack">{!own && group && <small className="message-sender">{message.sender?.full_name || 'Thành viên'}</small>}
-      <div className={`message-bubble${message.is_deleted ? ' is-deleted' : ''}`}><p>{preview(message)}</p>
+      <div className={`message-bubble${message.is_deleted ? ' is-deleted' : ''}`}><p>{message.is_deleted ? preview(message) : <MessageText content={preview(message)} />}</p>
         {!message.is_deleted && message.attachments.map(file => <MessageAttachment key={file.attachment_id} file={file} service={service} conversationId={conversationId} />)}</div>
       <div className="message-meta"><time dateTime={message.created_at}>{time(message.created_at)}</time>
         {!message.is_deleted && message.edit_version > 0 && <span className="message-edited" title={time(message.edited_at)}>Đã chỉnh sửa</span>}
@@ -112,7 +113,7 @@ function Bubble({ message, own, service, conversationId, viewerId, receipt, grou
   </li>
 }
 function ConversationEmpty() {
-  return <section className="conversation-empty" aria-label="Chưa chọn hội thoại"><div className="conversation-empty-art"><Icon name="send" size={46} /><span className="empty-spark">✦</span></div><p className="empty-eyebrow">GẦN NHAU HƠN, TỪ MỘT LỜI CHÀO</p><h2>Câu chuyện bắt đầu từ bạn</h2><p>Chọn một cuộc trò chuyện hoặc gửi lời chào<br />để bắt đầu một kết nối mới.</p><Link className="button button--primary" to="/friends?tab=search">Soạn tin nhắn<Icon name="arrow" size={17} /></Link></section>
+  return <section className="conversation-empty" aria-label="Chưa chọn hội thoại"><div className="conversation-empty-art"><Icon name="send" size={46} /><span className="empty-spark"><Icon name="spark" size={26} /></span></div><p className="empty-eyebrow">GẦN NHAU HƠN, TỪ MỘT LỜI CHÀO</p><h2>Câu chuyện bắt đầu từ bạn</h2><p>Chọn một cuộc trò chuyện hoặc gửi lời chào<br />để bắt đầu một kết nối mới.</p><Link className="button button--primary" to="/friends?tab=search">Soạn tin nhắn<Icon name="arrow" size={17} /></Link></section>
 }
 function Thread({ service, id, viewerId }) {
   const navigate = useNavigate(), wasGroup = useRef(false)
@@ -224,7 +225,10 @@ function Thread({ service, id, viewerId }) {
     {infoOpen && <aside id="conversation-info" className="conversation-info" aria-label="Thông tin hội thoại" onKeyDown={event => { if (event.key === 'Escape' && !event.target.closest('dialog')) { event.stopPropagation(); hideInfo() } }}>
       <div className="conversation-info-heading"><h3>Thông tin</h3><button ref={closeInfo} className="message-icon-button" type="button" onClick={hideInfo} aria-label="Đóng thông tin"><Icon name="close" /></button></div>
       <div className="conversation-info-profile"><Avatar name={person.name} url={person.url} /><strong>{person.name}</strong></div>
-      {state.detail?.type === 'GROUP' ? <><h4>Thành viên nhóm ({state.detail.members.length})</h4><ul className="group-members">{state.detail.members.map(member => <li key={member.user_id}><Avatar name={member.full_name} url={member.avatar_url} /><div><strong>{member.full_name}</strong><small>{member.role === 'ADMIN' ? 'Quản trị viên' : 'Thành viên'}</small></div></li>)}</ul><GroupManagement detail={state.detail} viewerId={viewerId} service={service} onReload={() => { void reader.refreshMetadata(); void reader.sync() }} onLeft={left} /></> : <p className="conversation-info-note">Bạn có thể gửi tin nhắn, chia sẻ ảnh và tệp PDF trong cuộc trò chuyện này.</p>}
+      {state.detail?.type === 'GROUP' ? <><h4>Thành viên nhóm ({state.detail.members.length})</h4><ul className="group-members">{state.detail.members.map(member => <li key={member.user_id}><Avatar name={member.full_name} url={member.avatar_url} /><div><strong>{member.full_name}</strong><small>{member.role === 'ADMIN' ? 'Quản trị viên' : 'Thành viên'}</small></div></li>)}</ul><GroupManagement detail={state.detail} viewerId={viewerId} service={service} onReload={() => { void reader.refreshMetadata(); void reader.sync() }} onLeft={left} /></> :
+        <p className="conversation-info-note">{readOnly
+          ? 'Bạn có thể xem lại các tin nhắn, ảnh và tệp đã chia sẻ.'
+          : 'Bạn có thể gửi tin nhắn, chia sẻ ảnh và tệp PDF trong cuộc trò chuyện này.'}</p>}
     </aside>}
     </div>
   </section>

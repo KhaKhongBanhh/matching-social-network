@@ -1,6 +1,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createProfilePostsService } from '../src/features/feed/profilePostsService.js'
+import { collectProfilePhotos } from '../src/features/profile/profilePhotos.js'
+
+test('the profile gallery preserves photo order and keeps a source link when an image URL is unusable', () => {
+  const first = { media_id: 'a', type: 'IMAGE', url: '/uploads/first.png' }
+  const posts = [
+    { post_id: 'newer', media: [first, first, { type: 'VIDEO', url: '/uploads/clip.mp4' }, { type: 'IMAGE', url: 'javascript:alert(1)' }] },
+    { post_id: 'older', media: [{ media_id: 'a', type: 'IMAGE', url: 'https://example.test/photo.png' }] },
+  ]
+  assert.deepEqual(collectProfilePhotos(posts).map(({ source, src }) => [source, src]), [
+    ['/posts/newer', '/uploads/first.png'], ['/posts/newer', null], ['/posts/older', 'https://example.test/photo.png'],
+  ])
+})
 import { createFeedStore } from '../src/features/feed/feedStore.js'
 
 test('profile pagination checks availability, author and page, forwards abort signal', async () => {

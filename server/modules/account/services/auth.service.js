@@ -1,9 +1,10 @@
+const PasswordRecoveryService = require('./passwordRecovery.service');
 const bcrypt = require('bcryptjs');
 const { Op } = require('sequelize');
 const { sequelize, models } = require('../../../utils/modelRegistry');
-const { hashToken, generateOTP, generateRandomToken } = require('../helpers/token.helper');
-const { RefreshSessionService, setRefreshCookie, clearRefreshCookie } = require('./refreshSession.service');
-const { sendVerificationEmail, sendPasswordResetEmail } = require('../../../utils/emailService');
+const { hashToken, generateRandomToken } = require('../helpers/token.helper');
+const { RefreshSessionService, withSessionLock, setRefreshCookie, clearRefreshCookie } = require('./refreshSession.service');
+const { sendVerificationEmail } = require('../../../utils/emailService');
 const ApiError = require('../../../utils/ApiError');
 
 const { Account, User, UserProfile, UserVerification } = models;
@@ -79,7 +80,11 @@ class AuthService {
         is_email_verified: account.is_email_verified,
       };
     } catch (error) {
-      await transaction.rollback();
+      if (!transaction.finished) await transaction.rollback();
+      if (error.name === 'SequelizeUniqueConstraintError') {
+        const field = Object.keys(error.fields || {}).includes('email') ? 'Email' : 'Username';
+        throw ApiError.conflict(`${field} đã được sử dụng`);
+      }
       throw error;
     }
   }
@@ -216,118 +221,11 @@ class AuthService {
   /**
    * Quên mật khẩu - Gửi OTP
    */
-  static async forgotPassword(email) {
-    const account = await Account.findOne({ where: { email } });
+  static forgotPassword(email) { return PasswordRecoveryService.send(email); }
 
-    // Không leak thông tin email
-    if (!account) {
-      return { message: 'Mã OTP đã được gửi đến email của bạn.' };
-    }
+  static verifyOTP(values) { return PasswordRecoveryService.verify(values); }
 
-    // Xóa các OTP cũ
-    await UserVerification.destroy({
-      where: { account_id: account.account_id, type: 'PASSWORD_RESET', is_used: false },
-    });
-
-    // Tạo OTP
-    const otp = generateOTP(6);
-    const hashedOTP = hashToken(otp);
-
-    await UserVerification.create({
-      account_id: account.account_id,
-      type: 'PASSWORD_RESET',
-      token: hashedOTP,
-      expires_at: new Date(Date.now() + 15 * 60 * 1000), // 15 phút
-    });
-
-    // Gửi email
-    sendPasswordResetEmail(email, otp).catch((err) => {
-      console.error('Failed to send password reset email:', err.message);
-    });
-
-    return { message: 'Mã OTP đã được gửi đến email của bạn.' };
-  }
-
-  /**
-   * Xác thực OTP
-   */
-  static async verifyOTP({ email, otp }) {
-    const account = await Account.findOne({ where: { email } });
-    if (!account) {
-      throw ApiError.badRequest('OTP không hợp lệ');
-    }
-
-    const hashedOTP = hashToken(otp);
-    const verification = await UserVerification.findOne({
-      where: {
-        account_id: account.account_id,
-        token: hashedOTP,
-        type: 'PASSWORD_RESET',
-        is_used: false,
-        expires_at: { [Op.gt]: new Date() },
-      },
-    });
-
-    if (!verification) {
-      throw ApiError.badRequest('OTP không hợp lệ hoặc đã hết hạn');
-    }
-
-    // Đánh dấu OTP đã dùng
-    await verification.update({ is_used: true });
-
-    // Tạo reset token tạm thời
-    const resetToken = generateRandomToken();
-    const hashedResetToken = hashToken(resetToken);
-
-    await UserVerification.create({
-      account_id: account.account_id,
-      type: 'PASSWORD_RESET',
-      token: hashedResetToken,
-      expires_at: new Date(Date.now() + 10 * 60 * 1000), // 10 phút
-    });
-
-    return { reset_token: resetToken };
-  }
-
-  /**
-   * Đặt lại mật khẩu
-   */
-  static async resetPassword({ reset_token, new_password }) {
-    const hashedResetToken = hashToken(reset_token);
-
-    const verification = await UserVerification.findOne({
-      where: {
-        token: hashedResetToken,
-        type: 'PASSWORD_RESET',
-        is_used: false,
-        expires_at: { [Op.gt]: new Date() },
-      },
-    });
-
-    if (!verification) {
-      throw ApiError.badRequest('Reset token không hợp lệ hoặc đã hết hạn');
-    }
-
-    // Hash new password
-    const password_hash = await bcrypt.hash(new_password, 12);
-
-    // Cập nhật password
-    await Account.update(
-      { password_hash },
-      { where: { account_id: verification.account_id } }
-    );
-
-    // Đánh dấu token đã dùng
-    await verification.update({ is_used: true });
-
-    // Revoke tất cả refresh tokens
-    await RefreshToken.update(
-      { is_revoked: true },
-      { where: { account_id: verification.account_id } }
-    );
-
-    return { message: 'Mật khẩu đã được đặt lại thành công.' };
-  }
+  static resetPassword(values) { return PasswordRecoveryService.reset(values); }
 
   /**
    * Đăng xuất
@@ -372,7 +270,16 @@ class AuthService {
 
     // Hash và cập nhật
     const password_hash = await bcrypt.hash(new_password, 12);
-    await account.update({ password_hash });
+    await withSessionLock(accountId, async (current, transaction) => {
+      if (!current?.is_active || current.password_hash !== account.password_hash) {
+        throw ApiError.conflict('Mật khẩu đã thay đổi. Vui lòng đăng nhập lại.');
+      }
+      await current.update({ password_hash }, { transaction });
+      await UserVerification.update({ is_used: true }, {
+        where: { account_id: accountId, type: 'PASSWORD_RESET', is_used: false }, transaction,
+      });
+      await RefreshToken.update({ is_revoked: true }, { where: { account_id: accountId }, transaction });
+    });
 
     return { message: 'Đổi mật khẩu thành công.' };
   }

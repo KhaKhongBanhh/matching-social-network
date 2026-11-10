@@ -41,6 +41,10 @@ async function main() {
   const bcrypt = serverRequire('bcryptjs');
   const { createAuthSession } = await import('../src/features/auth/session.js');
   const { createPostService } = await import('../src/features/feed/postService.js');
+  const { createFeedStore } = await import('../src/features/feed/feedStore.js');
+  const { createPostDetailService } = await import('../src/features/feed/postDetailService.js');
+  const { createProfilePostsService } = await import('../src/features/feed/profilePostsService.js');
+  const { createSavedService, createSavedPostsService } = await import('../src/features/saved/savedService.js');
   const marker = randomUUID();
   const hashtagName = `postaction${marker.replaceAll('-', '')}`;
   let ownsHashtag = false;
@@ -92,6 +96,11 @@ async function main() {
       assert.equal(post.visibility, visibility);
       assert.equal(post.media.length, 1);
       assert.equal(post.author.user_id, accounts[0].userId);
+      const stored = await models.Post.findByPk(post.post_id);
+      assert.equal(stored.user_id, accounts[0].userId);
+      assert.equal(stored.content, post.content);
+      assert.equal(stored.visibility, visibility);
+      assert.equal(await models.PostMedia.count({ where: { post_id: post.post_id, url: post.media[0].url } }), 1);
       posts.push(post);
     }
     posts.push(await owner.service.createPost({ content: '', visibility: 'PUBLIC', files: [image] }));
@@ -129,10 +138,106 @@ async function main() {
     const postId = posts[0].post_id;
     const liked = await owner.service.toggleLike(postId);
     assert.equal(liked.my_reaction, 'LIKE'); assert.equal(liked.reactions_count.total, 1);
+    const reactionWhere = { post_id: postId, user_id: accounts[0].userId };
+    assert.equal((await models.PostReaction.findOne({ where: reactionWhere })).type, 'LIKE');
     const restored = await owner.service.getPost(postId);
     assert.equal(restored.my_reaction, 'LIKE'); assert.equal(restored.reactions_count.total, 1);
     const unliked = await owner.service.toggleLike(postId);
     assert.equal(unliked.my_reaction, null); assert.equal(unliked.reactions_count.total, 0);
+    assert.equal(await models.PostReaction.count({ where: reactionWhere }), 0);
+
+    // Concurrent tabs must serialize the same user's toggles, including when no
+    // reaction row exists yet. An even number of toggles must leave no reaction.
+    const toggles = await Promise.allSettled(Array.from({ length: 24 }, () => owner.service.toggleLike(postId)));
+    assert.equal(toggles.filter(result => result.status === 'rejected').length, 0);
+    assert.equal(await models.PostReaction.count({ where: reactionWhere }), 0, 'Concurrent post toggles must not leave duplicate or stale reactions');
+    assert.equal((await owner.service.getPost(postId)).reactions_count.total, 0);
+    console.log('PASS: post/media/reaction rows match API; 24 concurrent LIKE toggles leave the correct DB state.');
+
+    const react = type => owner.service.toggleReaction(postId, type);
+    for (const type of ['LIKE', 'LOVE', 'HAHA', 'WOW', 'SAD', 'ANGRY']) {
+      const created = await react(type);
+      assert.equal(created.my_reaction, type); assert.equal(created.reactions_count[type], 1);
+      assert.equal((await models.PostReaction.findOne({ where: reactionWhere })).type, type);
+      assert.equal((await owner.service.getPost(postId)).my_reaction, type);
+      assert.equal((await react(type)).reactions_count.total, 0);
+    }
+    await react('LOVE');
+    const changed = await react('LIKE');
+    assert.equal(changed.action, 'UPDATED'); assert.equal(changed.reactions_count.total, 1);
+    assert.equal((await models.PostReaction.findOne({ where: reactionWhere })).type, 'LIKE');
+    const removed = await owner.session.request(`/v1/posts/${postId}/reactions`, { auth: true, method: 'DELETE' });
+    assert.equal(removed.data.my_reaction, null); assert.equal(removed.data.reactions_count.total, 0);
+    assert.equal(await models.PostReaction.count({ where: reactionWhere }), 0);
+    console.log('PASS: frontend service validates all six persisted reaction types; changes/removal retain one-or-zero rows.');
+
+    // Run the same controller and collection adapters used by every PostCard.
+    await createSavedService(owner.session).set(postId, true);
+    const collections = [owner.service, createProfilePostsService(owner.session, accounts[0].userId),
+      createPostDetailService(owner.session, postId), createSavedPostsService(owner.session)];
+    const store = createFeedStore(createPostDetailService(owner.session, postId));
+    try {
+      await store.start();
+      const pending = store.toggleReaction(postId, 'LOVE');
+      assert.equal(store.toggleReaction(postId, 'LOVE'), pending);
+      assert.equal(store.toggleReaction(postId, 'ANGRY'), pending);
+      await pending;
+      assert.equal(store.getSnapshot().posts[0].my_reaction, 'LOVE');
+      const fromViewer = await viewer.service.toggleReaction(postId, 'WOW');
+      assert.equal(fromViewer.my_reaction, 'WOW'); assert.equal(fromViewer.reactions_count.total, 2);
+      for (const collection of collections) {
+        const value = (await collection.getFeed()).posts.find(post => post.post_id === postId);
+        assert.ok(value); assert.equal(value.my_reaction, 'LOVE');
+        assert.equal(value.reactions_count.LOVE, 1); assert.equal(value.reactions_count.WOW, 1);
+        assert.equal(value.reactions_count.total, 2); assert.equal(value.is_saved, true);
+      }
+      await store.toggleReaction(postId, 'HAHA');
+      assert.equal(store.getSnapshot().posts[0].my_reaction, 'HAHA');
+      assert.equal(store.getSnapshot().posts[0].reactions_count.total, 2);
+      assert.equal((await viewer.service.getPost(postId)).my_reaction, 'WOW');
+      await store.toggleReaction(postId, 'HAHA');
+      assert.equal(store.getSnapshot().posts[0].reactions_count.total, 1);
+      assert.equal(store.getSnapshot().posts[0].my_reaction, null);
+      assert.equal(await models.PostReaction.count({ where: reactionWhere }), 0);
+      await viewer.service.toggleReaction(postId, 'WOW');
+    } finally { store.dispose(); }
+    console.log('PASS: shared controller deduplicates rapid choices; feed/profile/detail/saved re-read correctly; two users stay independent.');
+
+    let writes = 0;
+    const uncertainStore = createFeedStore({ ...createPostDetailService(owner.session, postId),
+      toggleReaction: async (...args) => {
+        const result = await owner.service.toggleReaction(...args);
+        if (++writes === 1) throw Object.assign(new Error('Simulated lost response after commit'), { code: 'TIMEOUT' });
+        return result;
+      },
+    });
+    try {
+      await uncertainStore.start();
+      await uncertainStore.toggleReaction(postId, 'SAD');
+      assert.equal((await models.PostReaction.findOne({ where: reactionWhere })).type, 'SAD');
+      assert.equal(uncertainStore.getSnapshot().uncertainPosts[postId], true);
+      await uncertainStore.toggleReaction(postId, 'ANGRY');
+      assert.equal(writes, 1, 'Unknown write outcome must not be replayed');
+      await uncertainStore.reconcilePost(postId);
+      assert.equal(uncertainStore.getSnapshot().posts[0].my_reaction, 'SAD');
+      assert.equal(uncertainStore.getSnapshot().uncertainPosts[postId], false);
+      await uncertainStore.toggleReaction(postId, 'ANGRY');
+      assert.equal(writes, 2);
+      assert.equal((await models.PostReaction.findOne({ where: reactionWhere })).type, 'ANGRY');
+      await uncertainStore.toggleReaction(postId, 'ANGRY');
+      assert.equal((await owner.service.getPost(postId)).reactions_count.total, 0);
+    } finally { uncertainStore.dispose(); }
+    await createSavedService(owner.session).set(postId, false);
+    console.log('PASS: a committed reaction with a lost response stays locked; GET reconciliation allows a later deliberate change.');
+
+    const PostService = serverRequire('./modules/content/services/post.service');
+    const reactionHook = `reaction-rollback-${marker}`;
+    models.PostReaction.addHook('afterCreate', reactionHook, () => { throw new Error('Intentional reaction rollback'); });
+    try {
+      await assert.rejects(PostService.toggleReaction(postId, accounts[0].userId, 'LIKE'), /Intentional reaction rollback/);
+    } finally { models.PostReaction.removeHook('afterCreate', reactionHook); }
+    assert.equal(await models.PostReaction.count({ where: reactionWhere }), 0);
+    console.log('PASS: failed reaction transaction leaves no committed reaction row.');
     await owner.session.request(`/v1/posts/${postId}`, { method: 'DELETE', auth: true });
     await assert.rejects(owner.service.getPost(postId), { status: 404 });
     console.log('PASS: LIKE/unlike counts persist on re-read; deleted post returns 404.');
@@ -165,7 +270,6 @@ async function main() {
     assert.equal((await fetch(new URL(replaced.media[0].url, target.origin))).status, 200);
     console.log('PASS: own edits/visibility persist, non-owner writes denied, empty edit refused, media replaced after commit.');
 
-    const PostService = serverRequire('./modules/content/services/post.service');
     const failedUploads = [];
     const hookName = `post-actions-${marker}`;
     models.PostMedia.addHook('afterBulkCreate', hookName, records => {
@@ -203,6 +307,8 @@ async function main() {
     assert.equal((await models.Hashtag.findOne({ where: { name: hashtagName } })).post_count, 1);
     assert.equal(await models.PostMedia.count({ where: { post_id: tagged.post_id } }), 1);
     assert.equal(await models.PostReaction.count({ where: { post_id: tagged.post_id } }), 1);
+    await assert.rejects(owner.session.request(`/v1/posts/${tagged.post_id}/reactions`, { auth: true, method: 'DELETE' }), { status: 404 });
+    assert.equal(await models.PostReaction.count({ where: { post_id: tagged.post_id } }), 1);
     assert.equal(await models.Comment.count({ where: { comment_id: comment.comment_id } }), 1);
     assert.equal((await fetch(new URL(tagged.media[0].url, target.origin))).status, 200);
     await assert.rejects(owner.session.request(`/v1/comments/${comment.comment_id}`, { auth: true }), { status: 404 });
@@ -225,6 +331,11 @@ async function main() {
         const media = posts.length ? await models.PostMedia.findAll({
           where: { post_id: { [Op.in]: posts.map(post => post.post_id) } }, attributes: ['url'], raw: true,
         }) : [];
+        // Notification tables may lack cross-schema cascade FKs in local DBs.
+        const notificationWhere = { [Op.or]: [{ recipient_id: { [Op.in]: userIds } }, { sender_id: { [Op.in]: userIds } }] };
+        const notices = await models.Notification.findAll({ where: notificationWhere, attributes: ['notification_id'], raw: true });
+        if (notices.length) await models.NotificationDeliveryLog.destroy({ where: { notification_id: { [Op.in]: notices.map(item => item.notification_id) } } });
+        await models.Notification.destroy({ where: notificationWhere });
         // posts.user_id has no cross-schema FK: delete these exact test posts
         // explicitly; their media/reactions cascade through post_id FKs.
         if (posts.length) await models.Post.destroy({ where: {
@@ -237,6 +348,7 @@ async function main() {
         await deleteFiles(media.map(item => item.url));
         assert.equal(await models.Post.count({ where: { user_id: { [Op.in]: userIds } } }), 0);
         assert.equal(await models.User.count({ where: { user_id: { [Op.in]: userIds } } }), 0);
+        assert.equal(await models.Notification.count({ where: notificationWhere }), 0);
         console.log('CLEANUP: removed this run’s temporary accounts, dependent rows and uploaded files.');
       }
     } finally { await sequelize.close(); }

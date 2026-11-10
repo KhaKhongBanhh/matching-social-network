@@ -1,5 +1,6 @@
 import { validProfileId } from './userProfilePath.js'
 import { searchReturnPath } from './searchPath.js'
+import { isMessagePath } from '../features/messages/messageService.js'
 
 export const postPath = id => validProfileId(id) ? `/posts/${encodeURIComponent(id)}` : null
 export function isPostPath(path) {
@@ -9,8 +10,10 @@ export function isPostPath(path) {
 export function postReturnPath(value) {
   const search = searchReturnPath(value)
   if (search) return search
-  if (value === '/feed' || value === '/profile') return value
-  const match = typeof value === 'string' && /^\/users\/([^/]+)$/.exec(value)
+  if (value === '/feed' || value === '/saved' || isMessagePath(value)) return value
+  const profilePath = typeof value === 'string' ? value.replace(/\?tab=photos$/, '') : ''
+  if (profilePath === '/profile') return value
+  const match = /^\/users\/([^/?#]+)$/.exec(profilePath)
   try { if (match && validProfileId(decodeURIComponent(match[1]))) return value } catch { /* Fall back to feed. */ }
   return '/feed'
 }

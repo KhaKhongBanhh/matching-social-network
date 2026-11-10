@@ -1,18 +1,20 @@
 import { createTypingState } from './typingState.js'
 import { validProfileId } from '../../services/userProfilePath.js'
+import { createPostReactionChannel } from '../reactions/postReactionChannel.js'
 
 export function createMessageRealtime(session, socketFactory) {
   let state = { status: 'offline' }, active = false, connection = null, connected = false, pending = 0, authRetry = false, generation = 0
   const typingState = createTypingState()
-  const listeners = new Set(), consumers = new Set()
+  const postReactions = createPostReactionChannel()
+  const listeners = new Set(), consumers = new Set(), notificationConsumers = new Set()
   function publish(status) { state = { status }; listeners.forEach(fn => fn()) }
   function update() { publish(!connected ? 'offline' : pending ? 'syncing' : 'connected') }
-  function invalidate(event = { conversation_id: null, kind: 'resume' }) {
+  function invalidate(event = { conversation_id: null, kind: 'resume' }, targets = consumers) {
     if (!active) return
     const epoch = generation
-    for (const consumer of consumers) {
+    for (const consumer of targets) {
       pending++; update()
-      Promise.resolve().then(() => active && epoch === generation && consumers.has(consumer) && consumer(event)).catch(() => {}).finally(() => {
+      Promise.resolve().then(() => active && epoch === generation && targets.has(consumer) && consumer(event)).catch(() => {}).finally(() => {
         if (epoch === generation) { pending--; if (active) update() }
       })
     }
@@ -25,6 +27,7 @@ export function createMessageRealtime(session, socketFactory) {
     const socket = lifetime.socket
     let expired = false
     const current = () => active && connection === lifetime
+    const seenNotifications = new Set()
     async function authorize() {
       if (!current() || authRetry) return
       authRetry = true; publish('connecting')
@@ -34,7 +37,21 @@ export function createMessageRealtime(session, socketFactory) {
       if (!current() || !['messages', 'read', 'receipts', 'reset', 'access', 'group', 'left', 'recall', 'edit', 'dating'].includes(event?.kind)
         || !(validProfileId(event.conversation_id) || (['access', 'dating'].includes(event.kind) && event.conversation_id === null))) return
       if (['left', 'group', 'dating'].includes(event.kind)) typingState.clear()
+      if (event.kind === 'access') postReactions.resume()
       invalidate(event)
+    })
+    socket.on('post_reactions_changed', event => { if (current()) postReactions.receive(event) })
+    socket.on('notification:new', event => {
+      if (!current() || !validProfileId(event?.notification_id)) return
+      if (seenNotifications.has(event.notification_id)) return
+      seenNotifications.add(event.notification_id)
+      if (seenNotifications.size > 256) seenNotifications.delete(seenNotifications.values().next().value)
+      invalidate({ kind: 'new', notification_id: event.notification_id }, notificationConsumers)
+    })
+    socket.on('notification_changed', event => {
+      if (!current() || !['read', 'read_all', 'delete'].includes(event?.kind)
+        || (event.kind !== 'read_all' && !validProfileId(event.notification_id))) return
+      invalidate(event, notificationConsumers)
     })
     for (const [name, typing] of [['user_typing', true], ['user_stop_typing', false]]) {
       socket.on(name, event => {
@@ -44,12 +61,22 @@ export function createMessageRealtime(session, socketFactory) {
         typingState.receive(event, typing)
       })
     }
-    socket.on('connect', () => { if (current()) { expired = false; authRetry = false; connected = true; update(); invalidate() } })
+    socket.on('connect', () => {
+      if (!current()) return
+      expired = false
+      authRetry = false
+      connected = true
+      postReactions.connect(socket)
+      seenNotifications.clear()
+      update()
+      invalidate()
+      invalidate({ kind: 'resume' }, notificationConsumers)
+    })
     socket.on('session_expired', () => { if (current()) expired = true })
-    socket.on('disconnect', reason => { if (current()) { connected = false; typingState.clear(); update(); if (expired && reason === 'io server disconnect') void authorize() } })
+    socket.on('disconnect', reason => { if (current()) { connected = false; postReactions.disconnect(); typingState.clear(); update(); if (expired && reason === 'io server disconnect') void authorize() } })
     socket.on('connect_error', error => {
       if (!current()) return
-      connected = false; update()
+      connected = false; postReactions.disconnect(); update()
       if (['TOKEN_EXPIRED', 'AUTH_INVALID'].includes(error.data?.code)) void authorize()
     })
     socket.connect()
@@ -63,8 +90,10 @@ export function createMessageRealtime(session, socketFactory) {
     listenTyping: typingState.subscribe,
     typingUsers: typingState.users,
     listen(fn) { consumers.add(fn); return () => consumers.delete(fn) },
-    resume: () => invalidate(),
-    reconnect() { if (!active) return; authRetry = false; publish('connecting'); connection?.socket.connect(); invalidate() },
-    dispose() { typingState.clear(); active = false; generation++; connected = false; connection?.close(); connection?.socket.removeAllListeners(); connection = null; publish('offline') },
+    listenNotifications(fn) { notificationConsumers.add(fn); return () => notificationConsumers.delete(fn) },
+    watchPost: postReactions.watch,
+    resume: () => { invalidate(); invalidate({ kind: 'resume' }, notificationConsumers); postReactions.resume() },
+    reconnect() { if (!active) return; authRetry = false; publish('connecting'); connection?.socket.connect(); invalidate(); invalidate({ kind: 'resume' }, notificationConsumers); postReactions.resume() },
+    dispose() { postReactions.dispose(); typingState.clear(); active = false; generation++; connected = false; connection?.close(); connection?.socket.removeAllListeners(); connection = null; publish('offline') },
   }
 }

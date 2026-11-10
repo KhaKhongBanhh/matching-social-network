@@ -283,6 +283,19 @@ export function createAuthSession({
     return snapshot.profile
   }
 
+  async function updatePrivacy(privacyLevel, { signal } = {}) {
+    if (!['PUBLIC', 'FRIENDS', 'PRIVATE'].includes(privacyLevel)) throw new ApiError('Mức riêng tư không hợp lệ.', { status: 400 })
+    const epoch = generation, accountId = snapshot.account?.account_id, userId = snapshot.user?.user_id
+    if (!accountId || !userId || snapshot.status !== 'authenticated') throw new ApiError('Bạn cần đăng nhập để chỉnh sửa hồ sơ.', { status: 401 })
+    const payload = await request('/v1/account/me/privacy', { method: 'PUT', body: { privacy_level: privacyLevel }, signal, auth: true })
+    assertCurrent(epoch); signal?.throwIfAborted()
+    if (snapshot.account?.account_id !== accountId || snapshot.user?.user_id !== userId) throw cancelled()
+    if (payload?.data?.privacy_level !== privacyLevel) throw new ApiError('Chưa xác nhận được quyền riêng tư đã lưu.', { code: 'INVALID_RESPONSE' })
+    profileRevision += 1
+    publish({ profile: { ...snapshot.profile, privacy_level: privacyLevel } })
+    return snapshot.profile
+  }
+
   function logout() {
     if (logoutPromise) return logoutPromise
     const epoch = nextGeneration()
@@ -363,7 +376,7 @@ export function createAuthSession({
     reloadUser: options => currentUserRequest('GET', undefined, options),
     updateProfile: (changes, options) => currentProfileRequest('PUT', changes, options),
     reloadProfile: options => currentProfileRequest('GET', undefined, options),
-    updateUserMedia,
+    updateUserMedia, updatePrivacy,
     dismissNotice: () => publish({ notice: null }),
   }
 }

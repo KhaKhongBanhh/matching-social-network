@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef } from 'react'
 import Button from '../../components/ui/Button.jsx'
+import { ACTION_STATUS } from './friendsService.js'
 import './friends.css'
 
 const labels = { NONE: 'Chưa kết nối', REQUEST_SENT: 'Đã gửi lời mời', REQUEST_RECEIVED: 'Đã gửi lời mời cho bạn', FRIENDS: 'Đã là bạn bè', UNAVAILABLE: 'Không thể kết nối với tài khoản này', BLOCKED: 'Bạn đã chặn người này', SELF: 'Tài khoản của bạn' }
@@ -30,5 +31,31 @@ export function UnfriendDialog({ target, relationship, busy, error, uncertain, o
     {error && <p className="friend-error" role="alert">{error.message}</p>}
     {(uncertain || changed) && <div className="friend-error" role="alert"><p>{uncertain ? 'Chưa rõ thao tác đã hoàn tất hay chưa.' : 'Quan hệ với người này đã thay đổi.'} Hãy kiểm tra trạng thái mới nhất.</p><Button variant="secondary" disabled={busy} onClick={onCheck}>Kiểm tra trạng thái</Button></div>}
     <footer><Button ref={keep} variant="secondary" disabled={busy} onClick={onCancel}>Giữ lại</Button><Button variant="dark" disabled={busy || uncertain || changed} onClick={onConfirm}>{busy ? 'Đang xử lý…' : 'Hủy kết bạn'}</Button></footer>
+  </dialog>
+}
+
+export function BlockDialog({ action, target, relationship, busy, error, uncertain, onCancel, onConfirm, onCheck }) {
+  const dialog = useRef(null), cancel = useRef(null), id = useId(), description = useId()
+  useEffect(() => { const node = dialog.current; node.showModal(); cancel.current?.focus(); return () => node.close() }, [])
+  const removing = action === 'unblock'
+  const changed = !ACTION_STATUS[action].includes(relationship?.status)
+    || Boolean(removing && target.relationship.block_id !== relationship?.block_id)
+  return <dialog ref={dialog} className="friend-confirm" aria-labelledby={id} aria-describedby={description}
+    onCancel={event => { event.preventDefault(); if (!busy) onCancel() }}>
+    <h2 id={id}>{removing ? 'Bỏ chặn' : 'Chặn'} {target.user.full_name}?</h2>
+    <p id={description}>{removing
+      ? 'Bạn sẽ gỡ lệnh chặn của mình với người này. Nếu muốn kết bạn lại, bạn có thể gửi một lời mời mới.'
+      : 'Quan hệ bạn bè và các lời mời đang chờ giữa hai người sẽ được gỡ. Hai người sẽ bị giới hạn xem hồ sơ và gửi tin nhắn trực tiếp cho nhau.'}</p>
+    {error && <p className="friend-error" role="alert">{error.message}</p>}
+    {!busy && (uncertain || changed) && <div className="friend-error" role="alert">
+      <p>{uncertain ? 'Chưa xác nhận được kết quả. Hãy kiểm tra trạng thái trước khi thao tác tiếp.' : 'Trạng thái đã thay đổi. Hãy kiểm tra lại.'}</p>
+      <Button variant="secondary" disabled={busy} onClick={onCheck}>Kiểm tra trạng thái</Button>
+    </div>}
+    <footer>
+      <Button ref={cancel} variant="secondary" disabled={busy} onClick={onCancel}>Hủy</Button>
+      <Button variant={removing ? 'dark' : 'danger'} disabled={busy || uncertain || changed} onClick={onConfirm}>
+        {busy ? 'Đang xử lý…' : removing ? 'Bỏ chặn' : 'Chặn'}
+      </Button>
+    </footer>
   </dialog>
 }

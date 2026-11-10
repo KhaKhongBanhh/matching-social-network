@@ -173,6 +173,48 @@ async function main() {
       assert.equal((await frontA.status(b.userId)).status, 'NONE');
     } finally { store.dispose(); }
     console.log('PASS: frontend service/store execute real search/send/received/accept/friends/unfriend/cancel and publish confirmed state.');
+    const peer = { user_id: b.userId, full_name: `${marker} Binh` };
+    for (const initial of ['NONE', 'FRIENDS', 'REQUEST_SENT', 'REQUEST_RECEIVED']) {
+      await clearPair();
+      if (initial === 'FRIENDS') await act(b, (await send()).request_id, 'accept');
+      if (initial === 'REQUEST_SENT') await send();
+      if (initial === 'REQUEST_RECEIVED') await send(b, a);
+      const blocks = createFriendsStore(frontA, createFriendsMemory().forUser(a.userId), 'blocked');
+      try {
+        await blocks.start();
+        const blocked = await blocks.act('block', peer, await frontA.status(b.userId));
+        assert.equal(blocked.status, 'BLOCKED');
+        assert.equal(await models.Friendship.count({ where: friendshipPair }), 0);
+        assert.equal(await models.FriendRequest.count({ where: { ...pair, status: 'PENDING' } }), 0);
+        assert.equal((await frontA.list('blocked', { limit: 1 })).items[0].relationship.block_id, blocked.block_id);
+        assert.equal((await a.api('friends/blocked', { query: { user_id: c.userId } })).meta.total_items, 0);
+        await assert.rejects(a.api(`account/users/${b.userId}`), { status: 404 });
+        await assert.rejects(a.api(`posts/${post.post_id}`), { status: 404 });
+        assert.ok(!(await frontA.list('search', { query: marker })).items.some(item => item.user.user_id === b.userId));
+        await assert.rejects(frontA.mutate('unblock', b.userId, { status: 'BLOCKED', block_id: randomUUID() }), { status: 409 });
+        assert.equal((await frontA.status(b.userId, { action: 'unblock' })).block_id, blocked.block_id);
+        assert.equal((await blocks.act('unblock', peer, blocked)).status, 'NONE');
+        assert.equal((await frontA.list('blocked')).meta.total_items, 0);
+        assert.equal((await frontA.list('friends')).meta.total_items, 0);
+      } finally { blocks.dispose(); }
+    }
+    const old = await frontA.mutate('block', b.userId, { status: 'NONE' });
+    await frontA.mutate('unblock', b.userId, old);
+    const replacement = await frontA.mutate('block', b.userId, { status: 'NONE' });
+    await assert.rejects(frontA.mutate('unblock', b.userId, old), { status: 409 });
+    assert.equal((await frontA.status(b.userId, { action: 'unblock' })).block_id, replacement.block_id);
+    const reverse = (await b.api('friends/block', { method: 'POST', body: { blocked_id: a.userId } })).data;
+    assert.equal((await frontA.mutate('unblock', b.userId, replacement)).status, 'UNAVAILABLE');
+    await models.Account.update({ is_active: false }, { where: { account_id: a.accountId } });
+    try {
+      const own = await frontB.status(a.userId, { action: 'unblock' });
+      assert.equal(own.block_id, reverse.block_id);
+      assert.equal((await frontB.mutate('unblock', a.userId, own)).status, 'UNAVAILABLE');
+    } finally {
+      await models.Account.update({ is_active: true }, { where: { account_id: a.accountId } });
+    }
+    assert.equal((await frontA.status(b.userId)).status, 'NONE');
+    console.log('PASS: block from four relationships, own-block filtering, stale block IDs, two-way blocks and inactive-target unblock through frontend service/store.');
   } finally {
     try {
       for (const session of sessions) await session.logout();

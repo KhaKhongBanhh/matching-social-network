@@ -124,17 +124,36 @@ async function main() {
     } finally { store.dispose(); }
     console.log('PASS: frontend service/store load authorized profile, accept/unfriend refresh details, and discard hidden fields.');
     const { createProfilePostsService } = await import('../src/features/feed/profilePostsService.js');
+    const { createFeedStore } = await import('../src/features/feed/feedStore.js');
+    const { collectProfilePhotos } = await import('../src/features/profile/profilePhotos.js');
     const timeline = createProfilePostsService({ request: (...args) => a.session.request(...args) }, b.userId);
     const ownTimeline = createProfilePostsService({ request: (...args) => b.session.request(...args) }, b.userId);
-    for (const visibility of ['PUBLIC', 'FRIENDS', 'PRIVATE']) await models.Post.create({ user_id: b.userId, content: `Timeline ${visibility}`, visibility });
-    assert.deepEqual((await timeline.getFeed()).posts.map(p => p.visibility), ['PUBLIC']);
-    assert.equal((await ownTimeline.getFeed()).posts.length, 3);
+    const photoPost = {};
+    for (const visibility of ['PUBLIC', 'FRIENDS', 'PRIVATE']) {
+      const post = await models.Post.create({ user_id: b.userId, content: `Timeline ${visibility}`, visibility });
+      photoPost[visibility] = `/posts/${post.post_id}`;
+      await models.PostMedia.create({ post_id: post.post_id, type: 'IMAGE', url: `/uploads/gallery-${visibility}.png`, order_index: 0 });
+      if (visibility === 'PUBLIC') {
+        await models.PostMedia.create({ post_id: post.post_id, type: 'VIDEO', url: '/uploads/gallery-video.mp4', order_index: 1 });
+        await models.PostMedia.create({ post_id: post.post_id, type: 'IMAGE', url: '/uploads/gallery-second.png', order_index: 2 });
+      }
+    }
+    const readPhotos = result => collectProfilePhotos(result.posts);
+    const strangers = readPhotos(await timeline.getFeed());
+    assert.deepEqual(strangers.map(photo => photo.source), [photoPost.PUBLIC, photoPost.PUBLIC]);
+    assert.deepEqual(strangers.map(photo => photo.src), ['/uploads/gallery-PUBLIC.png', '/uploads/gallery-second.png']);
+    const ownPhotos = readPhotos(await ownTimeline.getFeed());
+    assert.equal(ownPhotos.length, 4);
+    assert.deepEqual(new Set(ownPhotos.map(photo => photo.source)), new Set(Object.values(photoPost)));
     const invite = await send(); const connected = await accept(invite);
     const first = await timeline.getFeed({ limit: 1 });
     const second = await timeline.getFeed({ cursor: first.cursor, limit: 1 });
     assert.equal(first.hasNext, true); assert.equal(second.hasNext, false);
     assert.notEqual(first.posts[0].post_id, second.posts[0].post_id);
     assert.deepEqual(new Set([...first.posts, ...second.posts].map(p => p.visibility)), new Set(['PUBLIC', 'FRIENDS']));
+    const friendPhotos = collectProfilePhotos([...first.posts, ...second.posts]);
+    assert.equal(friendPhotos.length, 3);
+    assert.deepEqual(new Set(friendPhotos.map(photo => photo.source)), new Set([photoPost.PUBLIC, photoPost.FRIENDS]));
     const { createPostDetailService } = await import('../src/features/feed/postDetailService.js');
     const friendPost = [...first.posts, ...second.posts].find(p => p.visibility === 'FRIENDS');
     const detail = createPostDetailService({ request: (...args) => a.session.request(...args) }, friendPost.post_id);
@@ -146,6 +165,69 @@ async function main() {
     assert.deepEqual((await timeline.getFeed()).posts.map(p => p.visibility), ['PUBLIC']);
     await block(); await assert.rejects(timeline.getFeed(), { status: 404 }); await unblock();
     console.log('PASS: profile timelines preserve independent post privacy, own/private, friendship, pagination and block checks.');
+
+    // A page of text does not mean the gallery is empty. The next page can contain multiple photos.
+    await models.Post.create({ user_id: b.userId, content: 'Newer text-only post', visibility: 'PUBLIC', createdAt: new Date(Date.now() + 1000) });
+    const gallery = createFeedStore(timeline, 1, { clearOnRefresh: true });
+    try {
+      await gallery.start();
+      assert.equal(readPhotos(gallery.getSnapshot()).length, 0);
+      assert.equal(gallery.getSnapshot().hasNext, true);
+      await gallery.loadMore();
+      assert.deepEqual(readPhotos(gallery.getSnapshot()).map(photo => photo.source), [photoPost.PUBLIC, photoPost.PUBLIC]);
+      assert.equal(gallery.getSnapshot().hasNext, false);
+    } finally { gallery.dispose(); }
+    console.log('PASS: gallery filters videos, keeps ordered images and source links, applies all three visibility levels, and loads past text-only pages.');
+
+    await privacy('PUBLIC');
+    await accept(await send());
+    const memberFriends = createFriendsService(a.session, a.userId);
+    const ownerFriends = createFriendsService(b.session, b.userId);
+    const outsiderFriends = createFriendsService(c.session, c.userId);
+    const idsOf = result => result.users.map(user => user.user_id);
+    assert.deepEqual(idsOf(await outsiderFriends.listProfileFriends(b.userId)), [a.userId]);
+    assert.deepEqual(idsOf(await outsiderFriends.listProfileFriends(c.userId)), []);
+    await privacy('FRIENDS');
+    await assert.rejects(outsiderFriends.listProfileFriends(b.userId), { status: 403 });
+    assert.deepEqual(idsOf(await memberFriends.listProfileFriends(b.userId)), [a.userId]);
+    await privacy('PRIVATE');
+    await assert.rejects(memberFriends.listProfileFriends(b.userId), { status: 403 });
+    assert.deepEqual(idsOf(await ownerFriends.listProfileFriends(b.userId)), [a.userId]);
+
+    const secondRequest = (await b.api('friends/requests', { method: 'POST', body: { receiver_id: c.userId } })).data;
+    await c.api(`friends/requests/${secondRequest.request_id}/accept`, { method: 'PUT' });
+    await privacy('PUBLIC');
+    const firstFriendsPage = await memberFriends.listProfileFriends(b.userId, { limit: 1 });
+    const nextFriendsPage = await memberFriends.listProfileFriends(b.userId, { limit: 1, page: 2 });
+    assert.deepEqual(idsOf(firstFriendsPage), [c.userId]);
+    assert.deepEqual(idsOf(nextFriendsPage), [a.userId]);
+    assert.equal(firstFriendsPage.meta.total_items, 2);
+    assert.equal(firstFriendsPage.meta.has_next, true);
+    assert.equal(nextFriendsPage.meta.has_next, false);
+    assert.deepEqual(idsOf(await memberFriends.listProfileFriends(b.userId, { query: 'OUTSIDER' })), [c.userId]);
+
+    for (const [blocker, blocked] of [[c, a], [a, c]]) {
+      await blocker.api('friends/block', { method: 'POST', body: { blocked_id: blocked.userId } });
+      try {
+        for (const sort of ['name', 'recent']) {
+          const path = `friends/users/${b.userId}`;
+          const filtered = await a.api(path, { query: { limit: 1, sort } });
+          assert.deepEqual(filtered.data.map(row => row.friend.user_id), [a.userId]);
+          assert.equal(filtered.meta.total_items, 1);
+          assert.equal(filtered.meta.total_pages, 1);
+          assert.equal(filtered.meta.has_next, false);
+          const search = await a.api(path, { query: { limit: 1, sort, search: 'OUTSIDER' } });
+          assert.deepEqual(search.data, []);
+          assert.equal(search.meta.total_items, 0);
+        }
+        assert.equal((await ownerFriends.listProfileFriends(b.userId)).meta.total_items, 2);
+      } finally {
+        await blocker.api(`friends/block/${blocked.userId}`, { method: 'DELETE' });
+      }
+    }
+    await block();
+    await assert.rejects(memberFriends.listProfileFriends(b.userId), { status: 404 });
+    console.log('PASS: profile friends enforce privacy, search and paginate, keep the viewer as a valid entry, and omit blocks in both directions before counting.');
   } finally {
     try {
       for (const session of sessions) await session.logout();

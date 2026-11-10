@@ -10,6 +10,9 @@ test('detail login and back navigation accept only local supported routes', () =
   assert.equal(safeReturnTo('/posts/post-1'), '/posts/post-1')
   for (const bad of ['/posts/..', '/posts/%2fother', '/posts/%', '//evil.test', '/posts/a/b']) assert.equal(safeReturnTo(bad), '/feed')
   assert.equal(postReturnPath('/users/person-1'), '/users/person-1')
+  assert.equal(postReturnPath('/profile?tab=photos'), '/profile?tab=photos')
+  assert.equal(postReturnPath('/users/person-1?tab=photos'), '/users/person-1?tab=photos')
+  for (const bad of ['/profile?next=/feed&tab=photos', '/users/%2f?tab=photos', '/users/person-1?tab=photos#extra']) assert.equal(postReturnPath(bad), '/feed')
   for (const bad of ['https://evil.test', '//evil.test', '/users/%2f', '/posts/p', undefined]) assert.equal(postReturnPath(bad), '/feed')
 })
 

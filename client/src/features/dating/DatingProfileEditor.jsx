@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import Button from '../../components/ui/Button.jsx'
 import DatingMedia from './DatingMedia.jsx'
+import DatingProfileCard from './DatingProfileCard.jsx'
+import Icon from '../../components/ui/Icon.jsx'
 import { dating, uncertainWrite } from './datingService.js'
 
 const photoTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
 const MAX_PHOTOS = 6
 
-export default function DatingProfileEditor({ profile, onChange }) {
+export default function DatingProfileEditor({ profile, onChange, mode = 'profile' }) {
+  const [preview, setPreview] = useState(false)
   const [bio, setBio] = useState(profile?.bio ?? '')
   const [regionCode, setRegionCode] = useState(profile?.region_code ?? '')
   const [regions, setRegions] = useState(null)
@@ -126,18 +129,23 @@ export default function DatingProfileEditor({ profile, onChange }) {
 
   const disabled = busy || needsCheck
   const name = profile?.user.full_name ?? 'bạn'
+  const editingProfile = mode !== 'filters'
   const distanceEnabled = Boolean(profile?.region_code && (preferences.distance_filter_enabled ?? profile.preferences.distance_filter_enabled))
   return <div className="dating-settings">
-    <section className="dating-panel">
-      <h2>{profile ? 'Hồ sơ Hẹn hò' : 'Tạo hồ sơ Hẹn hò'}</h2>
+    {editingProfile && <section className="dating-panel">
+      <div className="dating-editor-heading"><h2>{profile ? 'Hồ sơ Hẹn hò' : 'Tạo hồ sơ Hẹn hò'}</h2>
+        {profile && <button type="button" className="dating-preview-toggle" aria-pressed={preview} onClick={() => setPreview(value => !value)} disabled={disabled}>
+          <Icon name={preview ? 'compose' : 'eye'} size={16} />{preview ? 'Chỉnh sửa' : 'Xem trước'}
+        </button>}
+      </div>
       <p className="dating-muted">{profile
         ? 'Ảnh và giới thiệu này dành cho những người tham gia Hẹn hò.'
         : 'Dành cho người từ 18 tuổi. Khi bật, hồ sơ này có thể xuất hiện trong gợi ý Hẹn hò.'}</p>
-      {profile && <div className="dating-visibility">
-        <span>{profile.is_active ? 'Hồ sơ đang hiển thị' : 'Hồ sơ đang tạm ẩn'}</span>
+      {profile && !preview && <div className="dating-visibility">
+        <span><span className={'dating-live-dot' + (!profile.is_active ? ' dating-live-dot--paused' : '')} />{profile.is_active ? 'Hồ sơ đang hiển thị' : 'Hồ sơ đang tạm ẩn'}</span>
         <Button variant="secondary" onClick={toggleVisibility} disabled={disabled}>{profile.is_active ? 'Tạm ẩn hồ sơ' : 'Hiện lại hồ sơ'}</Button>
       </div>}
-      <form className="dating-form" onSubmit={saveProfile}>
+      {preview && profile ? <div className="dating-profile-preview"><p className="dating-muted">Bản xem trước dùng thông tin đã lưu của bạn.</p><DatingProfileCard profile={profile} preview /></div> : <form className="dating-form" onSubmit={saveProfile}>
         <label htmlFor="dating-region">Tỉnh hoặc thành phố (tùy chọn)</label>
         <select id="dating-region" value={regionCode} onChange={event => setRegionCode(event.target.value)}
           disabled={disabled || !regions} aria-describedby="dating-region-hint">
@@ -149,8 +157,9 @@ export default function DatingProfileEditor({ profile, onChange }) {
         {regionsError && <Button variant="secondary" onClick={() => { setRegionsError(false); setRegionRequest(attempt => attempt + 1) }}>Tải lại danh sách khu vực</Button>}
         <label htmlFor="dating-bio">Giới thiệu</label>
         <textarea id="dating-bio" rows={4} maxLength={1000} value={bio} onChange={event => setBio(event.target.value)} disabled={disabled} placeholder="Một điều bạn muốn người khác biết về mình…" />
-        {profile?.media.length > 0 && <ul className="dating-photo-grid">
-          {profile.media.map((media, index) => <li key={media.media_id}>
+        <div className="dating-photos-label"><span>Ảnh hồ sơ</span><small>{(profile?.media.length ?? 0) + files.length} / {MAX_PHOTOS} ảnh hoặc video</small></div>
+        <ul className="dating-photo-grid">
+          {profile?.media.map((media, index) => <li key={media.media_id}>
             <div className="dating-photo-preview"><DatingMedia media={media} name={name} /></div>
             {media.is_primary ? <span className="dating-photo-main">Ảnh chính</span> :
               <button type="button" disabled={disabled} aria-label={'Đặt ảnh ' + (index + 1) + ' làm ảnh chính'} onClick={() => changePhoto(media.media_id, false)}>Đặt ảnh chính</button>}
@@ -159,7 +168,8 @@ export default function DatingProfileEditor({ profile, onChange }) {
               <button type="button" onClick={() => setConfirm(null)}>Hủy</button>
             </div> : <button type="button" disabled={disabled} aria-label={'Xóa ảnh ' + (index + 1)} onClick={() => setConfirm(media.media_id)}>Xóa</button>}
           </li>)}
-        </ul>}
+          {(profile?.media.length ?? 0) + files.length < MAX_PHOTOS && <li className="dating-photo-add"><label htmlFor="dating-photo"><Icon name="image" size={25} /><span>Thêm ảnh</span></label></li>}
+        </ul>
         <label htmlFor="dating-photo">Thêm ảnh</label>
         <input id="dating-photo" type="file" accept={photoTypes.join(',')} multiple onChange={pickFiles} disabled={disabled || (profile?.media.length ?? 0) + files.length >= MAX_PHOTOS} />
         {files.length > 0 && <ul className="dating-file-list">{files.map((file, index) =>
@@ -168,9 +178,9 @@ export default function DatingProfileEditor({ profile, onChange }) {
           regionCode === (profile.region_code ?? '') && !files.length)}>
           {profile ? 'Lưu hồ sơ' : 'Bật hồ sơ Hẹn hò'}
         </Button>
-      </form>
-    </section>
-    {profile && <section className="dating-panel">
+      </form>}
+    </section>}
+    {profile && !editingProfile && <section className="dating-panel dating-preferences-panel">
       <h2>Bạn muốn gặp ai?</h2>
       <p className="dating-muted">Dùng các lựa chọn này để điều chỉnh gợi ý trong Khám phá.</p>
       <form className="dating-form" onSubmit={savePreferences}>
@@ -192,9 +202,11 @@ export default function DatingProfileEditor({ profile, onChange }) {
         </label>
         {!profile.region_code && <p className="dating-muted">Lưu khu vực trong hồ sơ để bật bộ lọc khoảng cách.</p>}
         {distanceEnabled && <label>Khoảng cách tối đa (km)
-          <input type="number" min="1" max="500" required disabled={disabled}
+          <span className="dating-distance-value">{preferences.max_distance_km ?? profile.preferences.max_distance_km ?? 100} km</span>
+          <input type="range" min="1" max="500" required disabled={disabled}
             value={preferences.max_distance_km ?? profile.preferences.max_distance_km ?? 100}
             onChange={event => setPreferences({ ...preferences, max_distance_km: event.target.value })} />
+          <span className="dating-range-labels"><span>1 km</span><span>500 km</span></span>
         </label>}
         <Button type="submit" disabled={disabled}>Lưu bộ lọc</Button>
       </form>

@@ -7,6 +7,7 @@ const asyncHandler = require('../../../utils/asyncHandler');
  * GET /api/v1/account/me
  */
 const getMyProfile = asyncHandler(async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
   const data = await AccountService.getMyProfile(req.user.accountId);
   return ApiResponse.success(res, 200, 'Success', data);
 });

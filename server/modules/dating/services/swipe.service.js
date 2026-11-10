@@ -6,6 +6,7 @@ const { notifyConversation } = require('../../conversation/helpers/conversationE
 const { isBlockedEither, withUserPair } = require('../../friend/helpers/friend.helper');
 const NotificationService = require('../../notification/services/notification.service');
 const { MATCH_USER_ATTRIBUTES, requireActiveProfile, orderedPair } = require('../helpers/dating.helper');
+const { getSuperLikeQuota } = require('../helpers/superLikeQuota');
 
 const { DatingMatch, SwipeInteraction, Conversation, Message, User } = models;
 
@@ -71,7 +72,19 @@ class SwipeService {
       }
       if (previousMatch && !previousMatch.is_active) throw ApiError.notFound('Hồ sơ Hẹn hò không khả dụng.');
 
-      await SwipeInteraction.create({ ...where, direction }, { transaction });
+      const swipe = { ...where, direction };
+      if (direction === 'SUPER') {
+        // The pair lock also serializes sends from this sender to different targets.
+        // Use the same timestamp for the quota check and the new swipe across midnight.
+        swipe.createdAt = new Date();
+        const quota = await getSuperLikeQuota(userId, swipe.createdAt, transaction);
+        if (!quota.remaining) {
+          throw new ApiError(429, 'Bạn đã dùng hết lượt Thích nổi bật hôm nay. Lượt mới có lúc 00:00 (giờ Việt Nam).', {
+            super_like_quota: quota,
+          });
+        }
+      }
+      await SwipeInteraction.create(swipe, { transaction });
       if (direction === 'LEFT') return { data: { direction, is_match: false } };
 
       if (previousMatch) return { data: await outcome(userId, targetId, direction, transaction, previousMatch) };

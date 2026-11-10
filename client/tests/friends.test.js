@@ -48,6 +48,44 @@ test('invalid list/meta/self/unknown statuses and invalid filters cannot produce
   await assert.rejects(service.list('search'), { status: 400 })
 })
 
+test('profile friend lists retain the viewer and use the selected profile endpoint without inventing relationships', async () => {
+  const calls = []
+  const signal = new AbortController().signal
+  const service = createFriendsService({ request: async (path, options) => {
+    calls.push({ path, options })
+    return wire([{ friend: person('me'), friendship_id: 'belongs-to-profile-owner' }], 2, 2, 1)
+  } }, 'me')
+  const result = await service.listProfileFriends('member id', { query: ' Bạn ', page: 2, limit: 1, signal })
+  assert.deepEqual(result.users, [person('me')])
+  assert.equal(result.meta.has_next, false)
+  assert.equal(calls[0].path, '/v1/friends/users/member%20id')
+  assert.deepEqual(calls[0].options.query, { page: 2, limit: 1, search: 'Bạn', sort: 'name' })
+  assert.equal(calls[0].options.signal, signal)
+  assert.equal(calls[0].options.auth, true)
+  await service.listProfileFriends('me', { page: 2, limit: 1 })
+  assert.equal(calls[1].path, '/v1/friends')
+})
+
+test('profile friend lists reject malformed pages and filters and preserve permission errors', async () => {
+  for (const payload of [
+    wire([null]),
+    wire([{ friend: {} }]),
+    { ...wire([]), meta: { ...wire([]).meta, total_items: -1 } },
+    { ...wire([]), meta: { ...wire([]).meta, has_next: true } },
+  ]) {
+    const service = createFriendsService({ request: async () => payload }, 'me')
+    await assert.rejects(service.listProfileFriends('other'), { code: 'INVALID_RESPONSE' })
+  }
+  let calls = 0
+  const service = createFriendsService({ request: async () => { calls++; throw new ApiError('Hidden', { status: 403 }) } }, 'me')
+  await assert.rejects(service.listProfileFriends(''), { status: 400 })
+  await assert.rejects(service.listProfileFriends('other', { query: '🌿'.repeat(101) }), { status: 400 })
+  await assert.rejects(service.listProfileFriends('other', { page: 0 }), { status: 400 })
+  await assert.rejects(service.listProfileFriends('other', { limit: 51 }), { status: 400 })
+  assert.equal(calls, 0)
+  await assert.rejects(service.listProfileFriends('other'), { status: 403 })
+})
+
 test('status validation requires IDs for pending/friends; malformed response is uncertain', async () => {
   for (const data of [{ status: 'REQUEST_SENT' }, { status: 'FRIENDS' }, { status: 'UNKNOWN' }]) {
     const service = createFriendsService({ request: async () => ({ data }) }, 'me')
@@ -210,4 +248,94 @@ test('successful explicit status GET clears only that unresolved target without 
   memory.mark(person(), 'send'); memory.mark(person('second'), 'send')
   assert.deepEqual(await store.check(person()), { status: 'REQUEST_SENT', request_id: 'persisted' })
   assert.equal(memory.getSnapshot().other, undefined); assert.ok(memory.getSnapshot().second); assert.equal(calls.length, 0)
+})
+
+test('blocked lists and own-block checks validate the owner record and work without reading an inactive profile', async () => {
+  const calls = []
+  const blocked = { block_id: 'block', blocked_user: person() }
+  const service = createFriendsService({ request: async (path, options) => {
+    calls.push({ path, options })
+    return wire([blocked], 1, 1, options.query.limit)
+  } }, 'me')
+  assert.deepEqual((await service.list('blocked')).items[0], { user: person(), relationship: { status: 'BLOCKED', block_id: 'block' }, message: null })
+  assert.deepEqual(await service.status('other', { action: 'unblock' }), { status: 'BLOCKED', block_id: 'block' })
+  assert.equal(calls.length, 2)
+  assert.ok(calls.every(call => call.path === '/v1/friends/blocked'))
+  assert.equal(calls[1].options.query.user_id, 'other')
+  const bad = createFriendsService({ request: async () => wire([{ ...blocked, blocked_user: person('wrong') }], 1, 1, 1) }, 'me')
+  await assert.rejects(bad.status('other', { action: 'unblock' }), { code: 'INVALID_RESPONSE' })
+})
+
+test('block replies must identify both participants and unblock preserves an unavailable peer', async () => {
+  const calls = []
+  const service = createFriendsService({ request: async (path, options) => {
+    calls.push({ path, options })
+    if (options.method === 'POST') return { data: { block_id: 'block', blocker_id: 'me', blocked_id: 'other' } }
+    if (options.method === 'DELETE') return { data: { blocked_id: 'other' } }
+    throw new ApiError('Unavailable', { status: 404 })
+  } }, 'me')
+  for (const status of ['NONE', 'FRIENDS', 'REQUEST_SENT', 'REQUEST_RECEIVED']) {
+    assert.deepEqual(await service.mutate('block', 'other', { status }), { status: 'BLOCKED', block_id: 'block' })
+  }
+  assert.deepEqual(await service.mutate('unblock', 'other', { status: 'BLOCKED', block_id: 'block' }), { status: 'UNAVAILABLE' })
+  assert.deepEqual(calls[4].options.body, { block_id: 'block' })
+  assert.equal(calls[4].path, '/v1/friends/block/other')
+  const bad = createFriendsService({ request: async () => ({ data: { block_id: 'block', blocker_id: 'other', blocked_id: 'me' } }) }, 'me')
+  await assert.rejects(bad.mutate('block', 'other', { status: 'NONE' }), { code: 'INVALID_RESPONSE' })
+  await assert.rejects(service.mutate('constructor', 'other', { status: 'NONE' }), { status: 409 })
+})
+
+test('an uncertain block stays locked until an own-block check confirms it without sending another write', async () => {
+  let wrote = 0
+  const checks = []
+  const { store, memory } = workspace({
+    status: async (_, options) => {
+      checks.push(options.action)
+      return wrote ? { status: 'BLOCKED', block_id: 'saved' } : { status: 'NONE' }
+    },
+    mutate: async () => { wrote++; throw new ApiError('Network', { status: 0, code: 'NETWORK_ERROR' }) },
+  })
+  await assert.rejects(store.act('block', person(), { status: 'NONE' }))
+  assert.equal(memory.getSnapshot().other.action, 'block')
+  await assert.rejects(store.act('block', person(), { status: 'NONE' }), { code: 'BUSY' })
+  assert.deepEqual(await store.check(person()), { status: 'BLOCKED', block_id: 'saved' })
+  assert.deepEqual(checks, ['block', 'block'])
+  assert.deepEqual(memory.getSnapshot(), {})
+  assert.equal(wrote, 1)
+  store.dispose()
+})
+
+test('an unblock whose follow-up read fails remains uncertain and reconciles using the own block list', async () => {
+  let removed = false, readable = false, writes = 0
+  const service = createFriendsService({ request: async (path, options) => {
+    if (path === '/v1/friends/blocked') return wire(removed ? [] : [{ block_id: 'b', blocked_user: person() }], 1, removed ? 0 : 1, 1)
+    if (options.method === 'DELETE') { removed = true; writes++; return { data: { blocked_id: 'other' } } }
+    if (!readable) throw new ApiError('Network', { status: 0 })
+    throw new ApiError('Peer still blocks viewer', { status: 404 })
+  } }, 'me')
+  const { store, memory } = workspace(service)
+  await assert.rejects(store.act('unblock', person(), { status: 'BLOCKED', block_id: 'b' }))
+  assert.equal(memory.getSnapshot().other.action, 'unblock')
+  readable = true
+  assert.deepEqual(await store.check(person()), { status: 'UNAVAILABLE' })
+  assert.deepEqual(memory.getSnapshot(), {})
+  assert.equal(writes, 1)
+  store.dispose()
+})
+
+test('unblock refuses a replacement block and invalidates loaded lists after a confirmed removal', async () => {
+  let writes = 0
+  const { store } = workspace({
+    status: async () => ({ status: 'BLOCKED', block_id: 'new' }),
+    mutate: async () => { writes++; return { status: 'NONE' } },
+  }, 'blocked')
+  await store.start()
+  await assert.rejects(store.act('unblock', person(), { status: 'BLOCKED', block_id: 'old' }), { code: 'STATUS_CHANGED' })
+  assert.equal(writes, 0)
+  await store.act('unblock', person(), { status: 'BLOCKED', block_id: 'new' })
+  await setImmediate()
+  assert.equal(writes, 1)
+  assert.equal(store.getSnapshot().views.friends.status, 'idle')
+  assert.equal(store.getSnapshot().views.blocked.status, 'ready')
+  store.dispose()
 })

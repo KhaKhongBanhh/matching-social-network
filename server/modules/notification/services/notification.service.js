@@ -218,6 +218,7 @@ class NotificationService {
       throw ApiError.notFound('Không tìm thấy thông báo');
     }
     if (!notification.is_read) await notification.update({ is_read: true });
+    NotificationService.emitToUser(userId, 'notification_changed', { kind: 'read', notification_id: notificationId });
     return formatNotification(notification);
   }
 
@@ -226,6 +227,7 @@ class NotificationService {
       { is_read: true },
       { where: { recipient_id: userId, is_read: false } },
     );
+    NotificationService.emitToUser(userId, 'notification_changed', { kind: 'read_all' });
     return { updated_count: updated };
   }
 
@@ -237,6 +239,7 @@ class NotificationService {
       { is_read: true },
       { where: { notification_id: notificationId, recipient_id: userId, is_read: false } },
     );
+    if (updated) NotificationService.emitToUser(userId, 'notification_changed', { kind: 'read', notification_id: notificationId });
     return updated > 0;
   }
 
@@ -248,6 +251,7 @@ class NotificationService {
       where: { notification_id: notificationId, recipient_id: userId },
     });
     if (!deleted) throw ApiError.notFound('Không tìm thấy thông báo');
+    NotificationService.emitToUser(userId, 'notification_changed', { kind: 'delete', notification_id: notificationId });
   }
 
   // ==================== CÀI ĐẶT THÔNG BÁO ====================

@@ -8,6 +8,8 @@ const {
   blockUserValidator,
   listFriendsValidator,
   paginationValidator,
+  blockedUsersValidator,
+  unblockUserValidator,
 } = require('../validators/friend.validator');
 
 // ===== PROTECTED ROUTES (tất cả đều cần đăng nhập) =====
@@ -27,9 +29,9 @@ router.put('/requests/:requestId/reject', friendController.rejectRequest);
 router.put('/requests/:requestId/cancel', friendController.cancelRequest);
 
 // ----- Chặn người dùng (đặt trước /:friendshipId) -----
-router.get('/blocked', paginationValidator, validate, friendController.getBlockedUsers);
+router.get('/blocked', blockedUsersValidator, validate, friendController.getBlockedUsers);
 router.post('/block', blockUserValidator, validate, friendController.blockUser);
-router.delete('/block/:blockedId', friendController.unblockUser);
+router.delete('/block/:blockedId', unblockUserValidator, validate, friendController.unblockUser);
 
 // ----- Hủy kết bạn -----
 router.delete('/:friendshipId', friendController.unfriend);

@@ -1,8 +1,37 @@
 .profile-cover { position: relative; overflow: hidden; aspect-ratio: 8 / 3; border-radius: 10px; background: #e8eddf; margin-bottom: 24px; }
 .profile-cover-image { width: 100%; height: 100%; object-fit: cover; display: block; }
 .profile-cover-placeholder { width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 9px; color: #83936e; font-size: 12px; background: radial-gradient(ellipse at 15% 20%, #f0eedb, transparent 55%), linear-gradient(120deg, #dce7d1, #bacbad); }
-.profile-cover-tools { position: absolute; right: 12px; bottom: 12px; display: flex; flex-wrap: wrap; gap: 6px; }
-.profile-cover-tools .button { min-height: 34px; font-size: 11px; padding: 7px 10px; background: #fffffff0; }
+.profile-cover-tools { position: absolute; right: 12px; bottom: 12px; display: flex; flex-wrap: wrap; gap: 6px; pointer-events: none; }
+.profile-cover-tools .button { min-height: 34px; font-size: 11px; padding: 7px 10px; background: #fffffff0; pointer-events: auto; }
+.profile-photo-trigger { padding: 0; border: 0; cursor: zoom-in; }
+.profile-photo-trigger--cover { display: block; width: 100%; height: 100%; background: transparent; }
+.profile-photo-trigger--cover:focus-visible { outline-offset: -5px; }
+.profile-photo-trigger--gallery { display: block; width: 100%; aspect-ratio: 1; overflow: hidden; border-radius: 10px; background: #eff2e9; }
+.profile-photo-trigger--gallery img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.profile-photo-viewer {
+  width: min(960px, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  border: 1px solid #ffffff25;
+  border-radius: 14px;
+  background: #171916;
+  color: #fff;
+  box-shadow: 0 16px 56px #0005;
+}
+.profile-photo-viewer--avatar { width: min(600px, calc(100% - 24px)); }
+.profile-photo-viewer::backdrop { background: #11140edb; }
+.profile-photo-viewer-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px 8px 16px; }
+.profile-photo-viewer-bar h2 { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.profile-photo-viewer-bar button { display: grid; place-items: center; flex: 0 0 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: #ffffff17; color: inherit; }
+.profile-photo-viewer-bar button:hover { background: #ffffff2b; }
+.profile-photo-viewer-stage { display: grid; place-items: center; padding: 0 10px 10px; }
+.profile-photo-viewer-stage img { display: block; max-width: 100%; max-height: calc(100dvh - 102px); object-fit: contain; }
+.profile-photo-viewer-stage p { padding: 28px 10px; }
+.profile-photo-viewer--gallery .profile-photo-viewer-stage img { max-height: calc(100dvh - 166px); }
+.profile-photo-viewer-footer { display: flex; justify-content: flex-end; padding: 0 12px 12px; }
+.profile-photo-viewer-footer .button { min-height: 40px; padding: 8px 12px; gap: 8px; color: var(--ink); }
 .profile-photo-heading .avatar { width: 90px; height: 90px; font-size: 28px; }
 .profile-photo-name { min-width: 0; }
 .profile-avatar-tools { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 9px; }

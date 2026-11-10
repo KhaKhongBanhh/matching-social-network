@@ -3,6 +3,7 @@ import Avatar from '../../components/ui/Avatar.jsx'
 import Button from '../../components/ui/Button.jsx'
 import Icon from '../../components/ui/Icon.jsx'
 import Cover from './ProfileCover.jsx'
+import ProfilePhoto from './ProfilePhoto.jsx'
 import { MEDIA_KINDS, PROFILE_IMAGE_TYPES, validateProfileImage } from './profileMediaValidation.js'
 import './profile-media.css'
 
@@ -62,7 +63,7 @@ function PhotoDialog({ kind, removing, user, draft, values, state, store, onCanc
   </dialog>
 }
 
-export default function ProfileMediaPanel({ user, username, draft, values, store, state, disabled }) {
+export default function ProfileMediaPanel({ user, username, draft, values, store, state, disabled, actions }) {
   const [editing, setEditing] = useState(null)
   const opener = useRef(null), wasOpen = useRef(false)
   useEffect(() => {
@@ -73,8 +74,24 @@ export default function ProfileMediaPanel({ user, username, draft, values, store
   function cancel() { draft.cancel(editing.kind); store.clearError(); setEditing(null) }
   const busy = disabled || state.busy
   return <>
-    <div className="profile-cover"><Cover url={user.cover_url} name={user.full_name} /><div className="profile-cover-tools"><Button variant="secondary" disabled={busy} onClick={event => open(event, 'cover')}>Đổi ảnh bìa</Button>{user.cover_url && <Button variant="secondary" disabled={busy || values.cover.needsCheck} onClick={event => open(event, 'cover', true)}>Gỡ ảnh bìa</Button>}</div></div>
-    <div className="my-profile-heading profile-photo-heading"><Avatar url={user.avatar_url} name={user.full_name} /><div className="profile-photo-name"><h2>{user.full_name}</h2><p>@{username}</p><div className="profile-avatar-tools"><button type="button" disabled={busy} onClick={event => open(event, 'avatar')}>Đổi avatar</button>{user.avatar_url && <button type="button" disabled={busy || values.avatar.needsCheck} onClick={event => open(event, 'avatar', true)}>Gỡ avatar</button>}</div></div></div>
+    <div className="profile-cover">
+      <ProfilePhoto kind="cover" url={user.cover_url} name={user.full_name} />
+      <div className="profile-cover-tools">
+        <Button variant="secondary" disabled={busy} onClick={event => open(event, 'cover')}><Icon name="image" size={16} />Đổi ảnh bìa</Button>
+        {user.cover_url && <Button variant="secondary" disabled={busy || values.cover.needsCheck} onClick={event => open(event, 'cover', true)}>Gỡ ảnh bìa</Button>}
+      </div>
+    </div>
+    <div className="profile-identity">
+      <ProfilePhoto kind="avatar" url={user.avatar_url} name={user.full_name} />
+      <div className="profile-name">
+        <h1>{user.full_name || 'Trang cá nhân'}</h1><p>@{username}</p>
+        <div className="profile-avatar-tools">
+          <button type="button" disabled={busy} onClick={event => open(event, 'avatar')}>Đổi ảnh đại diện</button>
+          {user.avatar_url && <button type="button" disabled={busy || values.avatar.needsCheck} onClick={event => open(event, 'avatar', true)}>Gỡ ảnh đại diện</button>}
+        </div>
+      </div>
+      {actions && <div className="profile-hero-actions">{actions}</div>}
+    </div>
     {state.notice && <p className="profile-feedback" role="status">{state.notice}</p>}
     {!editing && state.error && <p className="profile-feedback is-error" role="alert">{state.error.message}</p>}
     {!editing && Object.keys(MEDIA_KINDS).filter(kind => values[kind].needsCheck).map(kind => <div key={kind} className="profile-feedback is-error" role="alert"><p>Thay đổi {MEDIA_KINDS[kind]} trước đó chưa được xác nhận.</p><Button variant="secondary" disabled={busy} onClick={() => { void store.check(kind).catch(() => {}) }}>Kiểm tra {MEDIA_KINDS[kind]}</Button></div>)}

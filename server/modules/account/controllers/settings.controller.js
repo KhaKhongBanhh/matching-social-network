@@ -17,6 +17,7 @@ const getSettings = asyncHandler(async (req, res) => {
  * GET /api/v1/settings/sessions
  */
 const getSessions = asyncHandler(async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
   const data = await SettingsService.getSessions(req.user.accountId, getRefreshCookie(req));
   return ApiResponse.success(res, 200, 'Success', data);
 });

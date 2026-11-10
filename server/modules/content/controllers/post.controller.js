@@ -28,6 +28,7 @@ const getFeed = asyncHandler(async (req, res) => {
  * GET /api/v1/posts/saved
  */
 const getSavedPosts = asyncHandler(async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
   const { items, meta } = await PostService.getSavedPosts(req.user.userId, parsePagination(req.query));
   return ApiResponse.success(res, 200, 'Success', items, meta);
 });
@@ -50,6 +51,7 @@ const getUserPosts = asyncHandler(async (req, res) => {
  * GET /api/v1/posts/:postId
  */
 const getPost = asyncHandler(async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
   const data = await PostService.getPostById(req.params.postId, req.user.userId);
   return ApiResponse.success(res, 200, 'Success', data);
 });
@@ -100,6 +102,7 @@ const removeReaction = asyncHandler(async (req, res) => {
  * GET /api/v1/posts/:postId/reactions?type=LIKE
  */
 const getReactions = asyncHandler(async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
   const { data, meta } = await PostService.getReactions(req.params.postId, req.user.userId, {
     type: req.query.type,
     ...parsePagination(req.query),
@@ -138,6 +141,11 @@ const toggleSave = asyncHandler(async (req, res) => {
   return ApiResponse.success(res, 200, data.is_saved ? 'Đã lưu bài viết.' : 'Đã bỏ lưu bài viết.', data);
 });
 
+const setSaved = asyncHandler(async (req, res) => {
+  const data = await PostService.setSaved(req.params.postId, req.user.userId, req.method === 'PUT');
+  return ApiResponse.success(res, 200, 'Đã cập nhật trạng thái lưu bài viết.', data);
+});
+
 /**
  * Chia sẻ bài viết
  * POST /api/v1/posts/:postId/share
@@ -161,5 +169,6 @@ module.exports = {
   createComment,
   getComments,
   toggleSave,
+  setSaved,
   sharePost,
 };

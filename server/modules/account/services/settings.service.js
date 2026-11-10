@@ -72,7 +72,7 @@ class SettingsService {
     return RefreshToken.findAll({
       where: { account_id: accountId, is_revoked: false, expires_at: { [Op.gt]: new Date() }, token_hash: { [Op.like]: 'rt2:%' } },
       attributes: ['token_id', 'account_id', 'token_hash', 'device_info', 'ip_address', 'createdAt', 'expires_at'],
-      order: [['createdAt', 'DESC']],
+      order: [['createdAt', 'DESC'], ['token_id', 'DESC']],
     });
   }
 
@@ -106,6 +106,12 @@ class SettingsService {
       if (!session) throw ApiError.notFound('Không tìm thấy phiên đăng nhập');
       if (session.is_revoked) throw ApiError.badRequest('Phiên đăng nhập này đã bị thu hồi');
       const claims = RefreshSessionService.currentClaims(currentRefreshToken);
+      const current = claims?.accountId === accountId && await RefreshToken.findOne({
+        where: { token_id: claims.sid, account_id: accountId, is_revoked: false, expires_at: { [Op.gt]: new Date() } }, transaction,
+      });
+      if (!current || !RefreshSessionService.isCurrent(current, currentRefreshToken)) {
+        throw ApiError.badRequest('Không xác định được phiên hiện tại. Vui lòng đăng nhập lại.');
+      }
       if (claims?.accountId === accountId && claims.sid === tokenId) {
         throw ApiError.badRequest('Không thể thu hồi phiên hiện tại. Vui lòng sử dụng đăng xuất.');
       }

@@ -39,6 +39,7 @@ const initSocket = (server) => {
   // Đăng ký socket handlers cho notification (Phase 7)
   const notificationSocket = require('./notification.socket');
   notificationSocket(io);
+  require('./postReaction.socket')(io);
 
   return io;
 };

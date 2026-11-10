@@ -15,4 +15,6 @@
 .notification-copy time, .notification-read { color: var(--muted); font-size: 12px; }
 .notification-list .button { flex-shrink: 0; }
 .notification-empty { padding: 32px 20px; text-align: center; color: var(--muted); }
+.notification-updates { margin-block: 16px; padding: 12px; border: 1px solid #d8cdeb; border-radius: 10px; background: #f6f2fc; }
+.notification-updates .button { min-height: 44px; max-width: 100%; white-space: normal; font-size: 13px; }
 @media (max-width: 600px) { .notification-list li { flex-wrap: wrap; padding: 14px; gap: 12px; } .notification-content { flex-basis: 100%; } .notification-list .button, .notification-read { margin-left: 46px; } }

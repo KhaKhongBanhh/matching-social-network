@@ -30,7 +30,7 @@ class MessageService {
       const items = rows.slice(0, limit);
       return { items: items.map(formatMessage), meta: { has_more: rows.length > limit, next_after: items.at(-1)?.message_id || after || null,
         cleared_at: membership.cleared_at || null } };
-    });
+    }, { allowDatingHistory: true });
   }
   /**
    * Lấy lịch sử tin nhắn (cursor-based pagination)

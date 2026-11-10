@@ -1,7 +1,443 @@
 # PROJECT STATUS — Matching Social Network
 
-Cập nhật **2026-11-06**. Đã triển khai và nghiệm thu **lọc khoảng cách trong Hẹn hò**. Người dùng tự chọn khu vực, bật lọc theo bán kính và xem khoảng cách ước tính trong Khám phá. Kiểm thử API, giao diện desktop/mobile và bản build local đều đạt.
+Cập nhật **2026-11-09**. Đã nghiệm thu Lưu bài viết bằng hai QA/23 bài:
+feed/hồ sơ/chi tiết/menu/Saved/reload,10→20→23,bỏ lưu,quyền xem và đổi user
+đạt; API ngắt kiểm tra cả lưu/bỏ lưu/GET xác nhận/retry, desktop/390/320 đạt.
+Sửa hai lỗi bỏ sót trang sau thu quyền và cursor cũ sau refresh lỗi; thêm3
+tests, tổng375 đạt, lint/build và saved/feed/reactions-realtime đạt. QA dọn,
+26 số đếm/hash nghiệp vụ khớp sau mọi suite. API/Vite đã khôi phục, dữ liệu
+cũ/Nam/ml/CSV giữ nguyên. Main chunk508.41 kB còn cảnh báo; chưa cảm ứng thật/
+screen reader/mất response sau commit qua UI. Cờ lưu giữa tab cần làm mới.
+Task tiếp đề xuất nghiệm thu Cài đặt; chưa được duyệt. Chưa commit/push/merge/deploy.
+
+Mốc trước cùng ngày: đã nghiệm thu Thông báo realtime bằng hai QA/nhiều
+tab: badge, 12→24→31, đọc một/tất cả, đích bài/lời mời/hồ sơ/chat, PRIVATE,
+reload trực tiếp và API gián đoạn/reconnect đều đạt; desktop/390/320 không tràn.
+Đã sửa MESSAGE thiếu link, read_all giữ dòng chưa đọc ở tab khác, lệch vị trí
+đọc và initial loading/StrictMode. 372 tests, lint/build, notifications HTTP/
+realtime và reactions realtime hồi quy đạt. QA An32/Bình1 unread0 đã dọn,
+26 số đếm/hash nghiệp vụ khớp sau mọi suite. API/Vite đã khôi phục, dữ liệu
+cũ/Nam/ml/CSV giữ nguyên. Main chunk cảnh báo 508.30 kB; còn thiết bị thật/
+screen reader/badge 99+/mất phản hồi lúc ghi qua UI. Chưa commit/push/merge/deploy.
+
+Mốc trước cùng ngày: đã nghiệm thu UI khung ảnh và Chia sẻ: đủ bốn điểm
+mở card + gallery ảnh, đúng media/quay vòng/thumbnail/một ảnh/retry lỗi, copy
+link, 15→17 hội thoại, note/DIRECT/GROUP/nhận tin/mở bài/quay lại, PRIVATE.
+Đã sửa avatar bị kéo ngang, vòng Tab/Shift+Tab, focus sau đóng/scroll và portal
+Share. UI desktop/390/320 đạt; DB bốn TEXT/không PostShare. 368 client tests,
+lint/build, photos/share integrations đạt. Hai lượt QA dọn, 24 counts/hashes
+khớp baseline, dữ liệu cũ và ml/CSV giữ nguyên. API/Vite đang chạy. Main chunk
+cảnh báo 507.44 kB; còn điện thoại thật/mạng lỗi UI/clipboard từ chối/screen reader.
+Thay đổi local, chưa commit/push/merge/deploy.
+
+Mốc trước cùng ngày: đã hoàn tất đồng bộ cảm xúc realtime: PostCard dùng
+chung và danh sách đang mở nhận thêm/đổi/gỡ; my_reaction đúng từng user/nhiều
+tab. Socket auth hiện có, watch theo quyền/viewport, hint sau commit; reconnect,
+mutation race và thu quyền xóa dữ liệu cũ. Đã sửa dialog tự đóng khi tổng về 0.
+368/368 client tests, 15 backend tests, lint/build, realtime integration thật
+và feed/saved/reactionPeople/notification-realtime hồi quy đạt. UI hai QA và
+hai tab cùng user, desktop/390/320 đạt. QA dọn, 24 số đếm/hash khớp sau cả
+hồi quy; API/Vite đang chạy. Main chunk cảnh báo 507.38 kB; chưa điện thoại
+thật/ngắt mạng UI/multi-node. Chỉ local, chưa commit/push/merge/deploy; giữ ml/CSV.
+
+Mốc trước cùng lượt: đã hoàn tất nghiệm thu Hẹn hò qua UI hai tài khoản QA:
+tạo hồ sơ/4 ảnh, ảnh chính/xem trước, lọc tuổi/giới tính/khoảng cách, ẩn/hiện,
+LEFT/RIGHT/SUPER/hạn mức, thích lại/match, chat hai chiều/reload, hủy tương hợp
+giữ lịch sử và khóa gửi hai bên. DB đúng 4 swipe/1 match inactive/2 TEXT;
+24 số đếm/hash dữ liệu cũ khớp sau dọn QA. Không sửa source Hẹn hò lượt này.
+Đã phục hồi Docker/DB/API/Vite bằng volume cũ. Task realtime đã được triển
+khai và xác minh ở mốc mới nhất phía trên.
+Thay đổi local, chưa commit/push/merge/deploy; giữ nguyên ml/CSV.
+
+Mốc trước cùng ngày: đã triển khai danh sách người bày tỏ cảm xúc: bấm
+icon/tổng mở dialog desktop hoặc sheet mobile, Tất cả/6 tab có số đếm,
+avatar/tên/link hồ sơ, tải thêm/làm mới và trạng thái rỗng/lỗi/mất quyền.
+352 tests, ESLint/build và reactionPeople integration đạt. Chrome đã mở từ
+feed/profile/detail/saved, tải 20→26, đủ bộ lọc, keyboard/focus/đóng/mở hồ sơ,
+desktop/390×844/320×740, mất quyền rồi khôi phục khi dialog đang mở đều đạt.
+Đã dọn QA, 16 số đếm và 16 hash nghiệp vụ khớp baseline; dữ liệu cũ giữ nguyên.
+Thay đổi local, chưa commit/push/merge/deploy; giữ nguyên ml/CSV.
+
+Mốc trước cùng ngày: đã triển khai bộ chọn 6 cảm xúc cho PostCard dùng chung
+trên feed/profile/detail/saved: thêm, đổi, gỡ, icon/nhãn/tổng; hover, nút mở,
+chạm giữ và bàn phím. 340 tests, lint/build, feed/saved integration đạt.
+Chrome: chọn đủ 6 loại trên bài QA, gỡ/chọn LIKE/reload, focus/Escape/click
+ngoài; desktop và 390×844/320×740 đạt. Đã sửa bảng chọn lấn scrollbar ở 320.
+Fixture gồm thông báo/delivery logs đã dọn; 15 số đếm và 15 hash nghiệp vụ
+khớp baseline. Chưa nghiệm thu chạm giữ trên điện thoại thật hoặc mạng lỗi UI.
+Thay đổi local, chưa commit/push/merge/deploy; giữ nguyên ml/CSV và dữ liệu cũ.
+
+Mốc trước cùng ngày: đã kiểm tra service frontend → Vite proxy → API →
+PostgreSQL cho đăng bài chữ/ảnh, bình luận/trả lời, thích/bỏ thích, sửa/xóa,
+lưu/bỏ lưu và chia sẻ link qua chat. Các integration HTTP/DB thật đều đạt.
+Phát hiện và sửa race khi cùng user thích bài đồng thời: 24 request trước sửa
+để lại 18 reaction, sau sửa còn đúng 0. Fixture đã dọn; 15 số đếm model và
+13 hash bảng nghiệp vụ khớp baseline, không có cặp reaction trùng trong DB.
+Tại mốc API trước, giao diện chỉ gửi LIKE; UI chọn đủ 6 loại đã được bổ sung ở trên.
+Đã bật lại Docker/DB/API/Vite hiện có. Tại lượt API trước chưa thao tác browser UI.
+Thay đổi local, chưa commit/push/merge/deploy; giữ nguyên ml/CSV và dữ liệu cũ.
+
+Mốc trước **2026-11-07**. Đã thiết kế lại Hẹn hò theo hướng Facebook Dating:
+menu bên trái, thẻ ảnh/tên/tuổi lớn, nút tròn, lưới lượt thích, xem hồ sơ qua
+dialog, tách Hồ sơ/Bộ lọc và xem trước hồ sơ. 328 tests, lint/build và dating
+integration đạt. Chrome desktop, mobile giả lập 390×844/320×740 đã kiểm tra.
+Người dùng đã xem và chấp nhận giao diện mới, xác nhận không cần rollback.
+Đã duyệt task nghiệm thu trọn luồng bằng hai tài khoản. Lượt tiếp tục đã xác
+nhận qua UI: tạo hai hồ sơ/4 ảnh, đổi ảnh chính và lưu bộ lọc. Computer Use
+lại tự dừng do không xác minh chắc URL khi chuyển cửa sổ; phần thích/match/
+chat/hủy còn chờ. Đã dọn đủ fixture, số đếm/hash Nam khớp trước lượt thử.
+Đã lưu bản trước chỉnh sửa và bộ khôi phục có kiểm tra hash, chạy thử đạt.
+Giữ nguyên 12 tài khoản mẫu/24 ảnh/3 lượt thích đến Nam và lịch sử/bộ lọc cũ.
+Các mốc khung ảnh bài viết/Chia sẻ/redesign trước vẫn giữ; nghiệm thu trực quan
+riêng của khung ảnh bài viết và Chia sẻ vẫn còn chờ.
+Đã khôi phục lỗi đăng nhập mất kết nối: Vite :5173 và API :3000 đều đã tắt,
+DB :5433 vẫn healthy. Khởi động lại hai tiến trình nền; HTTP health và đăng
+nhập/đọc hồ sơ/đăng xuất bằng QA qua localhost và 127.0.0.1 đều đạt.
 Đây là trạng thái workspace local, không phải xác nhận code đã được đẩy lên GitHub.
+
+## Mốc hiện tại — Nghiệm thu và sửa Lưu bài viết (2026-11-09)
+
+Hai QA An/Bình tách origin127.0.0.1/qa-saved.localhost, giữ Nam ở localhost.
+23 bài của Bình, bài21 FRIENDS, An lưu22 bài ban đầu; bài23 có sẵnLOVE1/
+comment1. Lưu23 qua UI rồi đi feed→hồ sơ→chi tiết→menu avatar→Saved/reload:
+cờ lưu đúng, reaction/comment giữ nguyên.10→20→23 theo23..01 không thiếu/
+trùng. Bỏ lưu12/22 bằng Enter/chuột gỡ card, khóa tải thêm đến khi làm mới.
+
+Đổi22 PRIVATE khi đang xem: card gỡ realtime nhưng offset cũ làm mất13 ở
+trang2 (chỉ19 card). Đã sửa feedStore đánh dấu Saved cần làm mới sau gỡ bài
+mất quyền/xóa; version riêng ngăn GET refresh đang chờ xóa nhắc mới. Thử lại
+UI:9 card/khóa tải tiếp; refresh rồi10→20→22 đủ bài trừ22. Xóa mềm20/hủy bạn
+loại20/21 sau refresh; block gỡ card, Saved rỗng; unblock/refresh trả PUBLIC.
+Card ngoài vùng watch cần đọc/tương tác lại, không khẳng định gỡ tức thì.
+
+Bình Saved rỗng→tự lưu23 chỉ một bài; An logout/login Bình trên cùng origin
+chỉ thấy một bài Bình, đổi lại An thấy bộ An. Không lẫn cache hoặc đụng Nam.
+API ngắt: Bình bỏ lưu23/lưu19 đều yêu cầu Kiểm tra trạng thái lưu; GET sau
+phục hồi xác nhận23 vẫn lưu/19 chưa lưu, không tự replay. Thao tác chủ động
+sau kiểm tra thành công. An refresh lỗi có retry; phát hiện Xem thêm giữ
+cursor cũ dù card đã xóa. Sửa clearOnRefresh xóa cả cursor/hasNext. Thử lại
+API ngắt:0 card/retry1/Xem thêm0; bật API/retry trả trang đầu10 bài.
+
+Desktop/390×844/320×740 không tràn ngang, Enter/Space hoạt động. Mobile bỏ
+lưu19, mở chi tiết/quay lại `/saved`, tải đủ19 bài còn khả dụng23,18..01.
+375/375 client tests (thêm3 ca Saved, tổng Saved12), lint/build đạt. Ba suite
+saved/feed/reactions realtime qua HTTP/Socket.IO/PostgreSQL thật đạt. Main
+508.41 kB cảnh báo, không đổi ngưỡng. Không migration/dependency mới.
+
+DB cuối UI An22 hàng lưu/Bình1, LOVE1/comment1 giữ nguyên, không duplicate/
+notification. Dọn đúng hai QA và23 bài/quan hệ/token/credentials. Sau UI và
+mọi suite,26 số đếm/hash bằng baseline: Account36/User34/Post27/Reaction28/
+Notification37/Message31. ml/CSV giữ nguyên, bốn tab QA đóng/viewport reset.
+API node index.js/NODE_ENV=test PID30268, Vite PID23804; healthOK/login200.
+Không đổi .env/reset DB/volume. Chưa commit/push/merge/deploy.
+
+Chi tiết `client/docs/SAVED_POSTS_UI_ACCEPTANCE_2026_11_09.md` và
+`client/docs/FRONTEND_SAVED_POSTS.md`; screenshot/snapshot audit ngoài repo
+ở visualization session01a1b555-b208-7961-b0b5-d2005ff482eb (`saved-*`).
+Còn cảm ứng thật/screen reader/mất response sau commit qua UI; cờ lưu tab
+khác cần refresh. Task tiếp đề xuất Cài đặt, chờ duyệt; không lặp Saved.
+
+## Mốc trước — Nghiệm thu và sửa Thông báo realtime (2026-11-09)
+
+Hai QA An/Bình, hai tab An và một tab mobile bổ sung. IAB dùng 127.0.0.1 cho
+An và qa-notify.localhost cho Bình để tách cookie, giữ phiên Nam localhost.
+Edge phản hồi lỗi công cụ, phần chính hoàn tất ở IAB. Dữ liệu ban đầu 26
+SYSTEM chưa đọc, một bài An PUBLIC/bài Bình PRIVATE và một DIRECT QA.
+
+Bình thích/bình luận/gửi request/TEXT qua UI: badge An 26→27→28→29→30 ở hai
+tab, Bình vẫn 0. Giữ 24 dòng cũ và nút tải mới; ba trang 31 mục không trùng.
+Sau sửa, live comment giữ top dòng đang đọc 475.921875 px trước/sau (trước
+sửa lệch 46 px). Đọc một/tất cả đồng bộ badge và trạng thái từng dòng; lọc
+Chưa đọc tải lại hiện rỗng. MESSAGE mở chat/đúng TEXT, request mở lời mời,
+accept tạo FRIEND_ACCEPT bên Bình/mở đúng hồ sơ An. Comment mở bài/bình luận;
+notification tới PRIVATE không cấp quyền, trang đích từ chối rõ ràng.
+
+Sửa `notificationService.js` nhận conversation_id hợp lệ và messagePath;
+URL/ID sai không tạo đích tùy ý. `notificationStore.js` áp read_all lên mọi
+dòng đã tải, bỏ response cũ; start khởi động lại GET bị StrictMode cleanup
+hủy, hint trong GET đầu đọc bù thay vì kẹt loading/trang trống. Page chụp
+vị trí dòng trước store publish rồi bù layout; giữ chỗ nút tải thêm/disabled
+khi có cập nhật, không chèn dòng tự động hoặc tiếp offset đã dịch.
+
+Đã tạm ngắt riêng API local, giữ Vite/DB: Làm mới báo lỗi, count không giả 0.
+Tạo một SYSTEM QA trong DB rồi bật API: hai tab tự reconnect/badge 1; tab cũ
+giữ 31 mục, chưa chèn thông báo offline. Thử tải lại thấy đúng một mục mới;
+đọc xong cả hai về 0. API đang chạy Hidden PID 31252, health OK/Vite login 200,
+không sửa .env, migration, backend feature hoặc dependency trong task này.
+Đây là gián đoạn API thật, không phải ngắt Internet toàn máy.
+
+Desktop/390×844/320×740, card dài/toolbar/header/badge/cuộn đạt; pageWidth
+375/305 không vượt viewport 390/320. Không Uncaught error; lỗi request khi
+ngắt API là dự kiến. IAB QA tabs đóng/viewport reset; tab Edge cũ không còn
+thuộc session điều khiển, không đóng các tab khác của người dùng.
+
+372/372 client tests (4 ca mới), ESLint/build đạt, main 508.30 kB cảnh báo.
+Notifications HTTP/realtime và reactions realtime integration thật đạt;
+bổ sung assertion MESSAGE route/read_all rows trong runtime hai phiên.
+DB UI: An 32 (SYSTEM 27/LIKE 1/COMMENT 2/REQUEST 1/MESSAGE 1), Bình 1 ACCEPT,
+unread 0 hai bên; đúng 1 request accepted/friendship/reaction/comment/TEXT.
+Dọn toàn bộ QA/profile/token/post/chat/thông báo/delivery log và credential.
+26 counts/hashes khớp trước/sau UI và sau mọi suite, gồm FriendRequest và
+UserNotificationSetting; Nam/dữ liệu cũ giữ nguyên. Account 36/User 34/Post 27/
+Reaction 28/Notification 37/Message 31. ml/CSV nguyên trạng, không commit/push.
+
+Chi tiết `client/docs/NOTIFICATIONS_UI_ACCEPTANCE_2026_11_09.md`, docs
+FRONTEND_NOTIFICATIONS đã cập nhật. Screenshot notifications-ui-* và JSON
+notification-ui-live-anchor/pages/evidence/before/after/final-after trong
+visualization session hiện tại. Còn điện thoại thật/screen reader, badge 99+
+và mất response đúng lúc ghi qua UI; race/uncertain có unit/integration.
+Push hệ điều hành, UI xóa và multi-node/outbox là phạm vi khác.
+
+## Mốc trước — Nghiệm thu UI khung ảnh và Chia sẻ (2026-11-09)
+
+Ảnh: feed mở 4/5→5/5 ngoài preview, ArrowRight quay vòng 5→1, thumbnail 3,
+hồ sơ 2, saved 3, detail 5 và gallery 8→media 5 đúng. Xem bài gốc rồi quay lại
+`/profile?tab=photos`; một ảnh 1/1 không prev/next. URL QA 404 hiện retry,
+nguồn chưa sửa vẫn lỗi; sửa riêng URL rồi retry tải đủ 1000 px, không alert.
+Desktop 1280×720, 390×844/320×740 viewer không tràn, thumbnail cuộn riêng.
+Keyboard/focus/đóng/scroll đã thử; PRIVATE của chủ bài mở được.
+
+Chia sẻ mở từ feed/profile/saved/detail. Copy toast và clipboard đúng URL.
+15→17 hội thoại, tìm Bình/nhóm, giữ note/đích khi đóng mở, DIRECT/GROUP gửi
+nhận đúng; link public mở bài rồi quay lại chat nguồn. Bình gửi nhóm ở viewport
+mobile. PRIVATE chỉ gửi URL, người nhận thấy Nội dung không còn khả dụng,
+không có ảnh/preview/nội dung riêng tư. DB đúng 4 TEXT/key riêng, 0 PostShare,
+1 save QA. Hai phiên dùng 3 QA và 17 chat (GROUP 3 thành viên).
+
+Sửa `sharing.css` span nội dung không áp flex lên Avatar, đo lại 38×38.
+Thêm `components/ui/dialogFocus.js` dùng photo/share, vòng Tab/Shift+Tab
+giữ focus vào control enabled/hiện và cuộn control vào vùng nhìn. Share portal
+ra body, khóa/khôi phục overflow; close native modal trước khi trả focus về
+trigger vì trước đó trigger còn inert. Trả focus preventScroll, giữ vị trí
+trang. Đã kiểm tra lại riêng vòng focus trong dialog dài; nút cuối nằm trong
+dialog, Tab về nút đầu/scrollTop 0. Không sửa business service/backend/dependency.
+`postShareIntegration.cjs` dọn delivery logs theo notification IDs fixture.
+
+368/368 client tests, ESLint/build đạt. Photos/share integration HTTP/API/DB
+thật đạt, gồm quyền/block/unfriend/delete, mixed video, gỡ ảnh, lost-response/
+lookup/dedup và người gửi mất quyền/thành viên bị loại. Main chunk 507.44 kB
+cảnh báo, viewer/share lazy-load. Lỗi UI được thử lại bằng bàn phím/layout thật.
+
+Hai lượt QA (lượt sau chỉ kiểm tra focus) đã dọn account/profile/token, 4 bài/
+8 file/lượt, 17 chats/members/messages/receipts, saves, notification/log.
+24 số đếm/hash khớp baseline ở cả hai lượt, Nam/dữ liệu cũ giữ nguyên.
+Account 36/User 34/Post 27/Reaction 28/Conversation 16/Message 31/Notification 37.
+Credentials thử đã xóa, tab QA đóng, viewport IAB/Edge reset; health OK/login 200.
+Edge có CDP/capture lỗi sau resize, quan sát lại không replay send; screenshot
+mobile cuối từ IAB đúng kích thước. Không coi lỗi công cụ đó là bug sản phẩm.
+
+Chi tiết `client/docs/POST_PHOTOS_SHARE_UI_ACCEPTANCE_2026_11_09.md`, đã cập
+nhật hai docs feature. Screenshot photos-ui-* / share-ui-*, before/after hash
+và evidence 4 tin ở visualization session hiện tại. Còn điện thoại thật/pinch/
+swipe/screen reader, clipboard từ chối, offline/uncertain/logout qua UI; các
+ca quyền/lifecycle sâu vẫn là unit/integration. Chưa phát video UI/zoom tùy
+chỉnh. Không commit/push/merge/deploy; ml/CSV nguyên trạng.
+
+## Mốc trước — Cảm xúc bài viết đồng bộ realtime (2026-11-09)
+
+Dùng chung socket đã xác thực của messageRealtime. Card gần viewport và
+dialog dùng cùng watch có refcount, ACK/nonce/retry; giới hạn server 128
+watch/8 kiểm quyền đồng thời, không phát lại thao tác khi offline. Sau commit
+thêm/đổi/gỡ/visibility/delete phát hint chỉ post_id/kind, kiểm quyền từng user
+và rời room bị thu quyền. Client GET lại bằng phiên của mình, không nhận
+my_reaction/counts/tên từ actor. Unfriend bổ sung access hint, block đã có.
+
+Feed gộp hint, chặn response cũ/abort, chờ local write/refresh, giữ khóa ghi
+chưa rõ kết quả đến GET đối chiếu rõ ràng. Danh sách đọc lại các trang đã tải
+nguyên tử, giữ tab/scroll, hint khi đang đọc tạo một lượt bù; mất quyền xóa
+tên/counts. Tổng về 0 vẫn giữ dialog và trigger để trả focus, thêm lại tự hiện.
+GET bài và danh sách private/no-store. Không dependency/migration/.env mới.
+
+368 client tests (16 ca mới), 6 backend watch + 9 message/auth/media tests,
+ESLint/build đạt. Realtime integration dùng HTTP/Socket.IO/PostgreSQL thật:
+6 loại/toggle/DELETE, hai tab cùng user và user khác, hai trang list/filter
+rỗng, offline/reconnect, private/invalid watch, unfriend/block/visibility/
+delete/room revoked, rollback không event và logout đạt. Hồi quy feed/saved/
+reactionPeople/notification-realtime đạt. Main bundle 507.38 kB cảnh báo;
+dialog lazy-load, chưa tối ưu bundle.
+
+UI IAB và Edge: Bình LOVE→HAHA→gỡ tự cập nhật card và dialog An; An vẫn
+chưa chọn. Tổng 0 giữ filter/dialog, thêm lại hiện đúng. Hai tab An đồng bộ
+HAHA→WOW trong khi Bình giữ LOVE; sheet Bình đang mở nhận WOW của An.
+Desktop/390×844/320×740, không tràn trang; tab list cuộn riêng; không console
+error. Viewport reset, QA tabs đóng. QA/post/reactions/notification/log và
+credential thử đã dọn. 24 counts/24 hashes khớp baseline sau UI và hồi quy;
+Nam và dữ liệu cũ giữ nguyên. Account36/User34/Post27/Reaction28/Notification37.
+
+Chi tiết `client/docs/FRONTEND_POST_REACTIONS_REALTIME.md`; screenshot
+reaction-realtime-list/mobile-390/mobile-320 và reaction-ui-before/after,
+reaction-final-after trong visualization session hiện tại. Chưa thiết bị
+cảm ứng thật/screen reader/ngắt mạng UI; offline/reconnect đã thử socket thật.
+Offset list có thể dịch trong lúc ghi; dedup và lượt hint/focus/Làm mới đọc bù.
+Socket adapter hiện một process/in-memory; chưa xác minh multi-node/outbox.
+Không realtime bài mới/nội dung sửa/bình luận trong task này.
+
+API đã restart để nhận handlers mới, API health/Vite login 200; Docker DB
+healthy dùng volume cũ. Không commit/push/merge/deploy; ml/CSV nguyên trạng.
+
+## Mốc trước — Nghiệm thu Hẹn hò đạt
+
+Hai QA chính và ba hồ sơ phụ, dùng bộ lọc tuổi 58–61 tách khỏi mẫu. UI đã tạo
+hai hồ sơ/2 ảnh mỗi người, đổi ảnh chính An/xem trước 2/2, lưu bộ lọc hai
+chiều. Bán kính 1 km loại Bình; 500 km hiện Bình cách khoảng 56 km; tạm ẩn/
+hiện An phản ánh đúng bên Bình sau làm mới. Bỏ qua, Thích thường và SUPER
+đúng đối tượng; dùng xong SUPER khóa nút cho hồ sơ khác. Đã thích bạn hiện
+nhãn Thích nổi bật; Bình thích lại An tạo tương hợp cả hai phía.
+
+Mở chat từ match, mỗi bên gửi/nhận 1 TEXT trực tiếp; reload còn tin. Hủy
+tương hợp xóa thẻ hai phía; chat đang mở bên Bình tự chuyển chỉ đọc, mở lại
+bên An cũng chỉ đọc, giữ lịch sử/không còn composer. DB xác nhận 4 swipe,
+đúng 1 match inactive/1 conversation/2 TEXT+1 SYSTEM, hai hồ sơ chính 2 ảnh.
+Desktop Edge và UI hẹp tích hợp, 390×844/320×740 cho chat/chỉ đọc/điều hướng/
+tương hợp rỗng không tràn; không Uncaught error. Viewport reset, QA tabs đóng.
+
+Dọn đúng 5 account/profiles/preferences, 7 media/files, swipe/match/chat/
+members/messages/receipts và notification/delivery log; credential file đã
+xóa. 24 số đếm/24 hash bảng nghiệp vụ khớp baseline, Nam/dữ liệu cũ giữ nguyên.
+Baseline hiện 33 SwipeInteraction (đã có trước thử), 36 Account/34 User,
+32 DatingProfile/44 DatingMedia/10 DatingMatch/16 Conversation/31 Message.
+Không sửa source app/chạy suite mới trong phần nghiệm thu. Chi tiết:
+`client/docs/DATING_UI_ACCEPTANCE_2026_11_09.md`; bằng chứng dating-ui-evidence,
+before/after, chat/read-only screenshots trong visualization session hiện tại.
+
+Lúc bắt đầu Docker/DB/API/Vite đều tắt; Docker stale userAnalyticsOtlpHttp.sock.
+Đã chuyển riêng AppData/Local/Docker/run sang
+run.codex-backup-20261109-dating-realtime và bật lại Docker, dùng nguyên
+container msn_postgres/volume cũ, healthy. API/Vite chạy Hidden, không sửa .env.
+Edge upload bị thiếu quyền file URLs: dùng trình duyệt tích hợp cho ảnh Bình;
+không đổi quyền extension. CDP timeout đã quan sát lại và dùng bàn phím.
+Chưa điện thoại cảm ứng thật hoặc fault injection mạng trong UI Hẹn hò.
+
+Người dùng đã duyệt bước tiếp realtime cảm xúc. Phần này đã được hoàn tất
+ở mốc mới nhất phía trên. Tiếp tục giữ workspace local, không commit/push/deploy.
+
+## Mốc trước — Danh sách người bày tỏ cảm xúc 2026-11-09
+
+ReactionSummary là nút mở ReactionPeopleDialog lazy-load trên PostCard dùng
+chung. Dialog desktop/sheet mobile có Tất cả và 6 tab kèm số đếm, avatar/tên/
+icon/link hồ sơ, nhãn Bạn, tải thêm 20 dòng/lần, làm mới và trạng thái tải/rỗng/
+lỗi/thử lại. Arrow/Home/End chọn tab; native modal giữ nền inert/khóa cuộn,
+vòng Tab/Shift+Tab, Escape/nút đóng/backdrop và trả focus đã kiểm tra.
+
+Service/store đọc mới theo post/account, chuẩn hóa sparse counts, kiểm tra
+payload/meta, gộp load-more và dedup user. Đổi tab/refresh/đóng hủy request,
+không nhận phản hồi muộn; 401/403/404 xóa tên/count/pagination. Đọc bằng API
+GET reactions đã có; thêm tie-break reaction_id DESC và private, no-store
+cho GET. Không dependency/migration/endpoint mới hoặc reset dữ liệu.
+
+352/352 unit tests (12 test mới), lint/build và
+`node client/scripts/reactionPeopleIntegration.cjs` đạt. 7 QA account qua Vite
+→ API → DB thật: 6 loại/user/row, 3 trang cùng timestamp ổn định không trùng,
+auth/header/validation, shared collection data, store round-trip/đổi/gỡ/tab
+rỗng; PUBLIC/FRIENDS/PRIVATE, unfriend, block với tác giả hai chiều, đổi quyền
+và soft-delete khi đã tải đều xóa danh sách đúng.
+
+Chrome UI: 26 reactor + 1 tác giả QA, mở từ feed/profile/detail/saved, tải
+20→26, lọc 6/5/5/5/5/0, mở đúng hồ sơ, Home/End/ArrowLeft/Escape/Tab/Shift+Tab,
+click đóng và backdrop. Phát hiện/sửa Shift+Tab ra ngoài hộp thoại. Desktop,
+390×844/320×740: tên dài và sheet/tabs/footer/scroll đúng, panel không tràn
+ngang. Đổi riêng bài QA sang PRIVATE khi modal mở, làm mới xóa sạch tên/
+counts; khôi phục PUBLIC rồi Thử tải lại được 20/26. Không Uncaught error.
+
+Viewport reset, tab QA đóng; Nam giữ phiên, thao tác lưu/bỏ lưu chỉ trên bài
+QA. Dọn 27 account/profile UI và toàn bộ fixture integration, gồm thông báo/
+delivery log. 16 số đếm và 16 hash bảng nghiệp vụ khớp baseline: Account 36,
+User 34, Post 27, PostMedia 21, PostReaction 28, Comment 21, CommentLike 16,
+SavedPost 15, PostShare 10, Notification 37, Friendship 20, UserBlock 5,
+Conversation 16, ConversationMember 40, Message 31, NotificationDeliveryLog 32.
+API đã nạp thay đổi và chạy nền Hidden; Vite/DB giữ môi trường cũ.
+
+Chưa nghiệm thu thiết bị cảm ứng thật/screen reader, ngắt mạng thật qua UI
+hoặc realtime. Offset có thể dịch khi phiên khác thay đổi, dùng Làm mới để
+đọc từ đầu; dialog không tự ghi đè counts card. Build đạt, có cảnh báo main
+chunk 503.29 kB; dialog ở chunk riêng. Các nghiệm thu Hẹn hò/ảnh/chia sẻ cũ
+vẫn còn chờ, lượt này không thay thế chúng. Tài liệu
+`client/docs/FRONTEND_REACTION_PEOPLE.md`; source mới ở `client/src/features/reactions/`,
+tests/script riêng. Ảnh reaction-people-desktop/mobile-390/mobile-320/unavailable.png,
+reaction-people-data-before/after.json và runtime logs ở visualization session
+hiện tại; không token/password. Chưa commit/push/merge/deploy, ml/CSV giữ nguyên.
+
+## Mốc trước — Bộ chọn 6 cảm xúc bài viết 2026-11-09
+
+PostReactionButton và ReactionSummary nối vào PostCard trên mọi collection.
+Nút chính thích/gỡ; mũi tên mở 6 lựa chọn, hover desktop và giữ touch/pen.
+Menu có aria-checked/expanded, Arrow/Home/End/Escape/Tab, focus và đóng ngoài.
+Icon/nhãn/màu theo cảm xúc hiện tại, tổng và 3 icon phổ biến theo server.
+Portal giữ trong viewport; dùng max-width theo phần trăm để tránh scrollbar.
+Không thêm dependency, sửa backend hoặc migration cho task UI này.
+
+postService nhận type, kiểm tra receipt; toggleLike giữ tương thích. Store
+gộp bấm lặp theo bài, giữ content/comments/saved, không xếp hàng lựa chọn.
+Mất phản hồi/timeout/5xx/payload sai khóa thao tác, chỉ GET đối chiếu theo nút
+Kiểm tra trạng thái; GET thất bại giữ khóa, 404 gỡ card, không tự gửi lại POST.
+
+340/340 unit tests (12 test mới), ESLint, build và feed/saved HTTP integration
+đạt. Frontend service/store thật kiểm tra đủ 6 loại, hai user độc lập,
+đọc lại feed/profile/detail/saved, dedup và mất phản hồi sau commit/GET/đổi tiếp.
+Chrome feed mở menu và summary dữ liệu cũ; bài QA riêng đổi đủ 6 loại,
+checked/pressed, gỡ loại hiện tại, thích/gỡ LIKE và reload. End/Escape trả focus,
+click ngoài đóng. Responsive 390×844/320×740; menu ở x=12..293 trong clientWidth
+305 sau sửa, content không tràn. Viewport reset và tab QA đóng.
+
+Đã dọn đúng bài/tài khoản QA, reaction, thông báo và delivery log. Bổ sung
+cleanup Notification/NotificationDeliveryLog theo user fixture vào integration:
+DB local không cascade chéo schema cho các dòng này. Chạy lại feed đạt và
+15 số đếm/15 hash bảng nghiệp vụ khớp trước thử; Account 36, User 34, Post 27,
+PostMedia 21, PostReaction 28, Comment 21, CommentLike 16, SavedPost 15,
+PostShare 10, Notification 37, Friendship 20, UserBlock 5, Conversation 16,
+ConversationMember 40, Message 31. Giữ API/Vite đang chạy, health HTTP 200.
+
+Chưa nghiệm thu touch trên điện thoại thật hoặc ngắt mạng qua browser;
+gesture và mạng lỗi có unit/HTTP-store tests. Emoji phụ thuộc hệ điều hành;
+chưa có realtime/danh sách người thả cảm xúc, bình luận vẫn LIKE. Các task
+nghiệm thu Hẹn hò/ảnh/chia sẻ trước vẫn còn chờ, không coi lượt UI này thay thế.
+File chính trong `client/src/features/feed/`, tests `client/tests/reactions.test.js`,
+`client/scripts/feedIntegration.cjs`; tài liệu `client/docs/FRONTEND_POST_REACTIONS.md`.
+Ảnh post-reactions-desktop/mobile-390/mobile-320.png và reaction-data-before/after.json
+ở visualization session hiện tại; chỉ số đếm/hash, không thông tin đăng nhập.
+Chưa commit/push/merge/deploy; không sửa .env/ml/CSV hoặc dữ liệu cũ.
+
+## Mốc trước — Kiểm tra thao tác bài viết và lưu DB 2026-11-09
+
+Đã xác nhận endpoint frontend khớp backend: POST `/api/v1/posts` multipart,
+POST `/api/v1/posts/:id/comments`, POST `/api/v1/posts/:id/reactions` với LIKE,
+POST `/api/v1/comments/:id/likes`; GET đọc lại trả dữ liệu đã lưu. Đối chiếu
+trực tiếp Post/PostMedia, Comment/parent_comment_id, PostReaction/CommentLike.
+Ảnh lưu file và metadata trong DB. Sửa/xóa mềm, quyền PUBLIC/FRIENDS/PRIVATE,
+phân trang và rollback cũng đã kiểm thử, không chỉ kiểm tra response thành công.
+
+Lỗi tái hiện: toggleReaction đọc/tạo/xóa ngoài transaction, 24 request cùng user
+để lại 18 dòng reaction. Đã thêm khóa row Post và kiểm tra quyền trong transaction
+cho toggle/remove reaction, tính summary trong cùng transaction; notification
+chạy sau commit. Không thêm migration hoặc sửa dữ liệu nghiệp vụ hiện có.
+File chính: `server/modules/content/services/post.service.js`,
+`server/modules/content/helpers/content.helper.js`. Bổ sung đối chiếu DB và
+regression trong `client/scripts/feedIntegration.cjs`, `commentsIntegration.cjs`.
+
+Kiểm tra thật qua `localhost:5173/api`: feed, comments, savedPosts và postShare
+integration đều pass, fixture tự dọn. Sau sửa, 24 toggle đồng thời còn đúng 0;
+LIKE/LOVE/HAHA/WOW/SAD/ANGRY đều lưu/đọc lại đúng, đổi type giữ một dòng,
+DELETE gỡ reaction đúng và không ghi lên bài đã xóa; ép lỗi tạo reaction rollback.
+Comments gồm hai user, replies, edit/delete, LIKE/unlike, 24 LIKE đồng thời,
+quyền và rollback. Saved gồm ghi đồng thời, đọc lại, quyền và rollback.
+Chia sẻ hiện gửi note + URL dưới dạng TEXT message, có row trong conversation.messages;
+không tạo repost trên feed và không tăng shares_count. 328/328 unit tests,
+ESLint, Vite production build, Node syntax checks và diff whitespace đều đạt.
+
+Đã dọn đúng fixture; Account 36, User 34, Post 27, PostMedia 21, PostReaction 28,
+Comment 21, CommentLike 16, SavedPost 15, PostShare 10, Notification 37,
+Friendship 20, UserBlock 5, Conversation 16, ConversationMember 40, Message 31.
+Cả 15 số đếm và 13 hash toàn bảng nghiệp vụ khớp baseline; không có duplicate
+post_id/user_id trong post_reactions. Baseline/after và runtime logs tại
+visualization session `content-api-check/`, không chứa thông tin đăng nhập.
+
+Ban đầu Docker/API/Vite đều tắt. Docker lỗi stale userAnalyticsOtlpHttp.sock:
+đã chuyển riêng Docker/run sang `run.codex-backup-20261109-content-api-check`
+trong AppData/Local/Docker rồi khởi động lại. Dùng nguyên container msn_postgres
+và volume hiện có, healthy; API :3000/Vite :5173 chạy nền Hidden, proxy health OK.
+Không reset/seed DB, không sửa .env/dependency/ml/CSV. Chưa nghiệm thu browser
+UI trong lượt này; các phần nghiệm thu Hẹn hò/ảnh/chia sẻ trước vẫn còn chờ.
+Chưa commit/push/merge/deploy.
 
 ## Môi trường đã dựng lại 2026-11-05
 
@@ -69,14 +505,743 @@ kết bạn, nhắn tin và tìm người phù hợp. Tên giao diện tạm là
 
 | Phần | Công nghệ đang dùng |
 | --- | --- |
-| Frontend | React 19, JavaScript/JSX, Vite 8, React Router 7, CSS thuần, SVG icons |
+| Frontend | React 19, JavaScript/JSX, Vite 8, React Router 7, CSS thuần, Lucide React 1.70 |
 | State/API frontend | React Context, useSyncExternalStore, fetch, AbortController, FormData, socket.io-client 4.8.3; chưa dùng Redux hoặc thư viện UI |
 | Backend | Node.js, Express 5, Sequelize 6, PostgreSQL, Socket.IO; JWT, cookie-parser, bcryptjs, Multer, sharp 0.35.5, Nodemailer |
 | Development | Docker Compose PostgreSQL 16; DB localhost:5433, API :3000, Vite :5173 |
 | AI thử nghiệm riêng | Python, pandas/NumPy, scikit-learn, XGBoost; artifacts/report trong ml/, chưa nối backend |
 | Kiểm tra frontend | ESLint, Node test runner, Vite production build, HTTP integration, Chrome/in-app browser desktop và mobile |
 
-## Mốc hiện tại — Lọc khoảng cách Hẹn hò
+## Môi trường local — Khôi phục đăng nhập mất kết nối 2026-11-07
+
+Người dùng báo đăng nhập hiện Không kết nối được máy chủ. Kiểm tra ngoài
+sandbox xác nhận TCP/HTTP cả :5173 và :3000 ECONNREFUSED; PostgreSQL :5433
+vẫn listen và container `msn_postgres` healthy. Hai tiến trình frontend/API
+đang tắt là nguyên nhân trực tiếp đã xác nhận; chưa xác định tác nhân làm
+chúng dừng trước đó. Không có bằng chứng lỗi mật khẩu hoặc mất dữ liệu DB.
+
+Đã chạy lại Node `server/index.js` với NODE_ENV=test và Vite `--host 127.0.0.1`
+bằng Start-Process nền/Hidden, giữ .env và dữ liệu hiện tại. PID tại lúc kiểm
+tra: API 27684, Vite 13828. Logs stdout/stderr ở visualization session hiện
+tại, thư mục `login-recovery-runtime/`. Không sửa source/migration/dependency,
+không restart/reset PostgreSQL, không thay ml/CSV, không commit/push/deploy.
+
+Đã xác nhận trang `/login` HTTP 200 và `/api/health` OK qua cả
+`http://localhost:5173` và `http://127.0.0.1:5173`, API trực tiếp :3000 trả 200.
+Một account/user/UserProfile QA riêng được tạo tạm: POST login → GET account/me
+đúng identity → POST logout đều 200 trên cả hai origin, có refresh cookie.
+Không in token/password, không dùng phiên Nam để thử. Đã dọn fixture và số
+đếm vẫn 36 account/34 user. Kiểm tra Get-Process sau các request xác nhận hai
+tiến trình còn chạy. Người dùng cần tải lại trang cũ rồi đăng nhập; lượt này
+xác minh HTTP/API, chưa xác nhận thao tác browser của chính người dùng.
+
+## Mốc trước — Nghiệm thu Hẹn hò bị gián đoạn (đã bổ sung 2026-11-09)
+
+Các phần còn chờ trong lịch sử dưới đây đã được nghiệm thu bằng fixture mới
+ngày 2026-11-09 theo mốc hiện tại và DATING_UI_ACCEPTANCE_2026_11_09.md.
+
+Người dùng đã duyệt kiểm tra hai tài khoản riêng: tạo/sửa hồ sơ, ảnh chính/
+xem trước/tạm ẩn, lưu bộ lọc, Bỏ qua/Thích/SUPER/hạn mức, thích lại/match,
+mở chat/gửi nhận và hủy tương hợp giữ lịch sử. Giữ nguyên Nam và dữ liệu mẫu.
+
+Lượt tiếp tục 2026-11-07 đã mở được tab local riêng trên Chrome và Edge bằng
+điều hướng trực tiếp vào tab mới, giữ tab Nam tại localhost. Dùng hai account
+QA chính và hai hồ sơ phụ, đều là fixture mới. Native UI xác nhận đăng nhập,
+tạo hồ sơ An (Hà Nội) và Bình (Bắc Ninh), giới thiệu tiếng Việt và upload 2 ảnh
+mỗi người qua hộp chọn tệp Windows. Đổi ảnh thứ hai của An thành ảnh chính:
+UI báo thành công, thứ tự ảnh thay đổi; DB xác nhận cờ primary đã đổi đúng.
+Bình lưu bộ lọc tuổi 29–29, giới tính Nam, bật khoảng cách 100 km: UI báo đã
+lưu, DB đọc lại đúng giá trị. Không tạo swipe/match/chat/message QA nào.
+
+Khi tiếp tục điều hướng/đổi cửa sổ, Computer Use tự dừng toàn bộ lượt do không
+xác định chắc URL browser trên Windows để thực thi policy. Không tương tác
+UI sau lệnh dừng. Browser API inventory vẫn báo `Local browser use is disabled
+in Work settings`; native fallback không đủ ổn định để hoàn tất nghiệm thu.
+Chưa xác nhận xem trước/tạm ẩn/hiện trong lượt này, so sánh gợi ý sau thay bộ
+lọc, thích/SUPER/hạn mức, match, chat và hủy qua UI của bản mới. Không sửa code
+khi chưa có bằng chứng lỗi ứng dụng; không chạy lại suite để thay nghiệm thu.
+
+Đã lưu kết quả DB (không thông tin đăng nhập) ở `dating-acceptance-partial.txt`
+trong visualization session hiện tại. Dọn đúng cả 4 account, profile/media,
+4 file ảnh vừa upload và manifest credentials. Cả 12 số đếm khớp baseline ở
+dưới; hash hồ sơ/bộ lọc/lịch sử vuốt Nam không đổi. Tabs QA có thể vẫn còn mở
+do không được điều khiển UI sau lệnh dừng; tài khoản/phiên DB đã dọn, cần dùng
+fixture mới khi nghiệm thu tiếp. Tab/dữ liệu Nam giữ nguyên. Chưa hoàn tất task.
+
+Lượt bắt đầu trước đó đã tạo hai user nghiệm thu cùng hai hồ sơ phụ,
+lưu baseline/hash hồ sơ/bộ lọc/lịch sử vuốt của Nam. Browser inventory vẫn
+báo local browser use disabled; chuyển sang kỹ năng computer-use native.
+Lệnh mở tab đăng nhập QA bị công cụ tự dừng toàn bộ Computer Use của lượt
+vì không xác định được URL browser trên Windows đủ chắc để thực thi policy.
+Không tiếp tục tương tác UI sau thông báo dừng. Chưa xác nhận đăng nhập,
+upload, thích, match, gửi tin hoặc mutation UI nào trong task nghiệm thu này.
+
+Đã dọn đúng cả bốn tài khoản/hồ sơ phụ và xóa manifest thông tin đăng nhập.
+Kiểm tra số đếm trước/sau khớp: 36 account, 34 user/UserProfile, 32 hồ sơ/
+preference Hẹn hò, 44 media, 32 swipe, 10 match, 16 conversation/40 member,
+31 message và 37 notification. Hash hồ sơ/preferences và lịch sử vuốt Nam
+không đổi. Script fixture và bằng chứng `dating-acceptance-cleanup.json` ở
+visualization session hiện tại, không có credential trong status/report.
+Không sửa source ứng dụng, không chạy lại suite để thay thế nghiệm thu UI.
+Các kết quả 328 tests/integration của mốc trước vẫn là bằng chứng mốc trước.
+Không commit/push/merge/deploy. Cần tiếp tục task ở lượt mới sau khi browser
+có tab local được công cụ nhận diện; tạo lại fixture sạch khi bắt đầu lại.
+
+## Mốc trước — Giao diện Hẹn hò theo hướng Facebook Dating
+
+Người dùng đã duyệt kế hoạch giao diện, sau khi xem bản hoàn thiện đã chấp nhận
+và xác nhận không cần rollback (2026-11-07). Giữ giao diện mới. Thay đổi
+chỉ trong feature frontend Hẹn hò: `DatingPage.jsx`, `DatingProfileEditor.jsx`,
+`dating.css` và file mới `DatingProfileCard.jsx`. Dùng React/CSS/Lucide đã có;
+giữ service, API, cách xác nhận lựa chọn/retry/quota, quyền media và dữ liệu.
+Không thay backend, migration, dependencies, ml/CSV hoặc reset dữ liệu mẫu.
+
+Desktop có cột điều hướng trắng, nền xám nhạt và điểm nhấn hồng/tím. Bỏ banner
+lớn; thẻ ảnh có tên/tuổi phủ nền tối, thanh vị trí ảnh, bấm hai bên/chọn thanh
+để chuyển ảnh, nút tròn Bỏ qua/Thích/Thích nổi bật. Video giữ controls, vùng
+chuyển media thu nhỏ để tránh che controls. Giới thiệu/bạn chung nằm dưới thẻ;
+khoảng cách chỉ hiện khi API có. Không bổ sung trường hoặc số liệu giả vào UI.
+
+Đã thích bạn là lưới ảnh; mở native dialog có thẻ hồ sơ, nhãn SUPER, Thích lại
+và Bỏ qua, thông báo/khôi phục lựa chọn đặt trong dialog. Escape/đóng bị khóa
+khi ghi hoặc chưa xác định kết quả; dialog khóa/khôi phục body scroll và trả
+focus khi trigger còn tồn tại. Tương hợp có danh sách tên/ảnh, trích tin gần
+nhất từ API, mở chat/hủy theo luồng cũ. Hộp tương hợp mới được đổi kiểu hiển thị.
+
+Hồ sơ và bộ lọc tách thành `/dating?tab=profile` và `?tab=filters`. Hồ sơ có
+chế độ xem trước thông tin đã lưu, ảnh và nút sửa; giữ upload/ảnh chính/xóa/
+tạm ẩn. Bộ lọc có tuổi, giới tính và thanh bán kính khi đã lưu khu vực và bật
+lọc khoảng cách. Mobile dùng tabs ngang và nút hồ sơ/bộ lọc gọn; chiều cao ảnh
+được điều chỉnh để nút thao tác nằm trên thanh điều hướng ở các viewport đã thử.
+
+Đã chạy 328/328 client tests, ESLint, production build và
+`test:dating:integration` qua Vite/API/PostgreSQL thật. Integration đạt adult/
+media/giới hạn ảnh, criteria/region/reciprocal, incoming/super quota, retry,
+match/open/unmatch, block và lịch sử chat chỉ đọc. Fixture riêng đã dọn;
+đọc lại xác nhận 36 account/32 dating profile, Nam vẫn 9 lượt vuốt, bộ lọc
+20–44/nữ/50 km/tắt distance và timestamp lưu không đổi. Không thích/bỏ qua,
+lưu bộ lọc/hồ sơ, hủy match hoặc gửi tin thay Nam trong nghiệm thu UI.
+
+Browser API inventory báo local use disabled; dùng kỹ năng computer-use qua
+cửa sổ Chrome native để nghiệm thu. Desktop ~1440px: chuyển ảnh 1/2→2/2,
+lưới 3 lượt thích, mở/đóng hồ sơ bằng Escape, bộ lọc riêng và xem trước hồ sơ.
+Chrome DevTools giả lập 390×844/320×740: thẻ/nút không bị nav dưới che, lưới,
+dialog, bộ lọc và danh sách tương hợp hiển thị trong màn; chưa đo overflow DOM
+bằng browser API. Console đang mở không thấy app error trong mức log hiển thị.
+Đã tắt giả lập/đóng DevTools, khôi phục cửa sổ maximize và để `/dating` cho
+người dùng thử. Chưa nghiệm thu trên điện thoại thật hoặc gửi mutation qua UI
+của bản mới; integration xác nhận nghiệp vụ, không thay nghiệm thu cảm ứng.
+
+Ảnh `dating-redesign-desktop.png` và `dating-redesign-mobile-390.png` nằm trong
+visualization session `01a1b555-b208-7961-b0b5-d2005ff482eb`. Backup rollback:
+`C:/Users/asus/.codex/visualizations/2026/11/07/01a1b555-b208-7961-b0b5-d2005ff482eb/dating-ui-before-redesign/`.
+Lưu nguyên 3 file UI trước task (gồm thay đổi chưa commit có sẵn), backup status
+để đối chiếu, manifest hash trước/sau và `restore-ui.ps1`. Mặc định script chỉ
+kiểm tra, đã dry-run đạt; `-Apply` phục hồi đúng 3 file/gỡ file card mới và từ
+chối nếu có chỉnh sửa sau task. Không tự khôi phục toàn bộ status/DB. Khi người
+dùng yêu cầu rollback, chạy khôi phục rồi cập nhật status theo trạng thái mới.
+Chưa rollback thực tế, commit, push, merge hoặc deploy.
+
+## Mốc trước — Tài khoản mẫu để thử Hẹn hò
+
+Nam (`usr-001`) không có gợi ý, đã có 9 lượt vuốt; bộ lọc nữ, tuổi 20–44,
+lọc khoảng cách tắt. Đã thêm 12 tài khoản nữ trưởng thành với tên/thông tin
+hư cấu, giới thiệu có nhãn hồ sơ mẫu, công việc/sở thích và khu vực TP.HCM.
+Mỗi hồ sơ có 2 ảnh JPEG 720×960 lưu local, đọc qua API media có xác thực.
+Ba hồ sơ gửi lượt thích đến Nam, gồm 2 RIGHT và 1 SUPER; không tạo lượt vuốt
+chiều Nam hoặc tương hợp thay người dùng. Giữ nguyên dữ liệu cũ và ml/CSV.
+
+Script `server/database/mock_data/seed_dating_demo.js` chỉ cho DB development
+loopback:5433 đúng tên, kiểm tra danh tính Nam và xung đột tài khoản mẫu,
+ghi dữ liệu trong transaction, dọn đúng file mới nếu seed thất bại. Chạy lại
+không ghi đè tài khoản/hồ sơ/bộ lọc/lượt vuốt; không đặt lại mật khẩu. Ảnh tải
+từ Unsplash lần đầu, sau đó đọc local. Hướng dẫn trong `MOCK_DATA_GUIDE.md`
+cùng thư mục; không ghi thông tin đăng nhập vào status.
+
+Đã kiểm tra cú pháp Node và HTTP qua Vite/API/PostgreSQL: đúng 12 gợi ý mẫu
+theo bộ lọc của Nam, 3 incoming likes, cả 24 ảnh JPEG trả 200. Chạy lại script
+báo thêm 0 tài khoản. DB sau seed có 36 account/34 user/32 dating profile,
+32 swipe/10 match/16 conversation/31 message; Nam vẫn 9 lượt vuốt.
+Chrome phiên Nam xác nhận ảnh thật, chuyển 1/2 → 2/2 → 1/2, ba thẻ ở Đã thích
+bạn và nhãn Thích nổi bật; để tab ở `/dating` có hồ sơ mới. Ảnh bằng chứng:
+`dating-demo-ready.png` trong visualization session hiện tại. Chưa thích lại,
+tạo match hoặc gửi tin trong lượt này; người dùng tự thử với bộ mẫu đã giữ.
+Chỉ bổ sung seed/hướng dẫn/status, không thay frontend/backend nghiệp vụ,
+không migration/dependency mới. Không chạy lại toàn bộ tests/build vì không
+đổi ứng dụng; chưa commit/push/merge/deploy.
+
+## Mốc trước — Trình xem ảnh bài viết trong ứng dụng
+
+PostCard dùng PostPhotoTrigger thay mở ảnh ở tab mới trên feed/profile/detail/
+saved; tab Ảnh hồ sơ cũng dùng viewer này, giữ đường Xem bài gốc/quay lại.
+Avatar/cover giữ viewer riêng hiện có. Viewer lazy/portal body tránh CSS grid
+ảnh hưởng, native dialog nền tối/object-fit contain, bộ đếm, nút trước/sau,
+thumbnail và phím ←/→/Esc. Pointer swipe kiểm tra cùng ID/ngang trội, hủy khi
+pinch/cancel; giữ pan-y/pinch-zoom. CSS mobile có full viewport/safe-area.
+
+Mỗi lần mở GET lại bài qua auth, không seed URL từ card cũ. Chỉ sau xác nhận
+mới render danh sách IMAGE mới, chọn theo media_id kể cả ngoài bốn ô preview.
+VIDEO tiếp tục dùng controls hiện tại. Retry/focus/visibility resume đọc lại
+bài, xóa URL/author cũ trước request, giữ identity qua reorder. Ảnh đã gỡ yêu
+cầu chọn lại; không còn ảnh có trạng thái rỗng; lỗi file có retry. 403/404 không
+giữ danh sách cũ. Dispose/StrictMode/đổi user hủy request, bỏ phản hồi cũ và
+xóa URL khỏi store. Chưa có thu hồi quyền realtime hoặc bảo vệ file static mới.
+
+Khóa cuộn body/khôi phục style cũ khi đóng, focus về trigger preventScroll;
+thumbnail chỉ cuộn ngang trong rail. Đây là implementation, chưa xác nhận
+scroll/focus/swipe/layout bằng browser trong lượt này. Không backend/migration/
+dependency mới, không thay seed hoặc ml/CSV; chưa commit/push/merge/deploy.
+
+328 client tests, lint/build và `test:photos:integration` đạt. Hai user/PNG
+fixture riêng qua Vite/API/PostgreSQL: upload năm ảnh/serve file, mixed VIDEO,
+chọn ảnh ngoài preview, feed/profile/saved entry data, ảnh bị gỡ/URL sai,
+own PRIVATE/người ngoài PRIVATE, unfriend FRIENDS, block hai chiều,
+PUBLIC→PRIVATE, soft-delete và guest 401. Đã dọn account/token/post/media/file/
+saved/quan hệ/cài đặt fixture. Browser inventory tiếp tục trả
+`Local browser use is disabled in Work settings`; chưa nghiệm thu trực quan
+desktop/mobile. Chi tiết: `client/docs/FRONTEND_POST_PHOTOS.md`.
+
+## Mốc trước — Chia sẻ bài viết qua liên kết và tin nhắn
+
+PostCard có Chia sẻ trên feed/profile/detail/saved. Dialog lazy gồm copy URL
+canonical và fallback chọn/copy thủ công, chọn DIRECT/GROUP từ inbox phân trang,
+tìm tên trong danh sách đã tải, note tùy chọn. Bốn tác vụ desktop, hai cột dưới
+760px. Native dialog có nhãn/modal focus/Escape, close khóa khi đang gửi/check;
+chưa xác nhận bố cục bằng browser.
+
+ShareProvider giữ registry theo user/post trong RAM, riêng với nháp Tin nhắn.
+Dùng lại createMessageSender/service: UUID, tra cứu kết quả mất phản hồi và
+retry chủ động cùng key/payload. Pending khóa note/đích, đóng/mở/điều hướng
+giữ trạng thái và bỏ phản hồi cũ. Logout/đổi user hủy request/bỏ workspace.
+Gửi thành công có receipt, mở chat hoặc chủ động gửi vào hội thoại khác.
+
+TEXT gồm note + URL, tối đa 5.000 ký tự Unicode. Kiểm tra quyền bài trước
+send/retry, lookup lần gửi cũ vẫn hoạt động nếu source không còn xem được.
+MessageText linkify URL canonical cùng origin và mở bài bằng quyền người nhận;
+đường quay lại trở về chat. Không đưa nội dung/tác giả/ảnh bài vào preview.
+Không gọi POST share legacy hay tăng PostShare/repost/POST_SHARE notification;
+MESSAGE notification dùng policy hiện có. Không backend/migration/dependency
+mới; không thay seed hoặc ml/CSV. Chưa commit/push/merge/deploy trong task này.
+
+317 client tests, lint/build và `test:share:integration` đạt. HTTP qua Vite/API/
+PostgreSQL thật với ba user/17 hội thoại fixture: paging/search, DIRECT/GROUP
+send/receive/unread, bấm lặp một tin, private/friends ở người nhận, source mất
+quyền, committed lost response rồi lookup không replay, removed member/
+outsider/block. Đã dọn fixture, tokens, posts/chat, notifications/settings/quan hệ.
+
+Browser inventory lượt này trả `Local browser use is disabled in Work settings`,
+dù mốc redesign trước có truy cập browser. Chưa nghiệm thu clipboard/dialog
+desktop/mobile. Tìm tên trong hội thoại đã tải, gửi một đích mỗi lần, không
+repost feed; key/nháp mất khi reload, link localhost chỉ dùng trên máy local.
+Chi tiết/checklist: `client/docs/FRONTEND_POST_SHARING.md`.
+
+## Mốc trước — Thiết kế giao diện Gần thống nhất
+
+Giữ React/Vite, Context/store và các API đang có. Hệ màu chung gồm nền giấy
+`#f8f7f4`, chữ/xanh rừng `#253b32`/`#294b3d`, điểm nhấn đất nung `#b45136`.
+Segoe UI dùng cho nội dung và Georgia cho điểm nhấn biên tập. Khung/border,
+button/focus/hover/active và khoảng cách được thống nhất, giảm bo tròn và gradient.
+Icon.jsx chuyển từ path thủ công sang Lucide React, giữ semantic name/ref của
+consumer; bổ sung đúng icon Check, Settings và các icon đang dùng chung.
+
+Tổng quan có canvas xanh rừng, lời chào theo user thật, ba lối vào dạng cột có
+đường phân cách. CTA người đăng nhập mở Bảng tin/Bạn bè; khách mở đăng ký/đăng nhập.
+Style Tổng quan được tách khỏi App.css vào `features/home/home.css`.
+Bảng tin có phân cấp tiêu đề mới, composer gọn/mở tại chỗ giữ logic nháp,
+PostCard dùng chung và cột Góc của bạn + liên kết Hẹn hò trên desktop.
+Feed/saved/search hiển thị dữ liệu từ service hiện có; không thêm bản ghi giả.
+
+Shell giữ rail 80 px mở 220 px bằng hover/focus, nội dung không dịch chuyển.
+Thêm lối Đã lưu/Cài đặt và vị trí trang trên topbar. `TopbarSearch` gửi query
+đến `/search?q=...&type=users`; mobile có logo và link tìm kiếm, nav dưới 65 px.
+`PageLoading` cung cấp trạng thái tải có skeleton/role status cho các route lazy.
+Auth dùng màu chung; profile/settings active dùng xanh rừng; inbox giữ layout
+Direct, đổi điểm nhấn và outgoing bubble sang xanh rừng, bỏ gradient bubble.
+Chiều cao inbox mobile trừ đúng nav 65 px; thread riêng vẫn chiếm toàn màn hình.
+Các transition tôn trọng reduced motion. Quyền, store và mutation hiện có được giữ.
+
+Đã kiểm tra `npm test` **306/306**, `npm run lint`, `npm run build`, diff check;
+build chính 484.94 kB (143.23 kB gzip), không có cảnh báo chunk >500 kB ở lượt này.
+Frontend HTTP 200 và `/api/health` OK. Chrome kiểm tra 1440×900, 1024×768,
+390×844, 320×740 theo màn đại diện: Tổng quan/Bảng tin, composer, Saved, Inbox,
+search và hồ sơ/cài đặt. Không tràn ngang ở các view đã đo. IAB kiểm tra đăng nhập
+desktop và 320 px: submit rỗng hiện lỗi, focus đúng email, form không tràn ngang.
+
+Browser xác nhận CTA Tổng quan → Bảng tin; global search Enter trả thành viên thật
+và trạng thái không có kết quả; Saved đọc hai bài có sẵn; nháp composer giữ khi
+qua Saved rồi về, đã xóa đúng nháp kiểm thử; inbox DIRECT rỗng có composer hoạt động.
+Tab/Shift+Tab mở rail bằng focus, x nội dung giữ 182.5 px khi rail đổi 80→220 px.
+Smoke navigation Friends/Notifications/Privacy/Dating đạt; Dating hiện empty
+state thật. Không gửi bài/tin mới hoặc đổi cài đặt trong lượt UI này.
+Console Chrome không ghi error ở lần đọc cuối. Viewport đã trả về mặc định.
+
+Ảnh trong visualization session hiện tại: `gan-home-desktop.png` và
+`gan-feed-mobile.png`. Chưa nghiệm thu cảm ứng/IME trên điện thoại thật, cắt mạng,
+upload hoặc mutation nhiều tài khoản sau redesign; không chạy lại integration
+API/DB vì không thay backend/service/store. Saved/notification acceptance ghi
+ở các mốc trước vẫn còn các ca mutation/realtime cần kiểm tra riêng.
+Npm install báo 8 advisories (4 moderate/4 high), chưa nâng cấp ngoài phạm vi UI.
+Thêm dependency `lucide-react` và lockfile. Giữ mọi thay đổi cũ, ml/CSV và seed.
+Chưa commit/push/merge/deploy trong task này.
+
+## Mốc trước — Lưu bài viết để đọc lại
+
+PostCard có nút Lưu/Đã lưu trên bảng tin, hồ sơ và chi tiết. Menu avatar và
+lối tắt bảng tin mở `/saved`: mới lưu trước, tải thêm/làm mới, trạng thái rỗng
+và lỗi; mở chi tiết có liên kết quay lại đúng danh sách. SavedProvider giữ
+cờ lưu theo user trong RAM, chuyển trang dùng chung trạng thái; logout/đổi
+user hủy request và bỏ workspace. Không cache toàn bộ bài viết dùng chung.
+
+Frontend gộp bấm lặp, chờ server xác nhận, không replay ghi khi mất phản hồi;
+GET kiểm tra trước thao tác tiếp. Revision chặn dữ liệu đọc cũ ghi đè mutation.
+Bỏ lưu gỡ card khỏi `/saved`, cảnh báo làm mới và tạm ngưng tải offset tiếp
+nếu danh sách đã thay đổi. LIKE/comments/content không bị cờ lưu ghi đè.
+
+Backend thêm PUT/DELETE `/posts/:postId/save` có tính idempotent, giữ POST
+toggle cũ. Transaction khóa User serialize cả khi chưa có SavedPost; PUT
+kiểm tra quyền dưới khóa Post, DELETE dọn được bản ghi của chính mình ngay
+cả khi bài không còn xem được. GET saved chỉ trả bài có quyền, private/no-store,
+nhóm duplicate legacy trước count/phân trang và tie-break ID ổn định.
+PUT giữ timestamp khi đã lưu và dọn bản ghi trùng của đúng user/bài.
+Không migration/dependency mới, không thay dữ liệu ml/CSV hay seed.
+
+306 client tests, lint/build và saved/feed integration đạt. Kiểm thử HTTP
+qua Vite/API/PostgreSQL thật với ba tài khoản fixture riêng: bấm lặp đồng
+thời, cách ly tài khoản, duplicate legacy, phân trang, private/unfriend/block
+hai chiều/soft-delete, rollback và frontend store round trip. Đã dọn đúng
+fixture. Chưa commit/push/merge/deploy trong task này.
+
+Tại mốc triển khai browser chưa bật; nghiệm thu UI đã bổ sung2026-11-09 ở
+mốc mới nhất và `client/docs/SAVED_POSTS_UI_ACCEPTANCE_2026_11_09.md`.
+Chưa đồng bộ cờ lưu giữa tab/thiết bị hoặc thư mục lưu/tìm trong Saved; cờ
+lưu phiên khác cần làm mới. Card được watch nhận thu quyền qua realtime
+cảm xúc; card ngoài vùng watch cần đọc lại. Writer DB ngoài service không
+có unique constraint mới. Chi tiết: `client/docs/FRONTEND_SAVED_POSTS.md`.
+
+## Mốc trước — Thông báo cập nhật tức thời
+
+NotificationProvider đăng ký listenNotifications trên runtime Socket.IO
+hiện có của Tin nhắn. Mỗi user/tab dùng chung kết nối, refresh token và
+vòng đời auth. Nghe notification:new và notification_changed, kiểm tra
+kind/ID, bỏ alias new_notification và gộp ID mới trùng trong cửa sổ 256 ID.
+Các sự kiện thông báo không đi vào consumer hội thoại.
+
+Chuông đọc số chưa đọc từ API sau sự kiện, connect/reconnect hoặc trở lại
+tab qua focus/visibility. NotificationStore gộp lượt đọc đang chạy và
+đọc thêm một lượt nếu có invalidation trong request. Revision ngăn số
+chưa đọc và trang danh sách cũ ghi đè trạng thái mới. Đăng xuất/đổi user
+gỡ listener, hủy request và bỏ phản hồi cũ.
+
+Danh sách đang mở giữ nội dung/vị trí khi có sự kiện, hiện nút Có thông báo
+mới hoặc nút tải lại sau thay đổi/resume. Tải trang tiếp bị tạm ngưng cho
+tới khi người dùng nhận bản danh sách mới từ đầu để tránh offset bị xô.
+Read riêng lẻ từ phiên khác cập nhật trạng thái mục đang hiển thị, read-all
+và delete yêu cầu đọc lại danh sách. Số chưa đọc vẫn tự đồng bộ.
+REST mark-one/mark-all/delete và socket mark-one/mark-all cùng phát hint
+sau DB update. API danh sách/count có Cache-Control private, no-store.
+
+297 client tests, lint/build và ba integration notification-realtime,
+notifications, message-realtime đạt. Kiểm thử Socket.IO/HTTP/DB thật với
+hai runtime nhận cùng user và một user ngoài: tạo lời mời, lượt thích,
+bình luận, tin nhắn, đồng bộ read qua REST và socket, nhóm tắt không tạo
+thông báo, disconnect/reconnect đọc bù badge, danh sách giữ nguyên tới khi
+tải lại, logout đóng kết nối. Delivery logs của integration mới giữ nội
+bộ trong process. Ba tài khoản riêng và các nội dung/quan hệ/chat/cài đặt/
+notification/refresh tokens của integration mới đã dọn.
+
+Unit tests có sự kiện trùng/alias sai, invalidation giữa đọc count/list
+hoặc mutation, hủy request/đổi generation và giữ consumer Tin nhắn độc lập.
+Hồi quy Tin nhắn gồm WebSocket proxy, bắt kịp 75 tin cùng timestamp, read,
+block, membership, token expiry/refresh/reconnect, logout và inactive.
+Không cần migration. API local đã nạp lại bản sửa.
+
+Chưa nghiệm thu desktop/mobile trực quan. Đã thử mở browser ở lượt này,
+CUA vẫn báo Local browser use is disabled in Work settings. Không có ảnh
+nghiệm thu mốc này. Build còn cảnh báo chunk chính >500 kB. Thay đổi local,
+chưa commit/push/merge/deploy.
+
+## Mốc trước — Cài đặt quyền riêng tư và thông báo
+
+Trang Cài đặt có thêm `?tab=privacy` và `?tab=notifications`.
+Quyền riêng tư có Công khai/Bạn bè/Chỉ mình tôi, mô tả ảnh hưởng tới thông
+tin hồ sơ và danh sách bạn bè, nêu rõ tên/ảnh đại diện vẫn hiển thị và bio
+còn hiển thị ở mức Bạn bè. Quyền bài viết chọn riêng khi đăng.
+Thông báo có năm nhóm theo backend, gồm kết bạn, lượt thích/chia sẻ,
+bình luận, tin nhắn/cuộc gọi và tương hợp hẹn hò. Form chỉ chỉnh các nhóm
+thông báo trong ứng dụng. Các cờ email_enabled/push_enabled hiện có ở
+backend được giữ nguyên.
+
+PreferencesPanel dùng preferenceService/preferenceStore, đọc cấu hình
+hiện tại trước khi chỉnh, chỉ gửi mục thay đổi, khóa gửi trùng và hủy/bỏ
+response cũ khi rời mục/đổi tài khoản. Có trạng thái tải/lưu/lỗi/đã lưu.
+Mất phản hồi ghi sẽ đọc lại cấu hình máy chủ. Nếu đọc lại lỗi, khóa chỉnh
+cho tới khi người dùng Đọc lại cấu hình thành công. Nút đọc lại thay lựa
+chọn trong form bằng cấu hình máy chủ. Auth session có updatePrivacy,
+đồng bộ privacy_level vào profile, dùng revision để GET cũ không ghi đè
+quyền mới và kiểm tra generation để response muộn không sang phiên khác.
+API /account/me và /notifications/settings GET trả private, no-store.
+
+291 client tests, lint/build, preferences/user-profile/notifications
+integration đạt. Đã xác minh quyền ba mức cho chủ hồ sơ/bạn bè/người lạ,
+đọc lại/lưu qua frontend service/store/session thật, bật/tắt tất cả nhóm
+và từng notification type được map, partial updates đồng thời không mất
+cấu hình khác, trạng thái tài khoản riêng. Unit tests gồm mất phản hồi,
+reconcile lỗi rồi đọc lại, bấm lưu lặp và response sau unmount/logout.
+Thông báo thử được tạo qua NotificationService, delivery logs giữ trong
+process. Ba tài khoản của preferences integration, các thông báo/quan hệ/
+cài đặt/refresh tokens thử đã được dọn và kiểm tra.
+
+Chưa nghiệm thu trực quan desktop/mobile hoặc mạng lỗi trên browser.
+Đã thử mở browser ở lượt này, CUA vẫn trả Local browser use is disabled
+in Work settings. Không có ảnh nghiệm thu cho mốc này. Không cần migration.
+Build còn cảnh báo chunk chính >500 kB. API local đã khởi động lại.
+Thay đổi local, chưa commit/push/merge/deploy.
+
+## Mốc trước — Cài đặt tài khoản và bảo mật
+
+Menu avatar có Cài đặt tài khoản tại `/settings`. Hiện username, email và
+trạng thái xác thực từ phiên hiện tại. Hai mục trên URL là password/sessions.
+Route được bảo vệ, tải riêng module cài đặt và cho phép quay lại sau login.
+Form đổi mật khẩu gồm mật khẩu hiện tại/mới/xác nhận, hiện/ẩn, lỗi từng ô,
+khóa gửi trùng và yêu cầu đăng nhập lại sau thành công. Nếu phản hồi chưa rõ,
+xóa mật khẩu trong form, khóa gửi lại và có lối đăng xuất để kiểm tra.
+
+Thiết bị đăng nhập dùng API sessions, hiện browser/OS/device/thời điểm đăng
+nhập và nhãn Phiên hiện tại. Có làm mới, xác nhận thu hồi từng phiên khác
+hoặc tất cả phiên khác. Khi lỗi thao tác, xóa danh sách cũ và yêu cầu đọc lại.
+Request cũ bị hủy và kết quả muộn bị bỏ khi rời mục hoặc đổi tài khoản.
+Chưa nhận diện được current session thì UI khóa thu hồi.
+
+Backend đổi mật khẩu dùng khóa Account chung với login/refresh, kiểm tra
+hash hiện tại lần nữa dưới khóa, cập nhật hash, vô hiệu token khôi phục và
+thu hồi toàn bộ refresh token trong một transaction. API có giới hạn 10
+yêu cầu/15 phút/IP. Thu hồi một phiên yêu cầu cookie hiện tại hợp lệ/đúng
+tài khoản và từ chối phiên hiện tại. Sessions có thứ tự ổn định, no-store.
+Thu hồi refresh token ngăn làm mới, access JWT đã cấp còn theo TTL hiện có.
+Không cần migration mới trong mốc này.
+
+284 client tests, lint/build, settings integration và refresh-token
+integration đạt. Kiểm tra nhiều phiên, nhãn current, thu hồi từng phiên/
+tất cả phiên khác, quyền sở hữu, cookie thiếu, mật khẩu sai/trùng, rollback
+và hai lần đổi mật khẩu đồng thời, refresh cũ trả 401, login mới thành công.
+Service tests kiểm tra input, phản hồi không hợp lệ, AbortSignal và không
+tự lặp ghi khi mất phản hồi. Integration dùng tài khoản riêng và dọn dữ liệu
+thử. Tài khoản dự định dùng browser và hai phiên phụ đã dọn, kiểm tra 0 row.
+
+Chưa nghiệm thu desktop/mobile hoặc lỗi mạng trực tiếp trên browser. CUA
+trả Local browser use is disabled in Work settings khi mở trang thử.
+Cần bật lại quyền điều khiển browser để nghiệm thu trực quan. Không có ảnh
+nghiệm thu cho mốc này. Build đạt nhưng còn cảnh báo chunk chính >500 kB.
+API local đã nạp bản sửa. Thay đổi local, chưa commit/push/merge/deploy.
+
+## Mốc trước — Quên mật khẩu qua OTP
+
+Trang đăng nhập có link Quên mật khẩu tới `/forgot-password`. Giao diện gồm
+nhập email, nhập/dán OTP 6 số, đặt và xác nhận mật khẩu mới, hiện/ẩn mật khẩu,
+gửi lại sau 60 giây, đổi email, thông báo thành công và quay về đăng nhập.
+Token đặt lại chỉ nằm trong state của trang, không đưa vào URL/storage.
+Khóa gửi trùng và hủy request khi rời trang. Mất phản hồi xác thực yêu cầu
+mã mới, mất phản hồi đặt mật khẩu chuyển sang hướng dẫn thử đăng nhập hoặc
+yêu cầu mã mới, không tự gửi lại thao tác.
+
+Backend PasswordRecoveryService dùng khóa Account chung với login/refresh.
+OTP hiệu lực 15 phút, token đặt lại 10 phút. Hai loại dùng hash có tiền tố
+riêng để tránh dùng OTP trực tiếp ở API reset. Mã/token chỉ dùng một lần,
+gửi lại vô hiệu mã/token cũ. Năm lần nhập OTP sai sẽ khóa mã đó. Bộ đếm nằm
+trong DB qua migration 20260018_recovery_attempts, đã chạy local. Tài khoản
+được gửi tối đa 5 mã/giờ, cách nhau 60 giây. API gửi mã trả thông báo chung
+cho email có/không tồn tại hoặc đang bị giới hạn. Thêm giới hạn IP theo
+cửa sổ 15 phút và Retry-After, bộ nhớ IP giới hạn 10.000 mục mỗi route.
+Giới hạn IP thuộc từng tiến trình, giới hạn tài khoản và số lần sai ở DB.
+Đặt mật khẩu, dùng token và thu hồi refresh token chạy trong một transaction.
+
+282 client tests, lint/build, recovery và registration integration đạt.
+Đã kiểm tra mã sai, hết hạn, gửi lại, giới hạn gửi/thử, phân biệt OTP/token,
+hai lần xác thực/reset đồng thời, rollback giữa chừng, thu hồi refresh token,
+mật khẩu cũ bị từ chối và đăng nhập bằng mật khẩu mới. Thư thử giữ nội bộ.
+Chrome desktop/390 px xác nhận lối vào, email lỗi, bước OTP/thời gian chờ,
+mã sai rồi mã hợp lệ, form mật khẩu mới và lỗi ô bắt buộc. Browser chưa
+submit mật khẩu mới, thao tác này đã kiểm thử qua HTTP integration. Đã dọn
+đúng tài khoản/mã/token browser thử. Ảnh password-recovery-desktop.png và
+password-recovery-mobile.png ở thư mục visualization của phiên.
+
+OTP/token khôi phục theo định dạng cũ không còn dùng được, cần yêu cầu mã
+mới sau cập nhật. Refresh token cũ bị thu hồi khi reset, access JWT đã cấp
+vẫn theo TTL hiện có. SMTP MAIL_USER/MAIL_PASS còn giá trị mẫu nên chưa
+nghiệm thu hộp thư thật. Mobile dùng giả lập viewport. Build còn cảnh báo
+chunk chính vượt 500 kB. API local đã nạp bản sửa và migration mới. Thay đổi
+ở local, chưa commit/push/merge/deploy.
+
+## Mốc trước — Tạo tài khoản và xác thực email
+
+`/register` dùng RegisterPage thay màn giới thiệu, gồm họ tên, username,
+email, mật khẩu và nhập lại mật khẩu. Kiểm tra theo hợp đồng backend,
+hiện lỗi từng ô/trùng thông tin, khóa gửi trùng, hỗ trợ hiện mật khẩu.
+Thành công hiện email đã đăng ký, hướng dẫn xác thực, gửi lại email và
+link đăng nhập. Mất phản hồi chuyển sang hướng dẫn kiểm tra kết quả,
+không tự gửi lại đăng ký. Mật khẩu chỉ giữ trong state và được xóa sau
+thành công hoặc khi kết quả chưa rõ. Request bị hủy khi rời trang.
+
+`/verify-email?token=...` có nút xác nhận và trạng thái thành công/lỗi,
+gỡ token khỏi URL hiển thị sau khi nhận. Dùng API verify-email và resend
+hiện có. Backend xử lý unique constraint khi hai đăng ký trùng chạy đồng
+thời thành 409, giữ transaction tạo Account/User/UserProfile/verification.
+Luồng vẫn yêu cầu xác thực email trước đăng nhập.
+
+279 client tests, lint và build đạt. Registration integration chạy route
+Express thật và DB local, giữ thư xác thực trong process. Đã kiểm tra tạo
+hồ sơ mặc định, trùng email/username, validator, gửi lại/vô hiệu token cũ,
+xác thực và đăng nhập, token đã dùng, hai đăng ký đồng thời và dọn đúng
+hai tài khoản thử. Chrome xác nhận form trống, focus lỗi, lỗi username
+đã tồn tại từ API và bố cục desktop/390 px. Ảnh register-desktop.png và
+register-mobile.png ở thư mục visualization của phiên.
+
+SMTP local có giá trị mẫu trong cấu hình email, chưa xác minh gửi/nhận
+thư thật. CLIENT_URL trỏ frontend localhost:5173. Cần cấu hình SMTP thật
+để tài khoản người dùng xác thực qua hộp thư. Không có secret trong file
+này. Browser chưa thử đăng ký thành công với email thật. Build còn cảnh
+báo chunk chính vượt 500 kB. API local đã nạp lại bản sửa. Thay đổi local,
+chưa commit/push/merge/deploy.
+
+## Mốc trước — Menu hồ sơ và quản lý chặn
+
+`ProfileMenu` trên hồ sơ thành viên có Sao chép liên kết và Chặn người dùng.
+Menu hỗ trợ bàn phím, Escape và bấm bên ngoài. Sao chép dùng URL hồ sơ đầy đủ,
+có ô chọn liên kết thủ công nếu clipboard bị từ chối. `BlockDialog` dùng chung
+cho chặn/bỏ chặn, nêu ảnh hưởng tới quan hệ và lời mời, khóa nút khi xử lý.
+Sau chặn thành công, quay về Bạn bè với thông báo. Mục `/friends?tab=blocked`
+hiện avatar/tên, nút Bỏ chặn, tải thêm và trạng thái rỗng.
+
+friendsService và relationshipStore dùng chung việc kiểm tra trước khi ghi,
+đọc kết quả, chặn gửi trùng và giữ cờ thao tác chưa rõ kết quả theo tài khoản.
+Kiểm tra lại sau lỗi chỉ đọc trạng thái, rồi người dùng có thể thao tác tiếp.
+Bỏ chặn đọc lại quan hệ để xử lý trường hợp đối phương còn chặn mình.
+Backend hỗ trợ lọc danh sách chặn của mình theo `user_id` để xác minh đúng
+lệnh chặn, kể cả khi tài khoản đối phương ngừng hoạt động. DELETE bỏ chặn
+nhận `block_id` tùy chọn, kiểm tra trong khóa cặp để từ chối xác nhận cũ khi
+lệnh chặn đã được tạo lại. Các caller cũ vẫn gọi được các API hiện có.
+Danh sách chặn dùng thứ tự ổn định và Cache-Control private, no-store.
+
+Đã xác minh lint, 277 client tests và bốn bộ integration friends/user-profile/search/
+direct-conversation. Bao gồm chặn từ NONE/FRIENDS/REQUEST_SENT/REQUEST_RECEIVED,
+gỡ quan hệ và lời mời, chặn hai chiều, đối phương inactive, block ID cũ và
+quyền xem hồ sơ/bài/tìm kiếm/chat trực tiếp. Unit test mô phỏng mất phản hồi
+chặn, mất kết nối sau DELETE và xác minh lại qua danh sách chặn của mình.
+Chrome desktop và viewport 390/320 px đã thử menu, bàn phím/Escape/bấm ngoài,
+sao chép rồi dán đúng URL, chặn, thông báo, tải đủ 13 mục, bỏ chặn hai chiều,
+bỏ chặn đối phương inactive và trạng thái rỗng. Đã đăng xuất và dọn đúng
+14 tài khoản kiểm thử browser, quan hệ và các lệnh chặn tạm.
+
+Ảnh `profile-actions-menu.png`, `profile-block-confirm-mobile.png` và
+`blocked-users-desktop.png`/`blocked-users-mobile.png` nằm trong thư mục
+visualization của phiên. Mobile là giả lập viewport, chưa thử thiết bị thật
+hoặc cắt mạng thật trên browser. Production build đạt và có cảnh báo chunk
+chính vượt 500 kB. API local đã khởi động lại để nạp bản sửa. Thay đổi local,
+chưa commit/push/merge/deploy.
+
+## Mốc trước — Tab Bạn bè trên hồ sơ
+
+`ProfileFriends` trong `client/src/features/profile/` được tải khi chọn
+`?tab=friends` trên `/profile` hoặc `/users/:userId`. Thẻ có avatar/tên và
+link mở hồ sơ, xếp theo tên, tìm bằng nút Tìm hoặc Enter, tải 12 người mỗi
+trang rồi Xem thêm. Hồ sơ của mình có link Quản lý bạn bè về `/friends`.
+Người xem xuất hiện trong danh sách thành viên khác sẽ dẫn về `/profile`.
+Giữ điều hướng tab bằng phím mũi tên/Home/End và bố cục bốn tab trên mobile.
+
+Dùng lại friendsService và kiểm tra pagination chung. Request bị hủy khi
+đổi tìm kiếm hoặc rời tab, tải thêm loại trùng theo user ID. Lỗi tải có thể
+thử lại đúng trang. 403/404 khi tải thêm xóa cả danh sách và tổng cũ.
+Backend tiếp tục áp dụng PUBLIC/FRIENDS/PRIVATE cho danh sách, dùng
+`getBlockedUserIds` để lọc quan hệ chặn hai chiều với người xem trước
+search, tính tổng và phân trang ở cả sort name/recent. Hai API danh sách
+trả Cache-Control private, no-store.
+
+Đã xác minh 272 kiểm thử client, lint, production build, user-profile và
+friends integration với API/DB local. Integration bao gồm chủ hồ sơ, bạn bè,
+người lạ, ba mức riêng tư, tìm kiếm, phân trang và chặn hai chiều. Chrome
+desktop và viewport 390/320 px đã thử tìm tên/kết quả rỗng, danh sách chưa
+có bạn, mở hồ sơ, link Quản lý bạn bè, chuyển tab bằng bàn phím và tải thêm
+người thứ 13. Đổi quyền hồ sơ thử sang PRIVATE giữa hai trang đã xác nhận
+UI xóa danh sách cũ. Đã dọn đúng 15 tài khoản và 13 quan hệ kiểm thử browser.
+Ảnh `profile-friends-desktop.png` và `profile-friends-mobile.png` ở thư mục
+visualization của phiên. Mobile là giả lập viewport, chưa thử thiết bị thật.
+Lỗi mạng tải thêm chưa mô phỏng trên browser. API đã được khởi động lại
+local để nạp bản sửa. Thay đổi local, chưa commit/push/merge/deploy.
+
+## Mốc trước — Tab Ảnh trên hồ sơ
+
+`ProfileGallery` ở `client/src/features/profile/` tải bài qua API hồ sơ khi
+mở tab Ảnh trên `/profile` hoặc `/users/:userId`. Hiện ảnh theo thứ tự bài và
+thứ tự trong bài, bỏ video, loại ảnh lặp theo ID trong cùng bài. Ảnh hỏng vẫn
+có lối mở bài gốc. Nút Xem thêm tiếp tục qua các trang chỉ có chữ. Quyền ảnh
+trong tab theo bài trả về cho người xem. Mở lại tab hoặc bấm Làm mới ảnh sẽ
+đọc quyền hiện tại. Dùng lại hộp xem ảnh và quay về `?tab=photos` từ bài gốc.
+
+Chrome xác nhận bốn ảnh của hai bài trên desktop, mở ảnh, vào đúng bài gốc
+và quay lại đúng tab. Ở 390 px, lưới hai cột, hộp xem vừa khung và hồ sơ
+không có ảnh hiện trạng thái rỗng. Kiểm thử API với DB local xác nhận chủ bài,
+bạn bè, người lạ, lọc video và tải qua trang chỉ có chữ. URL ảnh không hợp lệ
+được kiểm tra ở unit test, chưa tạo ảnh hỏng để thử trực tiếp trên Chrome.
+270 kiểm thử client, lint và build đạt. Ảnh `profile-gallery.jpg` nằm trong
+thư mục visualization của phiên. Thay đổi ở local, chưa commit/push/merge/deploy.
+
+## Mốc trước — Xem ảnh đại diện và ảnh bìa
+
+`ProfilePhoto` ở `client/src/features/profile/` mở ảnh đã hiển thị trên `/profile`
+và `/users/:userId` trong hộp xem, giữ tỷ lệ ảnh. Nút Đóng, Escape và bấm nền
+đóng hộp. Khi đóng, focus trở về ảnh vừa chọn. Giữ ảnh/chữ thay thế khi ảnh lỗi
+hoặc thiếu, và giữ kiểm tra quyền xem ảnh bìa trên hồ sơ thành viên.
+
+Chrome xác nhận ảnh bìa của mình mở được và Escape trả focus, ảnh đại diện của
+thành viên mở và đóng ở 390 px, hồ sơ giới hạn không có nút xem ảnh bìa. Lint
+và build đạt local. Thay đổi ở workspace local, chưa commit/push/merge/deploy.
+
+## Mốc trước — Đăng bài từ Trang cá nhân
+
+Tab Bài viết của `/profile` dùng lại `PostComposer` cho chữ, ảnh và ba quyền
+xem. `draftStore` giữ nội dung, File và trạng thái gửi theo tài khoản trong RAM.
+Chuyển route không hủy thao tác đăng. Màn đang mở nhận bài đã xác nhận ở đầu
+danh sách, loại trùng theo ID và xóa nháp. Đăng xuất hủy yêu cầu phía trình duyệt
+và bỏ nháp. Nếu máy chủ có thể đã lưu nhưng chưa xác nhận, khóa gửi lại cho
+đến khi tải danh sách thành công và người dùng chọn xóa nháp hoặc cho gửi lại.
+Dùng API hiện có, không cần migration.
+
+Chrome desktop và viewport 390 px đã đăng bài chữ riêng tư từ hồ sơ. Đã xác
+nhận nháp/quyền xem giữ qua hai trang, bài hiện một lần ở đầu dòng bài, mở chi
+tiết và quay lại đúng hồ sơ. Hồ sơ người khác không có ô đăng. Hai bài thử đã
+được dọn theo ID, chủ bài và marker. Kiểm thử feed/user-profile với DB local xác
+nhận ảnh và ba quyền theo chủ bài, bạn bè và người lạ. Chrome automation thiếu
+quyền chọn tệp local nên chưa xác nhận trực tiếp thao tác đính kèm trong browser.
+269 kiểm thử client, lint và build đạt. Đã bật lại API/Vite với PostgreSQL local
+hiện có. Thay đổi ở workspace local, chưa commit/push/merge/deploy.
+
+## Mốc trước — Làm mới Trang cá nhân
+
+`/profile` và `/users/:userId` dùng chung bố cục ảnh bìa, ảnh đại diện, tên
+và nút thao tác. Tab Bài viết đặt Giới thiệu cạnh dòng bài trên desktop và
+xếp một cột trên mobile. Tab Giới thiệu hiện thông tin chi tiết theo quyền xem.
+`ProfileSections` hỗ trợ đổi tab bằng phím mũi tên, Home và End. Các luồng
+chỉnh sửa, đổi ảnh, kết bạn, nhắn tin và quyền xem dùng service hiện có.
+Hồ sơ giới hạn dùng nền bìa chung, không dựng ảnh bìa hay chi tiết bị ẩn.
+
+Chrome tại 1440, 390 và 320 px xác nhận bố cục, đổi tab bằng bàn phím,
+mở/hủy chỉnh sửa hồ sơ, mở/hủy đổi ảnh bìa và mở/hủy sửa thông tin thêm.
+Đã kiểm tra hồ sơ mẫu giới hạn không có ảnh bìa hoặc chi tiết riêng trong DOM
+và vẫn có khu vực Bài viết. Chưa gửi thay đổi ảnh/hồ sơ hay yêu cầu kết bạn
+trong lượt kiểm tra giao diện này. 266 kiểm thử client, lint và build đạt.
+Ảnh `profile-desktop.jpg` và `profile-mobile.jpg` nằm trong thư mục visualization
+của phiên. Thay đổi local trên `codex/dating-distance`, chưa commit/push/merge/deploy.
+
+## Mốc trước — Làm mới giao diện Bảng tin
+
+Nền và màu chữ của mục điều hướng chuyển trong 150 ms khi hover hoặc dùng Tab.
+Icon Thích nảy trong 240 ms sau khi máy chủ xác nhận một lượt Thích từ nút bấm.
+Trạng thái và số đếm dùng phản hồi máy chủ. Hiệu ứng tôn trọng tùy chọn giảm
+chuyển động. Thay đổi nằm trong `client/src/App.css` và `client/src/features/feed/`.
+Chrome xác nhận nền chuyển màu khi dùng Tab và icon nảy khi lượt thích tăng từ
+1 lên 2. Đã bỏ lượt thử trên bài của tài khoản mẫu và xác nhận số đếm về 1.
+266 kiểm thử client, lint và build đạt. Với tab Vite mở từ trước, tải lại trang
+để khởi tạo lại feed store. Bản sửa ở local, chưa commit/push/merge/deploy.
+
+Thanh điều hướng chung ở desktop mở từ 80 lên 220 px khi rê chuột vào
+hoặc dùng Tab tới một mục. Nhãn trượt ra cạnh icon. Cột nội dung giữ vị trí
+và thanh tự thu lại khi rời chuột/focus. Mobile giữ thanh icon dưới. Thay đổi
+nằm trong `client/src/App.css` và dùng quy tắc giảm chuyển động chung.
+Chrome tại `/feed` xác nhận mở/thu bằng chuột, mở bằng Tab, vị trí cột bài
+giữ nguyên ở 1440 px và thanh dưới không tràn ngang ở 390 px. Build đạt.
+Ảnh `feed-sidebar-hover.jpg` trong thư mục visualization của phiên.
+
+`/feed` có khung viết gọn, mở tại chỗ khi focus hoặc có nội dung/ảnh nháp.
+Quyền xem, số ký tự, ảnh xem trước và nút Đăng bài hiện trong khung mở.
+Desktop có cột bài rộng tối đa 700 px và thẻ lối tắt Trang cá nhân/Bạn bè.
+Mobile dùng một cột. Màn tải lần đầu có khung giữ chỗ, màn rỗng có nút Viết
+bài đầu tiên và lỗi có nút thử lại cạnh thông báo.
+
+`PostCard` dùng chung ở Bảng tin, Hồ sơ và Chi tiết bài viết, tăng cỡ chữ
+tác giả/thời gian, hiện quyền xem cạnh thời gian và gom số đếm vào hàng
+Thích/Bình luận. Một ảnh hiển thị trọn trong giới hạn chiều cao. Bài có hơn
+bốn ảnh/video có lối mở chi tiết để xem hết. Phạm vi tại `client/src/features/feed/`,
+dùng API, thứ tự và quyền xem hiện có, không cần migration.
+
+Chrome viewport 1440, 390 và 320 px xác nhận bố cục không cuộn ngang, khung
+đăng mở khi nhập, giữ nháp khi sang chi tiết rồi quay lại, mở bình luận, vào
+chi tiết và hiển thị bài ở Hồ sơ. Đã kiểm tra một bài hai ảnh và trả viewport
+về mặc định trên tab `/feed`. Ảnh kiểm tra `feed-desktop.jpg` và `feed-mobile.jpg`
+nằm trong thư mục visualization của phiên. Chưa kiểm tra trên điện thoại thật,
+hoặc trực tiếp trong browser các ca rỗng/lỗi và lối xem hơn bốn ảnh. Chrome
+automation thiếu quyền mở file local nên chưa kiểm tra chọn/gỡ ảnh bằng browser.
+
+266 kiểm thử client, lint, build và `test:feed:integration` qua Vite/DB local
+đạt. Integration kiểm tra bài chữ/ảnh, quyền xem, phân trang, Thích, sửa/xóa
+và dọn dữ liệu kiểm thử. Workspace local trên `codex/dating-distance`, chưa
+commit/push/merge/deploy.
+
+## Mốc trước — Nghiệm thu Hẹn hò từ Khám phá đến Tin nhắn
+
+Chrome desktop xác nhận hồ sơ ở khoảng 56 km bị loại với bán kính 50 km
+và đứng đầu khi tăng lên 60 km vì phù hợp hai chiều. Gửi Thích nổi bật đổi
+bộ đếm từ 1/1 sang 0/1, hiện giờ cấp lượt mới và vẫn cho Bỏ qua. Thích thường
+còn khả dụng. Bên nhận Thích lại, mở đúng chat mới và gửi được tin thử.
+Ở viewport 390×844, xác nhận nhãn Thích nổi bật, hộp xác nhận hủy và trạng
+thái chỉ đọc sau hủy. Hai bên đều mất tương hợp, giữ lịch sử và ẩn ô gửi.
+
+Nghiệm thu phát hiện API đồng bộ tin mới trả 403 khi người tham gia mở
+hội thoại đã hủy. Đã cho phép đồng bộ lịch sử theo quyền đọc hiện có và
+sửa nội dung bảng thông tin hội thoại để phản ánh trạng thái chỉ đọc.
+Kiểm tra lại trên cả hai phiên xác nhận cảnh báo biến mất. Kiểm thử API
+xác nhận đồng bộ theo con trỏ thành công, gửi tin/tệp, gọi và gửi qua
+socket vẫn bị chặn. Hồi quy Dating/Realtime, 266 kiểm thử client, lint
+và build đạt. Không cần migration.
+
+Đã dọn cả bốn tài khoản và dữ liệu nghiệm thu. Các số đếm trước/sau trùng
+khớp, gồm 22 account, 20 hồ sơ Hẹn hò, 27 lượt vuốt, 10 tương hợp, 16
+hội thoại và 30 tin nhắn. Ảnh `dating-quota-desktop.jpg` và
+`dating-read-only-mobile.jpg` nằm trong thư mục visualization của phiên.
+Mobile được kiểm tra qua viewport Chrome. Thay đổi ở workspace local,
+chưa commit/push/merge/deploy.
+
+## Mốc trước — Hạn mức Thích nổi bật
+
+Khám phá hiển thị số lượt còn lại. Khi hết lượt, nút Thích nổi bật bị vô hiệu
+hóa và giao diện hiển thị giờ cấp lượt mới. Thích thường và Bỏ qua vẫn dùng
+được. Giao diện làm mới hạn mức sau giờ cấp lượt, khi quay lại cửa sổ hoặc khi
+máy chủ báo lượt vừa được dùng ở một phiên khác.
+
+Backend tính các lượt SUPER đã lưu trong ngày theo UTC+7, dùng khóa theo người
+gửi hiện có và kiểm tra hạn mức trong cùng transaction với lần gửi mới.
+Gửi lại cùng thao tác đọc kết quả cũ. Hai yêu cầu cho hai hồ sơ khác nhau chỉ
+tạo một lượt. Hết lượt trả HTTP 429 và thời điểm cấp lượt tiếp theo. API gợi ý
+trả hạn mức của người xem trong metadata. Không cần migration.
+
+Integration dating/direct, 266 kiểm thử client, lint và build đạt local.
+Kiểm thử dùng hai phiên đăng nhập, chuyển thời gian bản ghi thử qua đúng mốc
+00:00 và xác nhận Thích thường/Bỏ qua khi hết lượt. Chrome xác nhận trạng thái
+còn 1/1 lượt và các nút hoạt động qua Vite :5173 trỏ đến backend kiểm thử
+:3001. Trạng thái hết lượt đã kiểm thử qua API, chưa thao tác gửi trong Chrome.
+Thay đổi hiện có trong working tree trên `codex/dating-distance`, chưa
+commit/push/merge/deploy.
+
+## Mốc trước — Gợi ý Hẹn hò theo tiêu chí hai chiều
+
+Khám phá áp dụng bộ lọc và điều kiện loại trừ của người xem trước. Trong các
+hồ sơ còn lại, những người có tiêu chí tuổi, giới tính và bán kính đã bật phù
+hợp với người xem được ưu tiên. Hồ sơ chỉ phù hợp một chiều hoặc thiếu dữ
+liệu để đối chiếu vẫn có thể xuất hiện. Bán kính dùng khoảng cách ước tính
+chưa làm tròn. API chỉ dùng tiêu chí của người kia để sắp thứ tự nội bộ.
+
+`server/modules/dating/services/match.service.js` ưu tiên nhóm hai chiều
+trong PostgreSQL trước khi lấy mẫu tối đa 5 lần số gợi ý yêu cầu. Trong mẫu,
+mỗi nhóm vẫn xếp theo số bạn chung, với thứ tự ngẫu nhiên khi bằng nhau.
+Tính năng dùng các trường hiện có, không cần migration.
+
+`client/scripts/datingIntegration.cjs` xác nhận tuổi, giới tính, bán kính,
+thứ tự theo bạn chung, trường hợp thiếu cấu hình hoặc khu vực và tính riêng
+tư của tiêu chí. Integration dating/direct, 266 kiểm thử client, lint và
+build đều đạt local. Phạm vi nghiệm thu của mốc này là API và hồi quy.
+Thay đổi hiện có trong working tree trên `codex/dating-distance`, chưa
+commit/push/merge/deploy.
+
+## Mốc trước — Lọc khoảng cách Hẹn hò
 
 Hồ sơ Hẹn hò có khu vực tùy chọn. Mục **Bạn muốn gặp ai?** có công tắc
 lọc bán kính mặc định tắt và bán kính từ 1 đến 500 km. Khi bật, Khám phá lọc
@@ -526,7 +1691,110 @@ Chưa có screenshot mới. Chi tiết `client/docs/FRONTEND_MESSAGE_ATTACHMENTS
 
 ## 2. Chức năng đã hoàn thành (Done)
 
+- **Nghiệm thu Lưu bài viết (2026-11-09).** Hai QA/23 bài, điều hướng và
+  reload,10→20→23,bỏ lưu,PRIVATE/xóa/unfriend/block,đổi user và API ngắt/
+  GET xác nhận/retry, desktop/390/320 đạt. Sửa offset sau thu quyền/cursor
+  sau refresh lỗi.375 tests/lint/build và ba integrations đạt; QA dọn,
+  26 counts/hashes khớp sau mọi suite; chỉ local.
+
+- **Nghiệm thu Thông báo realtime (2026-11-09).** Hai QA/nhiều tab, badge/
+  list/đọc một-tất cả/đích bài-bạn bè-hồ sơ-chat, reload và API ngắt/reconnect,
+  desktop/390/320 đạt. Sửa MESSAGE/read_all/vị trí đọc/initial loading.
+  372 tests/lint/build và integrations đạt; QA dọn, 26 số đếm/hash khớp.
+
+- **Nghiệm thu UI ảnh và Chia sẻ (2026-11-09).** Đủ điểm mở/ảnh ngoài preview,
+  gallery/quay lại/retry, copy/paging/search/note/DIRECT/GROUP/PRIVATE/mở bài
+  từ chat, desktop/390/320. Sửa avatar/focus/scroll/portal, 368 tests/lint/build
+  và hai integrations đạt. DB bốn TEXT, QA dọn/24 hashes khớp; chỉ local.
+
+- **Realtime cảm xúc bài viết (2026-11-09).** Card/danh sách đang mở tự đồng
+  bộ thêm/đổi/gỡ, giữ lựa chọn đúng từng user/nhiều tab. Reconnect, race,
+  unfriend/block/visibility/delete và rollback được kiểm tra. 368 client/
+  15 backend tests, lint/build, integrations và UI desktop/390/320 đạt;
+  QA dọn, 24 số đếm/hash khớp. Chi tiết/giới hạn ở mốc hiện tại; chỉ local.
+
+- **Nghiệm thu Hẹn hò qua UI (2026-11-09).** Hai tài khoản đi trọn hồ sơ/ảnh/
+  bộ lọc/ẩn hiện/LEFT/RIGHT/SUPER/quota/likes/match/chat/reload/unmatch giữ lịch
+  sử và khóa gửi hai phía. DB đúng, QA dọn và 24 số đếm/hash khớp. Không sửa
+  source Hẹn hò; còn điện thoại thật/mạng lỗi UI.
+
+- **Danh sách người bày tỏ cảm xúc (2026-11-09).** Dialog/sheet dùng chung,
+  Tất cả/6 tab/counts, avatar/tên/link hồ sơ, tải thêm/làm mới, lỗi/mất quyền
+  và keyboard/focus. 352 tests, lint/build và integration thật đạt; Chrome
+  4 entry point, 20→26, đủ bộ lọc, desktop/390/320, mất/khôi phục quyền đạt.
+  QA dọn, 16 số đếm/hash khớp. Chưa thiết bị thật; realtime bổ sung ở mốc mới.
+
+- **Bộ chọn cảm xúc bài viết (2026-11-09).** UI đủ 6 loại trên PostCard dùng
+  chung, thêm/đổi/gỡ, tổng/icon, menu và bàn phím; khóa/GET khi chưa rõ kết quả.
+  340 tests, lint/build, feed/saved integration đạt. Chrome đổi đủ 6 loại/gỡ/
+  LIKE/reload trên QA và kiểm tra desktop/390/320; fixture dọn, 15 hash khớp.
+  Chưa chạm giữ điện thoại thật hoặc ngắt mạng browser; thay đổi chỉ local.
+
+- **Giao diện Hẹn hò theo hướng Facebook Dating (2026-11-07).** Sidebar,
+  thẻ ảnh/nút tròn, lưới lượt thích/dialog, danh sách tương hợp, tách Hồ sơ/
+  Bộ lọc và xem trước. 328 tests, lint/build, dating integration đạt; Chrome
+  desktop/390/320 đã kiểm tra. Có backup và bộ rollback được dry-run.
+
+- **Dữ liệu thử Hẹn hò (2026-11-07).** Đã seed 12 tài khoản, 24 ảnh local,
+  3 lượt thích đến Nam. HTTP xác nhận đúng bộ lọc/ảnh, Chrome xác nhận Khám
+  phá/chuyển ảnh/Đã thích bạn. Chạy lại seed thêm 0; dữ liệu mẫu được giữ.
+
+- **Khung xem ảnh bài viết (2026-11-07, code/API/file đã kiểm thử).** Dùng
+  chung trên các entry point, chọn đúng ảnh, bộ đếm/thumbnail/navigation,
+  keyboard/swipe handlers, retry và kiểm tra lại quyền. 328 tests, lint/build
+  và photos integration đạt. Browser tắt; chưa nghiệm thu trực quan/điện thoại.
+
+- **Chia sẻ bài viết (2026-11-07, code/API/DB đã kiểm thử).** Copy link,
+  gửi note+URL qua DIRECT/GROUP và mở bài theo quyền người nhận. Pending/key
+  giữ trong phiên, lookup trước retry. 317 tests, lint/build và share integration
+  đạt. Browser lượt này bị tắt, chưa nghiệm thu UI chia sẻ.
+
+- **Giao diện Gần thống nhất (2026-11-07):** theme giấy ấm/xanh rừng/đất nung,
+  Lucide, Tổng quan theo phiên thật, Bảng tin và shell/search responsive;
+  PageLoading dùng chung, auth/profile/settings/inbox đồng bộ điểm nhấn.
+  306 tests, lint/build và browser smoke desktop/tablet/mobile đạt. Chi tiết phạm
+  vi kiểm tra/giới hạn ở mốc hiện tại; local, chưa commit/push/merge/deploy.
+
 Các mục dưới đây đã được kiểm tra trong quá trình phát triển frontend local:
+
+- **Lưu bài viết (2026-11-07, code/API/DB đã kiểm thử).** Nút lưu dùng chung,
+  trang `/saved`, đồng bộ cờ lưu và kiểm tra sau lỗi. PUT/DELETE idempotent,
+  xử lý duplicate legacy và quyền xem. 306 client tests, lint/build và
+  saved/feed integration đạt. Browser chờ bật quyền local.
+
+- **Thông báo tức thời (2026-11-07, code/API/socket đã kiểm thử).** Dùng
+  chung realtime Tin nhắn, badge tự đồng bộ, nút tải cập nhật và read giữa
+  phiên. 297 client tests, lint/build, notification-realtime/notifications/
+  message-realtime integration đạt. UI đã bổ sung nghiệm thu ở mốc 2026-11-09.
+
+- **Cài đặt riêng tư và thông báo (2026-11-07, code/API đã kiểm thử).**
+  Ba mức riêng tư, năm nhóm thông báo, chỉ lưu thay đổi và đọc lại sau
+  phản hồi chưa rõ. 291 client tests và ba integration liên quan đạt.
+  Browser tiếp tục chờ bật quyền điều khiển local.
+
+- **Cài đặt tài khoản (2026-11-07, code/API đã kiểm thử).** Đổi mật khẩu,
+  thu hồi refresh token, quản lý các phiên khác. 284 client tests, lint/build
+  và settings/refresh integration đạt. Browser chờ bật quyền local.
+
+- **Quên mật khẩu qua OTP (2026-11-07).** Luồng email/OTP/mật khẩu mới,
+  giới hạn gửi/thử, token có mục đích riêng, transaction dùng một lần và
+  thu hồi refresh token. 282 client tests, lint/build, recovery/registration
+  integration đạt. Chrome desktop/mobile viewport kiểm tra tới form mật khẩu.
+
+- **Tạo tài khoản và xác thực email (2026-11-07).** Form/API đăng ký,
+  xử lý trùng/mất phản hồi, gửi lại và xác thực email. 279 client tests,
+  lint/build và registration integration đạt. Chrome thử validation,
+  duplicate username và mobile. SMTP thật còn chờ cấu hình.
+
+- **Menu hồ sơ và quản lý chặn (2026-11-07).** Sao chép liên kết, xác nhận
+  chặn, mục Đã chặn và bỏ chặn có phân trang. Khôi phục trạng thái sau lỗi,
+  xử lý chặn ngược/inactive và từ chối block ID cũ. 277 client tests, bốn bộ
+  integration và browser desktop/mobile viewport đạt. Giới hạn ở mốc hiện tại.
+
+- **Tab Bạn bè trên hồ sơ (2026-11-07).** Thẻ avatar/tên, tìm theo tên, tải
+  thêm, mở hồ sơ và link quản lý riêng cho chủ hồ sơ. API kiểm tra quyền và
+  lọc chặn hai chiều trước count/pagination. 272 client tests, lint/build,
+  user-profile/friends integration và browser desktop/mobile viewport đạt.
 
 - **Thu hồi tin nhắn (2026-11-06).** Menu/confirm TEXT/ảnh/PDF, sender-only,
   active/current membership, realtime và catch-up mọi trang cũ, ẩn tệp/Đã xem,
@@ -543,7 +1811,8 @@ Các mục dưới đây đã được kiểm tra trong quá trình phát triể
 - **Thanh điều hướng chỉ có icon thống nhất (2026-11-05).** AppLayout dùng chung
   rail 80px/tooltip/active cho desktop và thanh icon dưới trên mobile; không còn
   CSS sidebar riêng cho Tin nhắn. Browser chuyển trang/kích thước và lint/build
-  pass; giữ màn hình chat mobile toàn chiều cao.
+  pass; giữ màn hình chat mobile toàn chiều cao. Bản 2026-11-06 thay tooltip
+  desktop bằng thanh mở rộng khi rê chuột hoặc dùng Tab, kiểm tra tại `/feed`.
 
 - **Giao diện Tin nhắn theo hướng Instagram Direct (2026-11-05).** Desktop có
   rail/inbox/chat song song, mobile chuyển riêng danh sách/chat; tìm tên/lọc chưa
@@ -687,9 +1956,57 @@ của các module khác hoặc triển khai đầy đủ giao diện cho chúng.
 
 ## 3. Trạng thái hiện tại
 
-**Hiện tại — thu hồi tin nhắn.** Đã triển khai và nghiệm thu API/UI trên nhánh
-local codex/message-recall. Xem mốc hiện tại và docs recall. **Task kế tiếp ưu tiên
-Hẹn hò**, lên plan để người dùng duyệt. Các đoạn sau là lịch sử mốc trước.
+**Hiện tại — Lưu bài viết đã nghiệm thu/sửa lỗi (2026-11-09).**
+375 tests, lint/build, saved/feed/reactions realtime đạt. UI hai user/23 bài,
+đủ điều hướng/phân trang/quyền/đổi tài khoản/API ngắt/desktop/390/320; hai lỗi
+phân trang đã sửa/thử lại. QA dọn,26 hashes khớp. API/Vite đang chạy; giới
+hạn cảm ứng thật/screen reader/mất response sau commit ở mốc trên. Task tiếp
+đề xuất nghiệm thu Cài đặt, chưa duyệt; chưa commit/push/merge/deploy.
+
+**Mốc trước — Thông báo realtime đã nghiệm thu/sửa lỗi (2026-11-09).**
+372 tests, lint/build và ba integration đạt. UI hai user/nhiều tab, API
+gián đoạn/reconnect, desktop/390/320; QA An32/Bình1 đã dọn, 26 hashes khớp.
+API/Vite hoạt động; giới hạn thiết bị thật/mất response lúc ghi ở mốc trên.
+Task tiếp chưa duyệt, chưa commit/push/merge/deploy.
+
+**Mốc trước — nghiệm thu ảnh và Chia sẻ đã đạt (2026-11-09).**
+Đã sửa các lỗi UI avatar/focus/scroll và kiểm thử lại. 368 tests, lint/build,
+photos/share integrations đạt; UI desktop/390/320, DB 4 tin và QA/24 hashes
+khớp baseline. Giới hạn ở mốc trên. Task tiếp chưa được duyệt, chưa push/merge.
+
+**Mốc trước — realtime cảm xúc và nghiệm thu Hẹn hò đã đạt (2026-11-09).**
+368 client/15 backend tests, lint/build, HTTP/socket/DB integrations và UI
+hai user/nhiều tab, desktop/390/320 đạt. QA dọn/24 hashes khớp; API/Vite
+đang chạy. Giới hạn thiết bị thật/mạng UI/multi-node ở mốc trên; chưa push/merge.
+
+**Mốc trước — danh sách người bày tỏ cảm xúc đã triển khai/kiểm thử (2026-11-09).**
+4 entry point, đủ tab và phân trang, keyboard/focus, desktop/mobile và mất/
+khôi phục quyền qua UI đạt. 352 tests, lint/build và integration thật đạt;
+16 số đếm/hash dữ liệu cũ khớp sau dọn QA. Giới hạn ở mốc trên; chưa push/merge.
+
+**Mốc trước — bộ chọn 6 cảm xúc bài viết đã triển khai và kiểm thử (2026-11-09).**
+UI dùng chung, thêm/đổi/gỡ, khóa/GET đối chiếu; 340 tests, lint/build và feed/saved
+integration đạt. Chrome đủ 6 loại trên QA, desktop/390/320 đạt, dữ liệu cũ khớp
+15 hash sau cleanup. Chưa điện thoại thật/mạng lỗi browser. Chi tiết ở mốc trên.
+Backend race reaction và API/DB feed/comments/saved/share đã xác minh ở mốc trước.
+Thay đổi chỉ local, chưa commit/push/merge/deploy.
+
+**Mốc trước — giao diện Hẹn hò mới sẵn sàng để thử.** Đã đổi bố cục theo kế
+hoạch người dùng duyệt, kiểm tra desktop/mobile giả lập và các checks ở mốc
+hiện tại. Có rollback riêng 4 file UI, dữ liệu mẫu/lịch sử Nam giữ nguyên.
+Thay đổi local, chưa commit/push/merge/deploy.
+
+**Mốc trước — dữ liệu mẫu Hẹn hò sẵn sàng để thử.** Đã giữ 12 tài khoản mới,
+24 ảnh và 3 lượt thích đến Nam trong DB local. Khám phá có gợi ý và tab Chrome
+đang mở đúng tài khoản Nam. Chạy lại seed không tạo trùng. Chưa thao tác thích
+lại/tạo match/gửi tin trong lượt này. Chi tiết ở mốc hiện tại phía trên.
+
+**Mốc trước — thiết kế giao diện Gần thống nhất.** Đã hoàn tất thay đổi frontend
+và kiểm tra trong phạm vi mốc UI phía trên. Bảng tin, Saved, search và inbox vẫn
+dùng backend/service/store hiện có. 306 tests, lint/build, HTTP health và browser
+smoke đạt; cần tiếp tục nghiệm thu mutation/realtime/mạng lỗi và thiết bị thật.
+Thay đổi local, chưa commit/push/merge/deploy; ml/CSV giữ nguyên.
+Các đoạn tiếp theo là lịch sử mốc trước.
 
 **Mốc trước — hộp thư.** Nhánh `codex/frontend-message-inbox` kế thừa `9be14db`.
 React hiển thị `/messages` và `/messages/:conversationId` qua route bảo vệ,
@@ -1018,6 +2335,22 @@ Logout → xác nhận account/sid cookie → thu hồi row hiện tại → com
 
 | Kiểm tra | Kết quả |
 | --- | --- |
+| UI Lưu bài viết2026-11-09 |375/375 tests,lint/build,saved/feed/reactions realtime đạt. UI hai QA/23 bài,feed-profile-detail-menu-Saved/reload,10→20→23,bỏ lưu/quyền/đổi user/API ngắt/GET xác nhận/retry,desktop/390/320. Sửa offset sau thu quyền/cursor sau refresh lỗi. QA dọn,26 counts/hashes khớp sau mọi suite; main508.41 kB. Chưa cảm ứng thật/screen reader/mất response sau commit UI; cờ lưu tab khác cần refresh |
+| UI Thông báo realtime 2026-11-09 | 372/372 tests, lint/build, notifications HTTP/realtime và reactions realtime đạt. UI hai user/nhiều tab, badge26→30/đọc một-tất cả/31 mục/đích đúng/PRIVATE/reload/API ngắt-reconnect, desktop/390/320 đạt. Sửa MESSAGE/read_all/anchor/loading. DB An32/Bình1 unread0, QA dọn/26 counts-hashes khớp sau mọi suite. Main508.30 kB; còn thiết bị thật/screen reader/badge99+/gián đoạn lúc ghi UI |
+| UI ảnh và Chia sẻ 2026-11-09 | 368/368 tests, lint/build và photos/share integration đạt. UI IAB/Edge đủ card entry +gallery, chọn ảnh/counter/thumbnail/retry, clipboard,17 chat/DIRECT/GROUP/PRIVATE, desktop/390/320. Sửa avatar38×38, focus wrap/return/scroll/portal. DB4 TEXT/0 PostShare, hai lượt QA dọn/24 số đếm/hash khớp. Main507.44 kB; còn cảm ứng thật/clipboard từ chối/mạng lỗi UI/screen reader |
+| Realtime cảm xúc 2026-11-09 | 368/368 client, 6 watch + 9 message/auth/media backend tests, lint/build đạt. Realtime HTTP/socket/DB thật: 6 loại, nhiều user/tab, list nhiều trang/filter, reconnect, quyền và rollback đạt. Feed/saved/reactionPeople/notification hồi quy đạt. UI IAB/Edge desktop/390/320, tổng 0 giữ dialog, own choice đúng; QA dọn và 24 số đếm/hash khớp sau mọi suite. Main chunk 507.38 kB cảnh báo; chưa touch thật/ngắt mạng UI/multi-node |
+| Nghiệm thu Hẹn hò 2026-11-09 | UI hai QA tạo hồ sơ/4 ảnh/ảnh chính/preview/filter/ẩn-hiện, LEFT/RIGHT/SUPER/quota/likes/match/chat/reload/unmatch giữ lịch sử/khóa gửi hai phía đạt. DB 4 swipe/1 inactive match/2 TEXT; QA/file/credential dọn, 24 số đếm/hash khớp. Desktop/hẹp/390/320; chưa cảm ứng thật/mạng lỗi UI, không sửa source/chạy lại suite cũ |
+| Danh sách người thả cảm xúc 2026-11-09 | 352/352 tests, lint/build, reactionPeople integration HTTP/DB đạt. Chrome 4 entry point, 20→26, 6 tab gồm rỗng, mở hồ sơ, keyboard/focus/đóng, desktop/390/320, PRIVATE→PUBLIC khi modal mở đạt. QA dọn, 16 số đếm/hash khớp; viewport reset. Build cảnh báo main 503.29 kB; chưa điện thoại thật/mạng lỗi UI/realtime |
+| Bộ chọn 6 cảm xúc 2026-11-09 | 340/340 unit tests, lint/build, feed/saved integration đạt. Chrome đổi đủ 6/gỡ/LIKE/reload, End/Escape/focus/click ngoài, desktop/390/320. Sửa lấn scrollbar 320; viewport reset, QA dọn cả notification/log, 15 số đếm/hash khớp baseline. Chưa touch thật/ngắt mạng browser |
+| Khôi phục đăng nhập local 2026-11-07 | Trước: Vite/API ECONNREFUSED, DB healthy. Sau: 2 origin /login 200, health OK; QA login → account/me → logout pass, fixture dọn và account/user vẫn 36/34. Node API/Vite còn chạy; không sửa source hoặc DB gốc |
+| Tiếp tục nghiệm thu Hẹn hò 2026-11-07 | UI Chrome/Edge: đăng nhập, tạo 2 hồ sơ/4 ảnh, đổi ảnh chính An và lưu bộ lọc Bình; DB xác nhận. CUA lại tự dừng vì URL không chắc khi đổi cửa sổ; chưa thích/match/chat/hủy. Đã dọn đủ fixture/files/credentials, 12 số đếm và hash Nam khớp baseline; không sửa source/chạy suite mới |
+| Bắt đầu nghiệm thu trọn luồng Hẹn hò 2026-11-07 | Chưa hoàn tất: Computer Use tự dừng vì không xác minh URL Chrome. Đã dọn 4 fixture, toàn bộ 12 số đếm và hash Nam khớp baseline; chưa có xác nhận mutation UI, không chạy suite mới |
+| Giao diện Hẹn hò 2026-11-07 | 328/328 client tests, lint/build, dating integration đạt. Chrome native desktop + DevTools 390×844/320×740: ảnh/nút, likes grid/dialog, filter/profile preview/matches hiển thị. Desktop đã khôi phục; Nam vẫn 9 lượt vuốt và bộ lọc cũ. Rollback dry-run đạt; chưa Apply, chưa mutation UI/thiết bị thật |
+| Seed Hẹn hò 2026-11-07 | Node syntax pass; HTTP thật qua Vite/API/DB: 12 gợi ý đúng tiêu chí Nam, 3 likes đến, 24 JPEG 200; chạy lại thêm 0. Chrome thấy hồ sơ/ảnh, carousel 1/2–2/2–1/2 và 3 incoming cards. Không thử match/gửi tin, không chạy lại suite ứng dụng |
+| Trình xem ảnh bài viết 2026-11-07 | 328/328 tests, lint/build và photos integration đạt; hai user/ảnh/file fixture đã dọn. Browser inventory disabled; layout, focus/scroll, gesture thực chưa nghiệm thu |
+| Chia sẻ bài viết 2026-11-07 | 317/317 client tests, lint/build và share integration đạt; ba user/17 conversation fixture đã dọn. Browser inventory báo disabled, clipboard/dialog desktop/mobile chưa nghiệm thu |
+| Redesign Gần 2026-11-07 | 306/306 client tests, lint/build/diff check đạt; frontend 200/API health OK. Browser 1440/1024/390/320 theo màn đại diện, CTA/search thật/nháp qua Saved/keyboard rail/login validation đạt. Viewport reset; ảnh gan-home-desktop.png, gan-feed-mobile.png. Chưa chạy mutation/upload/mạng lỗi/đa phiên hoặc điện thoại thật trong task UI |
+| Lưu bài viết 2026-11-07 | 306/306 client tests, lint/build, saved integration và feed regression đạt; fixture riêng đã dọn. Browser inventory báo local browser use disabled, chưa nghiệm thu desktop/mobile |
 | `npm.cmd test` trong client | **249/249 pass:** 5 group management mới, 5 typing, 4 read status, 5 group creation, 6 media, 8 direct-open, 10 realtime, 9 message-send; 4 inbox, 7 search; 8 notifications; 3 profile-posts + 3 post-detail; 7 transport, 23 auth, 22 feed/media/draft, 19 comments/feed races, 11 comment actions, 13 post actions, 15 profile/session sync, 12 profile-media/session/author, 15 profile-details, 18 friends, 17 user profile |
 | `npm.cmd run test:media:integration` 2026-11-05 | Pass API/DB/WebSocket thật, quyền tải/legacy/clear/recall/GROUP removal, concurrent dedup, conflict, PDF/retry, rollback cleanup |
 | `npm.cmd run test:groups:integration` 2026-11-05 | Pass concurrent create, key scoping/conflict, active/block, lost-response, roles, TEXT/media ba user, outsider, rollback |
@@ -1092,7 +2425,11 @@ nội dung/quyền/media/LIKE/comments của hai bài có sẵn.
   Friends backend `3738335`, frontend `6c6dda4`; user-profile backend `5dd8274`,
   frontend là commit `feat(frontend): view member profiles and manage relationships`.
   **Chưa push và chưa merge vào main.** Chưa kiểm tra remote mới trong lượt này.
-- Task hiện tại triển khai thu hồi tin nhắn backend/frontend và tests/docs, sửa cleanup notification script DIRECT; không migration/dependency. Mốc trước nghiệm thu UI Tin nhắn và sửa cleanup notification ở bảy script integration. Mốc trước thống nhất icon navigation trên mọi trang AppLayout. Mốc trước thiết kế inbox/chat theo hướng Instagram Direct. Mốc trước thêm đổi tên/rời nhóm, chuyển ADMIN cuối và thu hồi room legacy.
+- Task hiện tại thêm trình xem ảnh bài viết qua trigger/viewer/store riêng,
+  dùng chung với tab Ảnh hồ sơ và tests/docs. Không backend/migration/dependency
+  hoặc commit mới. Mốc local trước là Chia sẻ và redesign Gần (Lucide/lockfile),
+  Lưu bài viết, Thông báo realtime, Cài đặt, auth, hồ sơ và thu hồi tin
+  nhắn; xem lịch sử phía trên. Giữ nguyên mọi thay đổi cũ và phần AI ml/CSV riêng.
   Task Đang nhập trước đã có lease/TTL.
   Task Đã xem trước có unique receipts và migration 14 đã áp dụng local.
   Tạo nhóm trước đó có mã tạo chống trùng và migration 13.
@@ -1110,8 +2447,15 @@ nội dung/quyền/media/LIKE/comments của hai bài có sẵn.
 ### Phần còn thiếu và giới hạn
 
 - Chưa có UI moderation comment của người khác cho chủ bài/ADMIN, lịch sử sửa hoặc
-  khôi phục comment/bài đã xóa. Chia sẻ bài chỉ hiển thị số đếm; chưa lưu bài,
-  upload video, sắp xếp lại media, reaction khác LIKE hoặc realtime feed/comments.
+  khôi phục comment/bài đã xóa. Chia sẻ có copy link/gửi chat; chưa repost feed.
+  Đã có lưu bài và 6 cảm xúc bài viết; chưa upload video, sắp xếp media,
+  cảm xúc khác LIKE cho bình luận hoặc realtime bài mới/nội dung sửa/comments.
+  Cảm xúc bài viết/card/list đã realtime; còn thiết bị thật/screen reader/mạng
+  lỗi UI, multi-node adapter/outbox. Main bundle hiện cảnh báo 508.41 kB.
+- Saved đã nghiệm thu UI/phân trang/quyền/lỗi API/đổi tài khoản. Chưa đồng bộ
+  cờ lưu giữa tab/thiết bị, thư mục hoặc tìm trong Saved. Thu quyền gỡ card
+  được watch; card ngoài vùng watch cần đọc/tương tác lại. Còn cảm ứng thật/
+  screen reader/mất response sau commit UI; unit/integration có race/unknown-write.
 - Sửa bài chưa có version/ETag hoặc lịch sử; các edit được serialize nhưng field
   được gửi dùng giá trị commit cuối nếu nhiều thiết bị cùng sửa. Xóa mềm giữ file/
   comments/reactions theo backend. File cleanup sau commit vẫn là best-effort.
@@ -1154,7 +2498,8 @@ nội dung/quyền/media/LIKE/comments của hai bài có sẵn.
   Mở DIRECT không bắt buộc friendship theo policy backend cũ; chưa có UI message
   requests. Mọi API writer DIRECT hiện tại dùng pair lock/helper, chưa có unique DB
   theo cặp cho writer/script ngoài service, không gộp lịch sử legacy trùng.
-  Tìm kiếm và Thông báo đã nối API nhưng browser vẫn chờ; chưa realtime/push/cài đặt/xóa.
+  Tìm kiếm đã nối API, acceptance sâu còn chờ. Thông báo realtime đã nghiệm thu
+  UI hai user/nhiều tab; còn push hệ điều hành/UI xóa, thiết bị thật/screen reader.
 - Draft mất khi reload/đóng tab; không lưu vào localStorage hoặc server.
 - Backend chưa có idempotency key cho tạo bài/bình luận: khi mất response, kiểm
   tra feed/bình luận trước khi tự gửi lại để tránh trùng. TEXT messages mới có key
@@ -1180,28 +2525,43 @@ matching-social-network/
 │   ├── src/
 │   │   ├── app/                      Routes, navigation, title/focus
 │   │   ├── layouts/                  AppLayout, AuthLayout
-│   │   ├── components/ui/            Brand, Button, Icon, Avatar, UserProfileLink
+│   │   ├── components/ui/            Brand, Button, Icon (Lucide), Avatar, UserProfileLink, dialogFocus
+│   │   │                            TopbarSearch, PageLoading
 │   │   ├── features/
-│   │   │   ├── auth/                 Login, provider/session, guard, logout
+│   │   │   ├── auth/                 Login, RegisterPage, VerifyEmailPage, registrationService
+│   │   │   │                         ForgotPasswordPage, recoveryService
+│   │   │   │                         provider/session, guard, logout
+│   │   │   ├── settings/             SettingsPage, settingsService, settings.css
+│   │   │   │                         PreferencesPanel, preferenceService, preferenceStore
 │   │   │   ├── feed/                 FeedPage, PostComposer, PostCard
 │   │   │   │                         feedStore, draftStore, feedRuntime
+│   │   │   │                         Saved offset invalidation khi thu quyền, clearOnRefresh xóa cursor
 │   │   │   │                         postService, postValidation, feed.css
 │   │   │   │                         PostCollection, profilePostsService, PostDetailPage, postDetailService
 │   │   │   │                         PostActions, PostEditDialog, ImagePreview
 │   │   │   │                         postEditDrafts, postEditValidation, post-actions.css
+│   │   │   │                         PostReactionButton, ReactionSummary, reactions.css
+│   │   │   │                         reactions.js, reactionPress.js
+│   │   │   ├── reactions/            ReactionPeopleDialog, reactionPeopleService/Store
+│   │   │   │                         reaction-people.css (dialog/sheet và trigger)
+│   │   │   │                         postReactionChannel, usePostReactionUpdates, reactionSync
 │   │   │   ├── comments/             CommentsSection, CommentItem, service/store/drafts/validation
 │   │   │   │                         comments.css
+│   │   │   ├── saved/                SavedPostsPage, SavePostButton, SavedProvider, context/service/store
+│   │   │   ├── sharing/              PostShareButton/Dialog, ShareProvider, shareContext, postShare, sharing.css
+│   │   │   ├── photos/               PostPhotoTrigger/Viewer, postPhotoStore, photos.css
 │   │   │   ├── profile/              MyProfilePage, ProfileEditor, profile.css
 │   │   │   │                         profileService/Store/Drafts/Runtime/Validation
 │   │   │   │                         ProfileMediaPanel, profile-media.css
 │   │   │   │                         profileMediaValidation/Drafts/Store
 │   │   │   │                         ProfileDetailsPanel, profile-details.css
 │   │   │   │                         profileDetailsValidation/Drafts/Service (dùng chung profileStore)
-│   │   │   │                         ProfilePosts, UserProfilePage, member-profile.css, ProfileCover
+│   │   │   │                         ProfileSections, ProfilePosts, ProfileGallery, profilePhotos, ProfileFriends
+│   │   │   │                         UserProfilePage, ProfilePhoto, ProfileCover, ProfileMenu
 │   │   │   │                         userProfileService/Store
 │   │   │   ├── friends/              FriendsPage, friends.css, friendsService/Store/Memory/Runtime
-│   │   │   │                         RelationshipControls, relationshipStore
-│   │   │   ├── dating/               DatingPage, DatingProfileEditor, DatingMedia, datingService, dating.css
+│   │   │   │                         RelationshipControls (gồm BlockDialog), relationshipStore
+│   │   │   ├── dating/               DatingPage, DatingProfileEditor, DatingProfileCard, DatingMedia, datingService, dating.css
 │   │   │   ├── messages/             MessagesPage, messageService, inboxReader, messages.css
 │   │   │   │                         MessageComposer, messageSender, messageDrafts, messageRuntime
 │   │   │   │                         MessageActions, MessageEdit, messageRecall/editRuntime (thu hồi/sửa)
@@ -1212,15 +2572,19 @@ matching-social-network/
 │   │   │   │                         readStatusReader, batch service và nhãn Đã xem
 │   │   │   │                         typingState/sender, TypingIndicator, realtime typing leases
 │   │   │   │                         GroupManagement, groupManagement controller/draft/runtime
+│   │   │   │                         MessageText, postLinks: link bài canonical, không fetch preview
 │   │   │   ├── search/               SearchPage, search.css, searchService, searchPeopleStore
 │   │   │   ├── notifications/        Provider/Bell/Page, context, service/store, notifications.css
-│   │   │   ├── home/                 Tổng quan, trang khung, 404
+│   │   │   │                         realtime qua messageRealtime.listenNotifications
+│   │   │   │                         MESSAGE target, read_all rows, restart/initial read, giữ scroll đọc
+│   │   │   ├── home/                 Tổng quan, home.css, trang khung, 404
 │   │   │   └── development/          Health check API
 │   │   ├── services/                 apiClient, api, mediaUrl, currentAuthor, userProfilePath, postPath, searchPath
 │   │   └── App.jsx, App.css, index.css, main.jsx
 │   ├── scripts/                      authDemo và scripts integration, gồm userProfileIntegration.cjs
 │   ├── tests/                        Tests theo feature, gồm userProfile.test.js, fixtures/
 │   ├── docs/                         Hướng dẫn theo feature, gồm FRONTEND_USER_PROFILE.md
+│   │                                 SAVED_POSTS_UI_ACCEPTANCE_2026_11_09.md, FRONTEND_SAVED_POSTS.md
 │   └── README.md, .env.example, vite.config.js
 ├── server/
 │   ├── index.js                      Express, static uploads, routes, Socket.IO
@@ -1231,13 +2595,14 @@ matching-social-network/
 │   │   ├── friend/                   friend.service.js, friend.helper.js: khóa cặp, đọc quan hệ, lists
 │   │   ├── conversation/             textMessage.service/helper, conversationAccess/Events, directConversation.helper, mediaMessage.service/privateAttachments
 │   │   ├── dating/                   hồ sơ/ảnh riêng, gợi ý, lượt thích đến, tương hợp, DIRECT
+│   │   ├── content/                  post.service/controller, helpers/postReactionEvents (hint sau commit/quyền)
 │   │   └── search/services/          search.service.js: user search + stable ID tie-break
-│   ├── database/migrations/          17 migrations, gồm khu vực và bộ lọc khoảng cách Hẹn hò
-│   ├── database/mock_data/           Script mock riêng của backend
+│   ├── database/migrations/          18 migrations, gồm recovery_attempts và bộ lọc khoảng cách Hẹn hò
+│   ├── database/mock_data/           SQL mock của nhóm, seed_dating_demo.js bổ sung 12 tài khoản UI local
 │   ├── middlewares/                 profileImageUpload.middleware.js và middleware khác
 │   ├── utils/                       fileStorage.js và utility khác
-│   ├── config/, sockets/             socketAuth: access identity/lifetime, message/notification/call handlers
-│   ├── tests/                        token.helper.test.cjs, profileImage.test.cjs, profileDetails.test.cjs, textMessage.test.cjs, socketAuth.test.cjs, backend/stress
+│   ├── config/, sockets/             socketAuth: access identity/lifetime, message/notification/call, postReaction.socket
+│   ├── tests/                        token.helper, profileImage/Details, textMessage/socketAuth, postReactionSocket, backend/stress
 │   ├── private_uploads/messages/     Tệp chat riêng tư, gitignored
 │   └── uploads/                      File runtime, messages legacy chỉ đọc qua API
 ├── docs/
@@ -1253,8 +2618,96 @@ matching-social-network/
 
 ## 5. Các bước tiếp theo (Next Steps)
 
-1. Nghiệm thu Hẹn hò trên thiết bị thật khi có điều kiện. AI và giới hạn lượt
-   Thích nổi bật là các phạm vi riêng. Giữ công việc ml/CSV riêng.
+Đã hoàn tất các task đã duyệt: nghiệm thu Hẹn hò, realtime cảm xúc, UI khung
+ảnh/Chia sẻ, Thông báo realtime và Lưu bài viết. Không lập lại các task này.
+Task tiếp chưa duyệt; đề xuất nghiệm thu UI Cài đặt bằng QA riêng: quyền
+riêng tư/thông báo, lưu/đọc lại/lỗi kết nối/cách ly phiên,desktop/390/320;
+đối chiếu API/DB và cleanup. Cài đặt tài khoản/bảo mật là mốc kế tiếp nếu
+được duyệt; thao tác đổi mật khẩu qua UI cần người dùng nhập theo Computer
+Use policy. Không tự mở rộng sang tính năng mới.
+
+Realtime cảm xúc đã kiểm tra hai user/nhiều tab và reconnect bằng socket thật.
+Còn điện thoại thật/screen reader, fault injection mạng qua UI; nếu triển khai
+nhiều API process cần thiết kế adapter chung/outbox và nghiệm thu riêng.
+Tham khảo `client/docs/FRONTEND_POST_REACTIONS_REALTIME.md`.
+
+Danh sách người thả cảm xúc đã hoàn tất UI/service/store, API và Chrome ở 4
+entry point ngày 2026-11-09. Tiếp tục nghiệm thu điện thoại thật/screen reader,
+offline/retry qua UI theo `client/docs/FRONTEND_REACTION_PEOPLE.md`.
+Nếu làm task tối ưu bundle, main hiện 508.41 kB và dialog lazy-load riêng;
+chưa chỉnh chunk limit hoặc cấu hình build để che cảnh báo.
+
+Bộ chọn đủ 6 cảm xúc đã hoàn tất UI/service/store và kiểm thử ở mốc trước.
+Nếu tiếp tục nghiệm thu, ưu tiên điện thoại cảm ứng thật: chạm giữ/cuộn/pinch,
+VoiceOver/TalkBack; kiểm tra mạng lỗi qua UI theo
+`client/docs/FRONTEND_POST_REACTIONS.md`. Dùng QA riêng và cleanup cả notification
+/delivery logs do DB local thiếu cascade, không reset dữ liệu cũ.
+Luồng đăng bài/bình luận/lưu/chia sẻ đã xác minh API/DB ở mốc trước cùng ngày.
+Giữ API/Vite chạy; nếu Docker lặp lỗi stale socket, tham khảo runtime backup
+và logs của mốc hiện tại trước khi sửa code hoặc thay dữ liệu.
+
+Lỗi mất kết nối khi đăng nhập đã khôi phục môi trường: người dùng tải lại
+trang tại localhost:5173 hoặc 127.0.0.1:5173 và thử đăng nhập tài khoản của
+mình. Vite/API local cần tiếp tục chạy; nếu mất kết nối trở lại, kiểm tra hai
+tiến trình và logs `login-recovery-runtime` trước khi sửa auth hoặc DB.
+
+Nghiệm thu Hẹn hò đã hoàn tất ngày 2026-11-09; phần gián đoạn trước đã được
+bổ sung bằng UI và đối chiếu DB/cleanup mới. Tham khảo
+`client/docs/DATING_UI_ACCEPTANCE_2026_11_09.md`. Còn điện thoại thật hoặc
+mạng lỗi UI nếu cần nghiệm thu sâu hơn; không lập lại task xây chức năng cũ.
+
+Giao diện Hẹn hò mới đã được người dùng chấp nhận, không cần rollback. Tiếp tục
+thử hồ sơ/likes/matches và bộ lọc trên thiết bị thật khi có điều kiện. Backup
+cũ vẫn được giữ để tham khảo. Chưa push/merge/deploy.
+
+Người dùng có thể thử ngay `/dating` bằng tài khoản Nam: Khám phá có 12 hồ sơ
+mẫu mới; Đã thích bạn có 3 hồ sơ, Thích lại để tạo tương hợp và mở chat.
+Seed không reset thao tác đã thử; sau khi xem hết bộ mẫu, cần bổ sung dữ liệu
+mới nếu muốn tiếp tục khám phá. Không chạy clear/reset toàn bộ mock để làm mới.
+
+Khung ảnh và Chia sẻ đã nghiệm thu UI ngày 2026-11-09, không còn chờ bật browser.
+Nếu nghiệm thu sâu thêm: điện thoại thật/swipe/pinch/screen reader, clipboard
+bị từ chối, ngắt mạng/uncertain/logout ngay khi dialog mở; phát mixed video
+qua UI. Theo `client/docs/POST_PHOTOS_SHARE_UI_ACCEPTANCE_2026_11_09.md` và
+hai docs feature. Chưa migration mới, không reset dữ liệu cũ.
+
+UI đã được kiểm tra browser trong phạm vi mốc redesign trước. Tiếp tục
+nghiệm thu điện thoại thật/cảm ứng/IME và các ca ghi/upload,
+offline/retry, nhiều phiên. Các kiểm tra thiết kế không thay thế acceptance
+nghiệp vụ đầy đủ bên dưới. Bản local tại `http://localhost:5173/`.
+
+Lưu bài viết đã nghiệm thu đầy đủ phạm vi plan ngày2026-11-09, gồm điều
+hướng/bỏ lưu/phân trang/quyền/lỗi API/đổi tài khoản/desktop/390/320 và hai
+bản sửa phân trang. Theo `client/docs/SAVED_POSTS_UI_ACCEPTANCE_2026_11_09.md`.
+Nếu kiểm tra sâu thêm: cảm ứng thật/screen reader/mất response sau commit
+qua UI. Không cần migration mới; chưa đồng bộ cờ lưu giữa tab/thiết bị.
+
+Thông báo realtime đã nghiệm thu hai tài khoản/nhiều tab ngày 2026-11-09,
+gồm danh sách cũ/đọc/các đích/reload/API ngắt và reconnect/desktop/mobile.
+Nếu kiểm tra sâu thêm: điện thoại thật/screen reader, badge99+ và mất response
+đúng lúc ghi qua UI. Theo `client/docs/NOTIFICATIONS_UI_ACCEPTANCE_2026_11_09.md`.
+
+Nghiệm thu `/settings?tab=privacy` và `/settings?tab=notifications`
+bằng tài khoản thử. Đã xem form Privacy trên mobile trong lượt redesign;
+còn thao tác lưu, đọc lại sau lỗi và đồng bộ quyền giữa phiên.
+
+Nghiệm thu Cài đặt tại `http://127.0.0.1:5173/settings` và
+`/settings?tab=sessions` sau khi bật lại điều khiển browser local trong
+Work settings. Dùng tài khoản thử cho đổi mật khẩu/thu hồi phiên. Kiểm tra
+menu avatar, form, xác nhận, lỗi mạng và desktop/mobile.
+
+Ưu tiên nghiệm thu SMTP thật cho cả xác thực đăng ký và Quên mật khẩu.
+Mở `http://127.0.0.1:5173/forgot-password` để xem giao diện. Sau triển khai
+migration 18, người có OTP/token khôi phục cũ cần yêu cầu mã mới.
+
+0. Cấu hình SMTP thật qua môi trường local rồi nghiệm thu email xác thực
+   với hộp thư người dùng. Các biến mail đang có giá trị mẫu. Xem form tại
+   `http://127.0.0.1:5173/register`. Luồng API đã được kiểm thử với email
+   giữ nội bộ, chưa kiểm chứng gửi/nhận mail thật.
+
+1. Khi có thiết bị thật, kiểm tra cảm ứng và bàn phím mobile cho luồng Hẹn hò.
+   Tích hợp AI là phạm vi riêng, chờ model mới và kết quả đánh giá. Giữ công
+   việc ml/CSV riêng.
 2. **Review bản sửa auth với nhóm backend:** đọc `AUTH_REFRESH_TOKEN_FIX.md`, xác
    nhận rollout cookie cũ cần re-login, strict replay và access JWT TTL. Bản sửa đã
    pass local; chưa push/merge/deploy. Không có migration/reset token cần chạy.
@@ -1264,9 +2717,22 @@ matching-social-network/
    dùng được trong mốc message-send; hộp thư/gửi tin/cuộn/unread đã nghiệm thu.
    Tin nhắn đã hoàn tất lượt nghiệm thu hai phiên trên bố cục mới theo báo cáo;
    kiểm tra thiết bị/IME thật và upload từ Edge là giới hạn tùy môi trường còn lại.
-4. Có thể kiểm tra lại `/feed` bằng hai bài demo có sẵn; tạo bài mới cho sửa/xóa.
-   Fixture PNG ở `client/tests/fixtures/feed-sample.png`; không sửa dữ liệu có sẵn
-   để làm fixture. Lỗi mạng/race đã kiểm tra ở unit/integration, chưa cắt mạng thật ở browser.
+4. Thử menu tác vụ trên hồ sơ thành viên và mục Đã chặn tại
+   `http://127.0.0.1:5173/friends?tab=blocked`. Dùng tài khoản thử để kiểm tra
+   các thao tác chặn/bỏ chặn. Kiểm tra cảm ứng trên thiết bị thật và luồng
+   mất kết nối trên browser khi có điều kiện. Build đang cảnh báo chunk
+   chính vượt 500 kB, có thể xem xét tách route khi tối ưu tải trang.
+   Xem tab Bạn bè tại `http://127.0.0.1:5173/profile?tab=friends`, thử tìm tên,
+   mở hồ sơ và vào Quản lý bạn bè. Khi có thiết bị thật, nghiệm thu cảm ứng
+   và bàn phím tìm tên. Có thể kiểm tra thêm retry khi lỗi mạng tải danh sách.
+   Xem tab Ảnh tại `http://127.0.0.1:5173/profile?tab=photos` và thử mở bài gốc.
+   Kiểm tra thêm ảnh hỏng và đính kèm/đăng ảnh bằng trình duyệt với bài thử.
+   Dùng hồ sơ thử nếu kiểm tra lưu hoặc đổi ảnh. Có thể xem
+   Bảng tin tại `http://127.0.0.1:5173/feed` và thử hiệu ứng Thích trên bài thử.
+   Khi nghiệm thu tiếp,
+   dùng `client/tests/fixtures/feed-sample.png` để thử chọn/gỡ ảnh, bài dài và
+   bài nhiều ảnh trên trình duyệt. Dùng bài thử mới cho sửa/xóa. Lỗi mạng/race
+   đã kiểm tra ở unit/integration, chưa cắt mạng thật ở browser.
 5. Trước production, review dependency advisories và cách phục vụ ảnh công khai/
    lưu trữ/dọn orphan với nhóm backend; chưa có thay đổi hosting hoặc nâng cấp tự động.
 6. Khi muốn đưa code lên nhóm: review user-profile so với `6c6dda4` (hợp đồng ở
