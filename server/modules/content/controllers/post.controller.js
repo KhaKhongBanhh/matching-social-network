@@ -31,7 +31,7 @@ const getFeed = asyncHandler(async (req, res) => {
   }
 
   const { items, meta } = await PostService.getFeed(req.user.userId, { cursor, limit });
-  await cache.set(cacheKey, { items, meta }, 60); // Cache 60s
+  await cache.set(cacheKey, { items, meta }, 300); // Cache 5 phút (đủ thời gian demo và kiểm tra)
   res.setHeader('X-Cache', 'MISS');
   return ApiResponse.success(res, 200, 'Success', items, meta);
 });
