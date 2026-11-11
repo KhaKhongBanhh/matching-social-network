@@ -1,14 +1,23 @@
 const AccountService = require('../services/account.service');
 const ApiResponse = require('../../../utils/ApiResponse');
 const asyncHandler = require('../../../utils/asyncHandler');
+const { cache } = require('../../../config/redis');
 
 /**
  * Lấy thông tin profile của mình
  * GET /api/v1/account/me
  */
 const getMyProfile = asyncHandler(async (req, res) => {
-  res.set('Cache-Control', 'private, no-store');
+  const cacheKey = `cache:profile:me:${req.user.accountId}`;
+  const cached = await cache.get(cacheKey);
+  if (cached) {
+    res.setHeader('X-Cache', 'HIT');
+    return ApiResponse.success(res, 200, 'Success (Redis Cache)', cached);
+  }
+
   const data = await AccountService.getMyProfile(req.user.accountId);
+  await cache.set(cacheKey, data, 120); // Cache 2 phút
+  res.setHeader('X-Cache', 'MISS');
   return ApiResponse.success(res, 200, 'Success', data);
 });
 
@@ -18,6 +27,8 @@ const getMyProfile = asyncHandler(async (req, res) => {
  */
 const updateUser = asyncHandler(async (req, res) => {
   const data = await AccountService.updateUser(req.user.userId, req.body);
+  await cache.delPattern(`cache:profile:*:${req.user.userId}*`);
+  await cache.delPattern(`cache:profile:me:*`);
   return ApiResponse.success(res, 200, 'Cập nhật thông tin thành công.', data);
 });
 
@@ -31,6 +42,7 @@ const updateAvatar = asyncHandler(async (req, res) => {
   }
 
   const data = await AccountService.updateAvatar(req.user.userId, req.file);
+  await cache.delPattern(`cache:profile:*`);
   return ApiResponse.success(res, 200, 'Cập nhật avatar thành công.', data);
 });
 
@@ -44,6 +56,7 @@ const updateCover = asyncHandler(async (req, res) => {
   }
 
   const data = await AccountService.updateCover(req.user.userId, req.file);
+  await cache.delPattern(`cache:profile:*`);
   return ApiResponse.success(res, 200, 'Cập nhật ảnh bìa thành công.', data);
 });
 
@@ -81,8 +94,16 @@ const updatePrivacy = asyncHandler(async (req, res) => {
  */
 const getUserProfile = asyncHandler(async (req, res) => {
   const { userId } = req.params;
-  res.set('Cache-Control', 'private, no-store');
+  const cacheKey = `cache:profile:${userId}`;
+  const cached = await cache.get(cacheKey);
+  if (cached) {
+    res.setHeader('X-Cache', 'HIT');
+    return ApiResponse.success(res, 200, 'Success (Redis Cache)', cached);
+  }
+
   const data = await AccountService.getUserProfile(userId, req.user.userId);
+  await cache.set(cacheKey, data, 180); // Cache 3 phút
+  res.setHeader('X-Cache', 'MISS');
   return ApiResponse.success(res, 200, 'Success', data);
 });
 

@@ -7,11 +7,58 @@ const jwt = require('jsonwebtoken');
 const rateLimit = require('express-rate-limit');
 const { createProxyMiddleware } = require('http-proxy-middleware');
 const crypto = require('crypto');
+const Redis = require('ioredis');
+const { RedisStore } = require('rate-limit-redis');
 
 const app = express();
 const PORT = process.env.PORT || 8000;
 const TARGET_SERVER = process.env.TARGET_SERVER || 'http://localhost:3000';
 const JWT_ACCESS_SECRET = process.env.JWT_ACCESS_SECRET || 'your_access_secret_key_here_change_in_production';
+const REDIS_HOST = process.env.REDIS_HOST || 'redis';
+const REDIS_PORT = process.env.REDIS_PORT || 6379;
+
+// Tin tưởng proxy Nginx để lấy đúng IP người dùng thực (X-Forwarded-For)
+app.set('trust proxy', 1);
+
+// ===== 0. KẾT NỐI REDIS CHO RATE LIMITING =====
+let redisClient = null;
+let generalStore = undefined;
+let authStore = undefined;
+let testStore = undefined;
+
+try {
+  redisClient = new Redis({
+    host: REDIS_HOST,
+    port: Number(REDIS_PORT),
+    enableOfflineQueue: true,
+    retryStrategy: (times) => Math.min(times * 100, 3000),
+  });
+
+  redisClient.on('connect', () => {
+    console.log(`📦 [API Gateway] Connected to Redis at ${REDIS_HOST}:${REDIS_PORT}`);
+  });
+
+  redisClient.on('error', (err) => {
+    console.error(`⚠️  [API Gateway] Redis error:`, err.message);
+  });
+
+  generalStore = new RedisStore({
+    sendCommand: (...args) => redisClient.call(...args),
+    prefix: 'rl:general:',
+  });
+
+  authStore = new RedisStore({
+    sendCommand: (...args) => redisClient.call(...args),
+    prefix: 'rl:auth:',
+  });
+
+  testStore = new RedisStore({
+    sendCommand: (...args) => redisClient.call(...args),
+    prefix: 'rl:test:',
+  });
+} catch (err) {
+  console.warn(`⚠️  [API Gateway] Falling back to MemoryStore for Rate Limit:`, err.message);
+}
 
 // ===== 1. SECURITY & TRACING MIDDLEWARE =====
 app.use(helmet());
@@ -44,13 +91,14 @@ app.use(
   morgan('🛡️ [API-GW] [:date[iso]] [:req-id] :user-badge :method :url :status :response-time ms (Client: :real-ip)')
 );
 
-// ===== 2. RATE LIMITING (CHỐNG DDOS & SPAM) =====
-// Rate limit chung cho toàn bộ API
+// ===== 2. RATE LIMITING VỚI REDIS (CHỐNG DDOS & SPAM) =====
+// Rate limit chung cho toàn bộ API (lưu vào Redis key rl:general:<ip>)
 const generalLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 phút
-  max: 300, // tối đa 300 requests / 15 phút
+  max: 300, // tối đa 300 requests / 15 phút cho người dùng thông thường
   standardHeaders: true,
   legacyHeaders: false,
+  store: generalStore,
   message: {
     success: false,
     message: 'API Gateway: Quá nhiều request từ IP của bạn. Vui lòng thử lại sau ít phút.',
@@ -60,20 +108,45 @@ const generalLimiter = rateLimit({
 app.use('/api', generalLimiter);
 
 // Rate limit nghiêm ngặt cho Auth (chống brute force login / register)
+// Lưu vào Redis key rl:auth:<ip> - Giới hạn 5 lần / phút theo yêu cầu
 const authLimiter = rateLimit({
   windowMs: 1 * 60 * 1000, // 1 phút
-  max: 10, // tối đa 10 lần / phút
+  max: 5, // Tối đa 5 lần / phút (dễ dàng kiểm thử & demo chống brute-force)
   standardHeaders: true,
   legacyHeaders: false,
+  store: authStore,
   message: {
     success: false,
-    message: 'API Gateway: Quá nhiều thao tác đăng nhập/đăng ký. Vui lòng đợi 1 phút.',
+    message: 'API Gateway: Bạn đã thao tác đăng nhập/xác thực quá 5 lần trong 1 phút. Hệ thống tạm khóa 1 phút.',
     code: 'AUTH_RATE_LIMIT_EXCEEDED',
   },
 });
 app.use('/api/v1/auth/login', authLimiter);
 app.use('/api/v1/auth/register', authLimiter);
 app.use('/api/v1/auth/forgot-password', authLimiter);
+
+// Endpoint riêng để kiểm thử và demo nhanh Rate Limit 5 lần
+const testLimiter = rateLimit({
+  windowMs: 1 * 60 * 1000, // 1 phút
+  max: 5, // Giới hạn đúng 5 request
+  standardHeaders: true,
+  legacyHeaders: false,
+  store: testStore,
+  message: {
+    success: false,
+    message: 'API Gateway: Đã vượt quá giới hạn 5 request/phút trên Redis!',
+    code: 'TEST_RATE_LIMIT_EXCEEDED',
+  },
+});
+
+app.get('/api/test-rate-limit', testLimiter, (req, res) => {
+  res.json({
+    success: true,
+    message: 'API Gateway: Request thành công! Bạn được phép gọi tối đa 5 lần/phút.',
+    clientIp: req.ip || req.headers['x-forwarded-for'],
+    timestamp: new Date().toISOString(),
+  });
+});
 
 // ===== 3. HEALTH CHECK =====
 app.get('/api-gateway/health', (req, res) => {
@@ -88,10 +161,11 @@ app.get('/api-gateway/health', (req, res) => {
 
 // ===== 4. CENTRALIZED AUTH & TOKEN INSPECTION =====
 const verifyTokenMiddleware = (req, res, next) => {
-  // Toàn bộ các route auth và health check là public
+  // Toàn bộ các route auth, test rate limit và health check là public
   const isAuthRoute = req.path.startsWith('/api/v1/auth/');
   const isHealthCheck = req.path === '/api-gateway/health' || req.path === '/api/health';
-  const isPublic = isAuthRoute || isHealthCheck;
+  const isTestRoute = req.path === '/api/test-rate-limit';
+  const isPublic = isAuthRoute || isHealthCheck || isTestRoute;
 
   const authHeader = req.headers['authorization'];
   const token = authHeader && authHeader.startsWith('Bearer ') ? authHeader.split(' ')[1] : null;

@@ -2,6 +2,7 @@ const NotificationService = require('../services/notification.service');
 const ApiResponse = require('../../../utils/ApiResponse');
 const asyncHandler = require('../../../utils/asyncHandler');
 const { parsePagination } = require('../../../utils/pagination');
+const { cache } = require('../../../config/redis');
 
 /**
  * GET /api/v1/notifications?page&limit&type&unread_only
@@ -20,8 +21,16 @@ const getNotifications = asyncHandler(async (req, res) => {
  * GET /api/v1/notifications/unread-count
  */
 const getUnreadCount = asyncHandler(async (req, res) => {
-  res.set('Cache-Control', 'private, no-store');
+  const cacheKey = `cache:unread:${req.user.userId}`;
+  const cached = await cache.get(cacheKey);
+  if (cached !== null && cached !== undefined) {
+    res.setHeader('X-Cache', 'HIT');
+    return ApiResponse.success(res, 200, 'Success (Redis Cache)', cached);
+  }
+
   const data = await NotificationService.getUnreadCount(req.user.userId);
+  await cache.set(cacheKey, data, 15); // Cache 15s (giảm spam truy vấn DB)
+  res.setHeader('X-Cache', 'MISS');
   return ApiResponse.success(res, 200, 'Success', data);
 });
 
@@ -30,6 +39,7 @@ const getUnreadCount = asyncHandler(async (req, res) => {
  */
 const markAsRead = asyncHandler(async (req, res) => {
   const data = await NotificationService.markAsRead(req.user.userId, req.params.notificationId);
+  await cache.del(`cache:unread:${req.user.userId}`);
   return ApiResponse.success(res, 200, 'Đã đánh dấu đã đọc.', data);
 });
 
@@ -38,6 +48,7 @@ const markAsRead = asyncHandler(async (req, res) => {
  */
 const markAllAsRead = asyncHandler(async (req, res) => {
   const data = await NotificationService.markAllAsRead(req.user.userId);
+  await cache.del(`cache:unread:${req.user.userId}`);
   return ApiResponse.success(res, 200, 'Đã đánh dấu tất cả đã đọc.', data);
 });
 

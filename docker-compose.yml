@@ -98,8 +98,11 @@ services:
       TARGET_SERVER: http://server:3000
       JWT_ACCESS_SECRET: your_access_secret_key_here_change_in_production
       CLIENT_URL: http://localhost
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
     depends_on:
       - server
+      - redis
     networks:
       - msn_network
 
