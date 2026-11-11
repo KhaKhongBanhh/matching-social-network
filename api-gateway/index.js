@@ -13,13 +13,12 @@ const PORT = process.env.PORT || 8000;
 const TARGET_SERVER = process.env.TARGET_SERVER || 'http://localhost:3000';
 const JWT_ACCESS_SECRET = process.env.JWT_ACCESS_SECRET || 'your_access_secret_key_here_change_in_production';
 
-// ===== 1. SECURITY & LOGGING MIDDLEWARE =====
+// ===== 1. SECURITY & TRACING MIDDLEWARE =====
 app.use(helmet());
 app.use(cors({
   origin: process.env.CLIENT_URL || '*',
   credentials: true,
 }));
-app.use(morgan('combined'));
 
 // Generate unique X-Request-Id for tracing
 app.use((req, res, next) => {
@@ -28,6 +27,22 @@ app.use((req, res, next) => {
   res.setHeader('X-Request-Id', requestId);
   next();
 });
+
+// Custom Morgan Tokens for distinct API Gateway observability
+morgan.token('req-id', (req) => (req.id ? req.id.slice(0, 8) : '--------'));
+morgan.token('user-badge', (req) => {
+  if (req.user && (req.user.userId || req.user.accountId)) {
+    return `[User:${req.user.userId || req.user.accountId}]`;
+  }
+  return '[Guest]';
+});
+morgan.token('real-ip', (req) => {
+  return req.headers['x-forwarded-for'] || req.socket.remoteAddress || '-';
+});
+
+app.use(
+  morgan('🛡️ [API-GW] [:date[iso]] [:req-id] :user-badge :method :url :status :response-time ms (Client: :real-ip)')
+);
 
 // ===== 2. RATE LIMITING (CHỐNG DDOS & SPAM) =====
 // Rate limit chung cho toàn bộ API
