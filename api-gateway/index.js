@@ -72,19 +72,12 @@ app.get('/api-gateway/health', (req, res) => {
 });
 
 // ===== 4. CENTRALIZED AUTH & TOKEN INSPECTION =====
-const PUBLIC_PATHS = [
-  '/api-gateway/health',
-  '/api/health',
-  '/api/v1/auth/login',
-  '/api/v1/auth/register',
-  '/api/v1/auth/verify-email',
-  '/api/v1/auth/forgot-password',
-  '/api/v1/auth/reset-password',
-  '/api/v1/auth/refresh',
-];
-
 const verifyTokenMiddleware = (req, res, next) => {
-  const isPublic = PUBLIC_PATHS.some((p) => req.path.startsWith(p));
+  // Toàn bộ các route auth và health check là public
+  const isAuthRoute = req.path.startsWith('/api/v1/auth/');
+  const isHealthCheck = req.path === '/api-gateway/health' || req.path === '/api/health';
+  const isPublic = isAuthRoute || isHealthCheck;
+
   const authHeader = req.headers['authorization'];
   const token = authHeader && authHeader.startsWith('Bearer ') ? authHeader.split(' ')[1] : null;
 
@@ -116,6 +109,9 @@ const proxyOptions = {
   target: TARGET_SERVER,
   changeOrigin: true,
   ws: false, // WebSocket được Nginx chuyển thẳng sang Backend
+  pathRewrite: {
+    '^/': '/api/', // Khôi phục tiền tố /api bị Express app.use('/api') bóc tách
+  },
   on: {
     proxyReq: (proxyReq, req) => {
       // Đính kèm ID truy vết và thông tin User đã giải mã sang Backend
@@ -167,3 +163,4 @@ app.listen(PORT, () => {
 });
 
 module.exports = app;
+
