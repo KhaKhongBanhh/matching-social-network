@@ -116,25 +116,30 @@ Khi bạn cần demo để chứng minh phần việc DevOps / Gateway của b�
 ### 2. Chứng minh API GATEWAY hoạt động:
 * Mở trình duyệt vào kiểm tra Health Check: `http://localhost/api-gateway/health` ➔ Thấy JSON `{ "status": "UP", "service": "API Gateway" }`.
 * Bấm F12 trên web ➔ Response Header có `x-request-id` do Gateway tự sinh.
-* **Biểu diễn lá chắn chống spam (Rate Limiting):** Gõ lệnh spam 15 lần trong PowerShell:
+* **Biểu diễn lá chắn chống spam (Rate Limiting trên Redis):** Gõ lệnh test 6 lần trong PowerShell:
   ```powershell
-  1..15 | ForEach-Object { curl.exe -s -o /dev/null -w "%{http_code}`n" -X POST http://localhost/api/v1/auth/login }
+  1..6 | ForEach-Object { curl.exe -s -o /dev/null -w "%{http_code}`n" http://localhost/api/test-rate-limit }
   ```
-  *(Từ lần thứ 11, Gateway sẽ trả về mã `429 Too Many Requests` và chặn lại!)*
+  *(5 lần đầu trả về `200`, từ lần thứ 6 trả về `429 Too Many Requests` và bị chặn lại!)*
 
-### 3. Chứng minh REDIS hoạt động:
-* Kiểm tra phản hồi Redis:
+### 3. Chứng minh REDIS hoạt động và đang lưu Cache:
+* **Kiểm tra danh sách keys đang được lưu trong Redis:**
   ```powershell
-  docker compose exec redis redis-cli ping
+  docker compose exec redis redis-cli keys "*"
   ```
-  *(Trả về `PONG` ngay lập tức!)*
-* Vào dòng lệnh Redis kiểm tra RAM:
+  *(Thấy xuất hiện `rl:auth:...`, `rl:general:...`, `cache:feed:...`, `cache:unread:...`, `cache:profile:...`)*
+* **Xem số lần gọi API đang được đếm trong Redis:**
   ```powershell
-  docker compose exec -it redis redis-cli
-  # Trong redis-cli gõ:
-  INFO memory
-  exit
+  docker compose exec redis redis-cli get "rl:test:172.19.0.1"
   ```
+* **Lắng nghe mọi thao tác đọc/ghi vào Redis thời gian thực (Live Monitor):**
+  ```powershell
+  docker compose exec redis redis-cli monitor
+  ```
+  *(Khi lướt web hoặc bấm Like/xem feed, terminal sẽ in ra từng lệnh `GET`, `SETEX` nhảy liên tục)*
+* **Kiểm tra Cache Hit / Cache Miss trên trình duyệt (F12):**
+  * Lần đầu xem Bảng tin / Profile: Response Header có `X-Cache: MISS` (Thời gian: `~120ms` do đọc PostgreSQL).
+  * Lần thứ hai bấm F5: Response Header có `X-Cache: HIT` (Thời gian: `~2ms` do đọc từ RAM Redis).
 
 ---
 
@@ -162,3 +167,4 @@ docker compose down
 # Xóa toàn bộ dữ liệu để làm lại từ đầu (Reset Database)
 docker compose down -v
 ```
+
