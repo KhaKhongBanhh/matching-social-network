@@ -7,7 +7,7 @@ RUN apk add --no-cache python3 make g++
 
 COPY package*.json ./
 
-RUN npm install --omit=dev
+RUN npm install
 
 COPY . .
 
@@ -17,3 +17,4 @@ RUN mkdir -p uploads
 EXPOSE 3000
 
 CMD ["node", "index.js"]
+
