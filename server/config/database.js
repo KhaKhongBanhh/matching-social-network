@@ -15,3 +15,4 @@ module.exports = {
   production: config,
   test: config,
 };
+

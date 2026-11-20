@@ -6,6 +6,7 @@ import UserMenu from '../features/auth/UserMenu.jsx'
 import NotificationProvider from '../features/notifications/NotificationProvider.jsx'
 import NotificationBell from '../features/notifications/NotificationBell.jsx'
 import MessageRealtimeProvider from '../features/messages/MessageRealtimeProvider.jsx'
+import CallProvider from '../features/call/CallProvider.jsx'
 import SavedProvider from '../features/saved/SavedProvider.jsx'
 import ShareProvider from '../features/sharing/ShareProvider.jsx'
 import TopbarSearch from '../components/ui/TopbarSearch.jsx'
@@ -18,7 +19,7 @@ export default function AppLayout() {
   const pageLabel = navigation.find(item => item.to !== '/' && (route === item.to || route.startsWith(`${item.to}/`)))?.label
     || ({ '/': 'Tổng quan', '/profile': 'Trang cá nhân', '/saved': 'Đã lưu', '/settings': 'Cài đặt', '/notifications': 'Thông báo', '/search': 'Tìm kiếm' }[route])
     || (route.startsWith('/users/') ? 'Hồ sơ thành viên' : route.startsWith('/posts/') ? 'Câu chuyện' : 'Gần')
-  return <MessageRealtimeProvider><NotificationProvider><SavedProvider><ShareProvider><div className={`app-shell${messages ? ' app-shell--messages' : ''}${thread ? ' app-shell--thread' : ''}`}>
+  return <MessageRealtimeProvider><CallProvider><NotificationProvider><SavedProvider><ShareProvider><div className={`app-shell${messages ? ' app-shell--messages' : ''}${thread ? ' app-shell--thread' : ''}`}>
     <a href="#main-content" className="skip-link">Đến nội dung chính</a>
     <aside className="sidebar">
       <Brand />
@@ -50,5 +51,5 @@ export default function AppLayout() {
       <main id="main-content" className="main-content" tabIndex={-1}><Outlet /></main>
       <footer className="app-footer"><span><strong>gần.</strong> Một chút gần hơn, mỗi ngày.</span><span>Chia sẻ. Kết nối. Thuộc về.</span></footer>
     </div>
-  </div></ShareProvider></SavedProvider></NotificationProvider></MessageRealtimeProvider>
+  </div></ShareProvider></SavedProvider></NotificationProvider></CallProvider></MessageRealtimeProvider>
 }

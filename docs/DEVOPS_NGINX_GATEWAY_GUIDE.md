@@ -144,3 +144,4 @@ docker compose exec server npx sequelize-cli db:migrate
 # 2. Nạp dữ liệu mock (users, posts, dating profiles)
 docker compose exec server npm run mock:seed
 ```
+

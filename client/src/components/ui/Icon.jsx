@@ -3,7 +3,7 @@ import {
   Ellipsis, Eye, EyeOff, Globe2, Heart, House, Image, Info, Link,
   LockKeyhole, LogOut, MessageCircle, Newspaper, RefreshCw, Search,
   Send, Settings2, Share2, ShieldCheck, Smile, Sparkles, SquarePen, ThumbsUp,
-  UserRound, UsersRound, X,
+  UserRound, UsersRound, X, Video, VideoOff, Mic, MicOff, Phone, PhoneOff, PhoneIncoming,
 } from 'lucide-react'
 
 const icons = {
@@ -16,6 +16,8 @@ const icons = {
   person: UserRound, refresh: RefreshCw, search: Search, send: Send,
   settings: Settings2, shield: ShieldCheck, smile: Smile, spark: Sparkles,
   thumb: ThumbsUp, share: Share2,
+  video: Video, videoOff: VideoOff, mic: Mic, micOff: MicOff,
+  phone: Phone, phoneOff: PhoneOff, phoneIncoming: PhoneIncoming,
 }
 
 // Semantic names keep feature components independent of the icon library.

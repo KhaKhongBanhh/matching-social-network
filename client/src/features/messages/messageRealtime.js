@@ -6,7 +6,7 @@ export function createMessageRealtime(session, socketFactory) {
   let state = { status: 'offline' }, active = false, connection = null, connected = false, pending = 0, authRetry = false, generation = 0
   const typingState = createTypingState()
   const postReactions = createPostReactionChannel()
-  const listeners = new Set(), consumers = new Set(), notificationConsumers = new Set()
+  const listeners = new Set(), consumers = new Set(), notificationConsumers = new Set(), callConsumers = new Set()
   function publish(status) { state = { status }; listeners.forEach(fn => fn()) }
   function update() { publish(!connected ? 'offline' : pending ? 'syncing' : 'connected') }
   function invalidate(event = { conversation_id: null, kind: 'resume' }, targets = consumers) {
@@ -61,6 +61,15 @@ export function createMessageRealtime(session, socketFactory) {
         typingState.receive(event, typing)
       })
     }
+    const callEvents = ['incoming_call', 'call_answered', 'call_declined', 'call_ended', 'ice_candidate', 'sdp_offer', 'sdp_answer']
+    for (const ev of callEvents) {
+      socket.on(ev, data => {
+        if (!current()) return
+        for (const consumer of callConsumers) {
+          try { consumer(ev, data) } catch (err) { console.error('Call consumer error:', err) }
+        }
+      })
+    }
     socket.on('connect', () => {
       if (!current()) return
       expired = false
@@ -91,9 +100,18 @@ export function createMessageRealtime(session, socketFactory) {
     typingUsers: typingState.users,
     listen(fn) { consumers.add(fn); return () => consumers.delete(fn) },
     listenNotifications(fn) { notificationConsumers.add(fn); return () => notificationConsumers.delete(fn) },
+    emitCall(name, payload) {
+      if (active && connected && connection?.socket) {
+        connection.socket.emit(name, payload)
+      }
+    },
+    listenCall(fn) {
+      callConsumers.add(fn)
+      return () => callConsumers.delete(fn)
+    },
     watchPost: postReactions.watch,
     resume: () => { invalidate(); invalidate({ kind: 'resume' }, notificationConsumers); postReactions.resume() },
     reconnect() { if (!active) return; authRetry = false; publish('connecting'); connection?.socket.connect(); invalidate(); invalidate({ kind: 'resume' }, notificationConsumers); postReactions.resume() },
-    dispose() { postReactions.dispose(); typingState.clear(); active = false; generation++; connected = false; connection?.close(); connection?.socket.removeAllListeners(); connection = null; publish('offline') },
+    dispose() { postReactions.dispose(); typingState.clear(); callConsumers.clear(); active = false; generation++; connected = false; connection?.close(); connection?.socket.removeAllListeners(); connection = null; publish('offline') },
   }
 }

@@ -20,6 +20,7 @@ import { createReadStatusReader } from './readStatusReader.js'
 import { createVisibleReads } from './visibleReads.js'
 import { createThreadViewport } from './threadViewport.js'
 import { MessageRealtimeContext } from './messageRealtimeContext.js'
+import { useCall } from '../call/useCall.js'
 import './messages.css'
 
 const formatter = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeStyle: 'short' })
@@ -198,10 +199,34 @@ function Thread({ service, id, viewerId }) {
       window.removeEventListener('resize', schedule); window.removeEventListener('focus', schedule); document.removeEventListener('visibilitychange', schedule) }
   }, [state.items, state.status, viewerId, reads])
   const person = state.detail ? identity(state.detail, viewerId) : { name: 'Hội thoại' }
+  const otherMember = state.detail?.members?.find(m => m.user_id !== viewerId) || state.detail?.other_member
   const readOnly = state.detail?.dating_read_only === true
+  const call = useCall()
   return <section className="thread-panel" aria-label={`Trò chuyện với ${person.name}`}>
     <header className="thread-header"><Link className="message-icon-button thread-back" to="/messages" aria-label="Về hộp thư"><Icon name="back" /></Link><Avatar name={person.name} url={person.url} /><div className="thread-identity"><h2>{person.name}</h2><span>{state.detail?.type === 'GROUP' ? `${state.detail.members.length} thành viên` : 'Cuộc trò chuyện của bạn'}</span></div>
-      <div className="thread-header-actions"><button className="message-icon-button" type="button" disabled={sending} onClick={reader.refresh} aria-label="Làm mới hội thoại" title="Làm mới hội thoại"><Icon name="refresh" size={20} /></button><button ref={infoButton} className="message-icon-button" type="button" aria-label="Thông tin hội thoại" title="Thông tin hội thoại" aria-expanded={infoOpen} aria-controls="conversation-info" onClick={() => infoOpen ? hideInfo() : setInfoOpen(true)}><Icon name="info" /></button></div></header>
+      <div className="thread-header-actions">
+        {state.detail?.type !== 'GROUP' && otherMember && !readOnly && (
+          <button
+            className="message-icon-button"
+            type="button"
+            onClick={() => call?.startCall({
+              conversationId: id,
+              recipient: {
+                user_id: otherMember.user_id,
+                full_name: person.name,
+                avatar_url: person.url,
+              },
+              type: 'VIDEO',
+            })}
+            aria-label="Gọi video"
+            title="Gọi video"
+          >
+            <Icon name="video" size={20} />
+          </button>
+        )}
+        <button className="message-icon-button" type="button" disabled={sending} onClick={reader.refresh} aria-label="Làm mới hội thoại" title="Làm mới hội thoại"><Icon name="refresh" size={20} /></button>
+        <button ref={infoButton} className="message-icon-button" type="button" aria-label="Thông tin hội thoại" title="Thông tin hội thoại" aria-expanded={infoOpen} aria-controls="conversation-info" onClick={() => infoOpen ? hideInfo() : setInfoOpen(true)}><Icon name="info" /></button>
+      </div></header>
     <div className="thread-workspace"><div className="thread-chat">
       <div className="thread-status"><ConnectionStatus syncing={state.syncing} error={state.syncError} retry={reader.sync} /><Status state={state} reader={reader} /></div>
       {state.status === 'ready' && <>
