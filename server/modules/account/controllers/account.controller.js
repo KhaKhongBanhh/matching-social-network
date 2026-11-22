@@ -1,13 +1,23 @@
 const AccountService = require('../services/account.service');
 const ApiResponse = require('../../../utils/ApiResponse');
 const asyncHandler = require('../../../utils/asyncHandler');
+const { cache } = require('../../../config/redis');
 
 /**
  * Lấy thông tin profile của mình
  * GET /api/v1/account/me
  */
 const getMyProfile = asyncHandler(async (req, res) => {
+  const cacheKey = `cache:profile:me:${req.user.accountId}`;
+  const cached = await cache.get(cacheKey);
+  if (cached) {
+    res.setHeader('X-Cache', 'HIT');
+    return ApiResponse.success(res, 200, 'Success (Redis Cache)', cached);
+  }
+
   const data = await AccountService.getMyProfile(req.user.accountId);
+  await cache.set(cacheKey, data, 120); // Cache 2 phút
+  res.setHeader('X-Cache', 'MISS');
   return ApiResponse.success(res, 200, 'Success', data);
 });
 
@@ -17,6 +27,8 @@ const getMyProfile = asyncHandler(async (req, res) => {
  */
 const updateUser = asyncHandler(async (req, res) => {
   const data = await AccountService.updateUser(req.user.userId, req.body);
+  await cache.delPattern(`cache:profile:*:${req.user.userId}*`);
+  await cache.delPattern(`cache:profile:me:*`);
   return ApiResponse.success(res, 200, 'Cập nhật thông tin thành công.', data);
 });
 
@@ -29,11 +41,8 @@ const updateAvatar = asyncHandler(async (req, res) => {
     return ApiResponse.error(res, 400, 'Vui lòng chọn file ảnh');
   }
 
-  // TODO: Upload file lên cloud storage và lấy URL
-  // Tạm thời lưu dưới dạng base64 hoặc local path
-  const avatarUrl = `data:${req.file.mimetype};base64,${req.file.buffer.toString('base64')}`;
-
-  const data = await AccountService.updateAvatar(req.user.userId, avatarUrl);
+  const data = await AccountService.updateAvatar(req.user.userId, req.file);
+  await cache.delPattern(`cache:profile:*`);
   return ApiResponse.success(res, 200, 'Cập nhật avatar thành công.', data);
 });
 
@@ -46,11 +55,18 @@ const updateCover = asyncHandler(async (req, res) => {
     return ApiResponse.error(res, 400, 'Vui lòng chọn file ảnh');
   }
 
-  // TODO: Upload file lên cloud storage và lấy URL
-  const coverUrl = `data:${req.file.mimetype};base64,${req.file.buffer.toString('base64')}`;
-
-  const data = await AccountService.updateCover(req.user.userId, coverUrl);
+  const data = await AccountService.updateCover(req.user.userId, req.file);
+  await cache.delPattern(`cache:profile:*`);
   return ApiResponse.success(res, 200, 'Cập nhật ảnh bìa thành công.', data);
+});
+
+const removeAvatar = asyncHandler(async (req, res) => {
+  const data = await AccountService.updateAvatar(req.user.userId, null);
+  return ApiResponse.success(res, 200, 'Đã gỡ avatar.', data);
+});
+const removeCover = asyncHandler(async (req, res) => {
+  const data = await AccountService.updateCover(req.user.userId, null);
+  return ApiResponse.success(res, 200, 'Đã gỡ ảnh bìa.', data);
 });
 
 /**
@@ -78,11 +94,22 @@ const updatePrivacy = asyncHandler(async (req, res) => {
  */
 const getUserProfile = asyncHandler(async (req, res) => {
   const { userId } = req.params;
+  const cacheKey = `cache:profile:${userId}`;
+  const cached = await cache.get(cacheKey);
+  if (cached) {
+    res.setHeader('X-Cache', 'HIT');
+    return ApiResponse.success(res, 200, 'Success (Redis Cache)', cached);
+  }
+
   const data = await AccountService.getUserProfile(userId, req.user.userId);
+  await cache.set(cacheKey, data, 180); // Cache 3 phút
+  res.setHeader('X-Cache', 'MISS');
   return ApiResponse.success(res, 200, 'Success', data);
 });
 
 module.exports = {
+  removeAvatar,
+  removeCover,
   getMyProfile,
   updateUser,
   updateAvatar,

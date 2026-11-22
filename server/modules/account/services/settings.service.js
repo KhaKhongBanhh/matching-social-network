@@ -1,8 +1,8 @@
 const { Op } = require('sequelize');
-const bcrypt = require('bcryptjs');
 const { models } = require('../../../utils/modelRegistry');
 const ApiError = require('../../../utils/ApiError');
 const AuthService = require('./auth.service');
+const { RefreshSessionService, withSessionLock } = require('./refreshSession.service');
 const NotificationService = require('../../notification/services/notification.service');
 const AiConsentService = require('../../ai_data/services/aiConsent.service');
 const { parseDeviceInfo } = require('../helpers/device.helper');
@@ -70,22 +70,22 @@ class SettingsService {
 
   static getActiveSessions(accountId) {
     return RefreshToken.findAll({
-      where: { account_id: accountId, is_revoked: false, expires_at: { [Op.gt]: new Date() } },
-      attributes: ['token_id', 'token_hash', 'device_info', 'ip_address', 'createdAt', 'expires_at'],
-      order: [['createdAt', 'DESC']],
+      where: { account_id: accountId, is_revoked: false, expires_at: { [Op.gt]: new Date() }, token_hash: { [Op.like]: 'rt2:%' } },
+      attributes: ['token_id', 'account_id', 'token_hash', 'device_info', 'ip_address', 'createdAt', 'expires_at'],
+      order: [['createdAt', 'DESC'], ['token_id', 'DESC']],
     });
   }
 
   /**
    * Đánh dấu session hiện tại bằng cách so khớp refresh token trong cookie với token_hash
-   * (hash = bcrypt nên phải compare từng bản ghi). Không có cookie -> không có session nào là current.
+   * v2: signed session ID + exact full-token digest. Legacy rows are not active sessions.
    */
   static async markCurrent(sessions, currentRefreshToken) {
     return Promise.all(sessions.map(async (session) => ({
       token_id: session.token_id,
       device_info: parseDeviceInfo(session.device_info),
       ip_address: session.ip_address,
-      is_current: currentRefreshToken ? await bcrypt.compare(currentRefreshToken, session.token_hash) : false,
+      is_current: RefreshSessionService.isCurrent(session, currentRefreshToken),
       created_at: session.createdAt,
       expires_at: session.expires_at,
     })));
@@ -100,15 +100,23 @@ class SettingsService {
    * Thu hồi 1 phiên (không cho thu hồi phiên hiện tại - dùng logout)
    */
   static async revokeSession(accountId, tokenId, currentRefreshToken) {
-    const session = await RefreshToken.findOne({ where: { token_id: tokenId, account_id: accountId } });
-    if (!session) throw ApiError.notFound('Không tìm thấy phiên đăng nhập');
-    if (session.is_revoked) throw ApiError.badRequest('Phiên đăng nhập này đã bị thu hồi');
-
-    if (currentRefreshToken && await bcrypt.compare(currentRefreshToken, session.token_hash)) {
-      throw ApiError.badRequest('Không thể thu hồi phiên hiện tại. Vui lòng sử dụng đăng xuất.');
-    }
-
-    await session.update({ is_revoked: true });
+    return withSessionLock(accountId, async (account, transaction) => {
+      if (!account) throw ApiError.notFound('Không tìm thấy tài khoản');
+      const session = await RefreshToken.findOne({ where: { token_id: tokenId, account_id: accountId }, transaction });
+      if (!session) throw ApiError.notFound('Không tìm thấy phiên đăng nhập');
+      if (session.is_revoked) throw ApiError.badRequest('Phiên đăng nhập này đã bị thu hồi');
+      const claims = RefreshSessionService.currentClaims(currentRefreshToken);
+      const current = claims?.accountId === accountId && await RefreshToken.findOne({
+        where: { token_id: claims.sid, account_id: accountId, is_revoked: false, expires_at: { [Op.gt]: new Date() } }, transaction,
+      });
+      if (!current || !RefreshSessionService.isCurrent(current, currentRefreshToken)) {
+        throw ApiError.badRequest('Không xác định được phiên hiện tại. Vui lòng đăng nhập lại.');
+      }
+      if (claims?.accountId === accountId && claims.sid === tokenId) {
+        throw ApiError.badRequest('Không thể thu hồi phiên hiện tại. Vui lòng sử dụng đăng xuất.');
+      }
+      await session.update({ is_revoked: true }, { transaction });
+    });
   }
 
   /**
@@ -116,18 +124,7 @@ class SettingsService {
    * @returns {Promise<{ revoked_count: number }>}
    */
   static async revokeAllOtherSessions(accountId, currentRefreshToken) {
-    if (!currentRefreshToken) {
-      throw ApiError.badRequest('Không xác định được phiên hiện tại. Hãy dùng đăng xuất tất cả thiết bị (POST /auth/logout-all).');
-    }
-
-    const sessions = await SettingsService.getActiveSessions(accountId);
-    const flags = await Promise.all(sessions.map((s) => bcrypt.compare(currentRefreshToken, s.token_hash)));
-    const idsToRevoke = sessions.filter((_, index) => !flags[index]).map((s) => s.token_id);
-
-    if (idsToRevoke.length > 0) {
-      await RefreshToken.update({ is_revoked: true }, { where: { token_id: idsToRevoke } });
-    }
-    return { revoked_count: idsToRevoke.length };
+    return RefreshSessionService.revokeOthers(accountId, currentRefreshToken);
   }
 
   // ==================== VERIFICATION ====================

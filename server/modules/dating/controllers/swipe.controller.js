@@ -1,6 +1,11 @@
 const SwipeService = require('../services/swipe.service');
 const ApiResponse = require('../../../utils/ApiResponse');
 const asyncHandler = require('../../../utils/asyncHandler');
+const { getSuperLikeQuota } = require('../helpers/superLikeQuota');
+
+async function quotaMeta(data, userId) {
+  return data.direction === 'SUPER' ? { super_like_quota: await getSuperLikeQuota(userId) } : null;
+}
 
 /**
  * POST /api/v1/dating/swipe
@@ -8,8 +13,13 @@ const asyncHandler = require('../../../utils/asyncHandler');
 const swipe = asyncHandler(async (req, res) => {
   const { swiped_id: swipedId, direction } = req.body;
   const data = await SwipeService.swipe(req.user.userId, swipedId, direction);
-  return ApiResponse.success(res, 200, data.is_match ? 'Đã match!' : 'Đã ghi nhận.', data);
+  return ApiResponse.success(res, 200, data.is_match ? 'Đã match!' : 'Đã ghi nhận.', data, await quotaMeta(data, req.user.userId));
 });
 
-module.exports = { swipe };
+const status = asyncHandler(async (req, res) => {
+  const data = await SwipeService.status(req.user.userId, req.params.userId);
+  return ApiResponse.success(res, 200, 'Success', data, await quotaMeta(data, req.user.userId));
+});
+
+module.exports = { swipe, status };
 

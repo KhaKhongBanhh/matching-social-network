@@ -1,0 +1,57 @@
+.friends-page { max-width: 1040px; }
+.friends-intro { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; }
+.friends-intro .button { flex-shrink: 0; font-size: 12px; }
+.friend-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 30px 0 22px; border-bottom: 1px solid var(--line); padding-bottom: 14px; }
+.friend-tabs a { display: flex; align-items: center; gap: 7px; padding: 11px 15px; font-size: 12px; border-radius: 8px; color: #758168; }
+.friend-tabs a[aria-current='page'] { background: #e9f0df; color: #4f673b; font-weight: 600; }
+.friend-tabs span { background: #fff8; padding: 2px 6px; border-radius: 10px; font-size: 10px; }
+.friend-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin-bottom: 25px; padding: 20px; background: #fff; border: 1px solid var(--line); border-radius: 12px; }
+.friend-query { flex: 1; min-width: 180px; }
+.friend-filters label { display: block; font-size: 11px; font-weight: 600; margin-bottom: 8px; }
+.friend-query > div { display: flex; align-items: center; gap: 9px; border: 1px solid var(--line); border-radius: 7px; padding: 0 11px; background: #fafbf8; color: #8a957f; }
+.friend-query input { border: 0; background: transparent; min-width: 0; width: 100%; padding: 11px 0; min-height: 44px; color: var(--ink); font: inherit; font-size: 13px; }
+.friend-sort select { border: 1px solid var(--line); border-radius: 7px; background: #fafbf8; color: var(--ink); font: inherit; font-size: 12px; padding: 11px; min-height: 44px; max-width: 100%; }
+.friend-filters > .button { font-size: 12px; min-height: 44px; }
+.friend-filter-error { flex-basis: 100%; color: #a24f35; font-size: 12px; }
+.friend-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin: 22px 0; padding: 0; list-style: none; }
+.friend-grid > li { min-width: 0; }
+.friend-card { height: 100%; padding: 23px; border: 1px solid var(--line); border-radius: 13px; background: #fff; display: flex; flex-direction: column; }
+.friend-person { display: flex; align-items: center; gap: 13px; min-width: 0; }
+.friend-person > div { min-width: 0; }
+.friend-person .avatar { width: 56px; height: 56px; flex-shrink: 0; font-size: 19px; }
+.friend-person h2 { font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+.friend-username { color: #929b87; font-size: 10px; overflow-wrap: anywhere; margin-top: 4px; }
+.friend-relationship { font-size: 11px; color: #7b896d; margin-top: 6px; }
+.friend-bio, .friend-message { font-size: 12px; color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 17px; line-height: 1.8; }
+.friend-message { background: #f5f7f0; border-radius: 8px; padding: 11px; }
+.friend-card-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 21px; }
+.friend-card-actions .button { font-size: 11px; min-height: 39px; padding: 9px 13px; }
+.friend-empty { border: 1px dashed #d9e0cf; background: #f8faf5; padding: 48px 22px; text-align: center; border-radius: 13px; color: #7e8e6d; margin-top: 24px; }
+.friend-empty h2 { font-size: 18px; font-weight: 500; color: #536844; margin-top: 18px; }
+.friend-empty p { font-size: 12px; line-height: 1.8; margin-top: 10px; }
+.friend-error, .friend-notice { margin-top: 16px; padding: 14px 16px; border-radius: 8px; border: 1px solid #e7d2c4; background: #fff4ec; color: #99543b; font-size: 12px; line-height: 1.8; overflow-wrap: anywhere; }
+.friend-error .button { font-size: 11px; min-height: 35px; margin-top: 10px; padding: 7px 10px; }
+.friend-notice { display: flex; align-items: center; gap: 9px; color: #556e3f; border-color: #d8e3cb; background: #edf3e5; }
+.friend-pagination { text-align: center; margin: 26px 0; }
+.friend-pagination .button { font-size: 12px; }
+.friend-confirm { margin: auto; width: min(460px, calc(100vw - 28px)); max-height: calc(100dvh - 36px); overflow: auto; border: 1px solid var(--line); border-radius: 15px; padding: 28px; background: #fff; color: var(--ink); box-shadow: 0 20px 70px #18251338; }
+.friend-confirm::backdrop { background: #202b20a6; }
+.friend-confirm h2 { font-size: 21px; overflow-wrap: anywhere; }
+.friend-confirm > p { font-size: 13px; color: var(--muted); line-height: 1.8; margin-top: 14px; }
+.friend-confirm footer { display: flex; gap: 10px; justify-content: flex-end; border-top: 1px solid var(--line); margin-top: 24px; padding-top: 19px; }
+.friend-confirm footer .button { font-size: 12px; }
+.friend-confirm .button--danger { background: #a34336; color: #fff; border-color: #a34336; }
+.friend-confirm .button--danger:hover { background: #87382e; }
+@media (max-width: 700px) {
+  .friend-grid { grid-template-columns: minmax(0, 1fr); }
+  .friends-intro { flex-wrap: wrap; }
+  .friend-tabs { gap: 5px; }
+  .friend-tabs a { font-size: 11px; padding: 10px; }
+  .friend-filters { padding: 16px; }
+  .friend-query { flex-basis: 100%; min-width: 0; }
+  .friend-sort { flex: 1; min-width: 0; }
+  .friend-sort select { width: 100%; }
+  .friend-card { padding: 19px; }
+  .friend-confirm { padding: 22px 18px; }
+  .friend-confirm footer .button { flex: 1; padding: 11px 7px; }
+}

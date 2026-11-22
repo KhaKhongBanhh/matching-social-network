@@ -1,4 +1,4 @@
-const { models } = require('../../../utils/modelRegistry');
+const { sequelize, models } = require('../../../utils/modelRegistry');
 const ApiError = require('../../../utils/ApiError');
 const { getPaginationMeta } = require('../../../utils/pagination');
 const NotificationService = require('../../notification/services/notification.service');
@@ -22,12 +22,47 @@ const COMMENT_INCLUDES = () => [
 const getAccessibleComment = async (commentId, viewerId) => {
   const comment = await Comment.findOne({
     where: { comment_id: commentId, is_deleted: false },
-    include: [{ model: Post, as: 'post' }],
+    include: [{ model: Post, as: 'post' }, ...COMMENT_INCLUDES()],
   });
   if (!comment || !(await canViewPost(comment.post, viewerId))) {
     throw ApiError.notFound('Bình luận không tồn tại hoặc bạn không có quyền xem');
   }
+  if ((await getBlockedUserIds(viewerId)).includes(comment.user_id)) {
+    throw ApiError.notFound('Bình luận không tồn tại hoặc bạn không có quyền xem');
+  }
+  if (comment.parent_comment_id && !(await Comment.findOne({ where: {
+    comment_id: comment.parent_comment_id, post_id: comment.post_id, is_deleted: false,
+  } }))) throw ApiError.notFound('Bình luận không tồn tại hoặc bạn không có quyền xem');
   return comment;
+};
+
+// A post row is the common lock for comment writes. Creating a reply must
+// serialize with deleting its root; otherwise a reply can survive the deletion.
+// No external notification work is performed while holding the lock.
+const withPostWriteLock = (postId, viewerId, work, isAdmin = false) => sequelize.transaction(async transaction => {
+  const post = await Post.findOne({ where: { post_id: postId, is_deleted: false },
+    transaction, lock: transaction.LOCK.UPDATE });
+  if (!post || (!isAdmin && !(await canViewPost(post, viewerId, { transaction })))) {
+    throw ApiError.notFound('Bài viết không tồn tại hoặc bạn không có quyền xem');
+  }
+  return work(post, transaction);
+});
+
+const withCommentWriteLock = async (commentId, viewerId, work, isAdmin = false, moderating = false) => {
+  const identity = await Comment.findByPk(commentId, { attributes: ['post_id'] });
+  if (!identity) throw ApiError.notFound('Bình luận không tồn tại');
+  return withPostWriteLock(identity.post_id, viewerId, async (post, transaction) => {
+    const comment = await Comment.findOne({ where: { comment_id: commentId, post_id: post.post_id, is_deleted: false }, transaction });
+    if (!comment) throw ApiError.notFound('Bình luận không tồn tại');
+    if (!isAdmin && !(moderating && post.user_id === viewerId)
+      && (await getBlockedUserIds(viewerId, { transaction })).includes(comment.user_id)) {
+      throw ApiError.notFound('Bình luận không tồn tại');
+    }
+    if (comment.parent_comment_id && !(await Comment.findOne({ where: {
+      comment_id: comment.parent_comment_id, post_id: post.post_id, is_deleted: false,
+    }, transaction }))) throw ApiError.notFound('Bình luận không tồn tại');
+    return work(comment, post, transaction);
+  }, isAdmin);
 };
 
 /**
@@ -39,29 +74,28 @@ const blockedFilter = async (viewerId) => {
 };
 
 class CommentService {
+  static async getCommentById(commentId, viewerId) {
+    const comment = await getAccessibleComment(commentId, viewerId);
+    const [result] = await enrichComments([comment], viewerId);
+    return result;
+  }
+
   /**
    * Tạo comment (hỗ trợ reply qua parent_comment_id)
    */
   static async createComment(postId, userId, { content, parent_comment_id: parentId }) {
-    const post = await getAccessiblePost(postId, userId);
-
-    let parent = null;
-    if (parentId) {
-      parent = await Comment.findOne({ where: { comment_id: parentId, is_deleted: false } });
-      if (!parent || parent.post_id !== postId) {
-        throw ApiError.badRequest('Bình luận cha không tồn tại hoặc không thuộc bài viết này');
+    const { post, parent, comment } = await withPostWriteLock(postId, userId, async (post, transaction) => {
+      let parent = null;
+      if (parentId) {
+        parent = await Comment.findOne({ where: { comment_id: parentId, post_id: postId, is_deleted: false }, transaction });
+        if (parent?.parent_comment_id) {
+          parent = await Comment.findOne({ where: { comment_id: parent.parent_comment_id, post_id: postId, is_deleted: false }, transaction });
+        }
+        if (!parent) throw ApiError.badRequest('Bình luận cha không tồn tại hoặc không thuộc bài viết này');
       }
-      // Giới hạn 2 cấp: reply vào 1 reply -> gắn vào comment gốc
-      if (parent.parent_comment_id) {
-        parent = await Comment.findByPk(parent.parent_comment_id) || parent;
-      }
-    }
-
-    const comment = await Comment.create({
-      post_id: postId,
-      user_id: userId,
-      parent_comment_id: parent ? parent.comment_id : null,
-      content: content.trim(),
+      const comment = await Comment.create({ post_id: postId, user_id: userId,
+        parent_comment_id: parent ? parent.comment_id : null, content: content.trim() }, { transaction });
+      return { post, parent, comment };
     });
 
     // Thông báo
@@ -145,15 +179,10 @@ class CommentService {
    * Sửa comment (chỉ chủ comment)
    */
   static async updateComment(commentId, userId, content) {
-    const comment = await Comment.findOne({ where: { comment_id: commentId, is_deleted: false } });
-    if (!comment) {
-      throw ApiError.notFound('Bình luận không tồn tại');
-    }
-    if (comment.user_id !== userId) {
-      throw ApiError.forbidden('Bạn không có quyền sửa bình luận này');
-    }
-
-    await comment.update({ content: content.trim() });
+    await withCommentWriteLock(commentId, userId, async (comment, post, transaction) => {
+      if (comment.user_id !== userId) throw ApiError.forbidden('Bạn không có quyền sửa bình luận này');
+      await comment.update({ content: content.trim() }, { transaction });
+    });
 
     const updated = await Comment.findByPk(commentId, { include: COMMENT_INCLUDES() });
     const [result] = await enrichComments([updated], userId);
@@ -164,40 +193,30 @@ class CommentService {
    * Xóa comment (soft delete) - chủ comment, chủ bài viết hoặc ADMIN
    */
   static async deleteComment(commentId, currentUser) {
-    const comment = await Comment.findOne({
-      where: { comment_id: commentId, is_deleted: false },
-      include: [{ model: Post, as: 'post', attributes: ['post_id', 'user_id'] }],
-    });
-    if (!comment) {
-      throw ApiError.notFound('Bình luận không tồn tại');
-    }
-
-    const isOwner = comment.user_id === currentUser.userId;
-    const isPostOwner = comment.post && comment.post.user_id === currentUser.userId;
     const isAdmin = currentUser.role === 'ADMIN';
-    if (!isOwner && !isPostOwner && !isAdmin) {
-      throw ApiError.forbidden('Bạn không có quyền xóa bình luận này');
-    }
-
-    await comment.update({ is_deleted: true });
-    return { comment_id: commentId };
+    return withCommentWriteLock(commentId, currentUser.userId, async (comment, post, transaction) => {
+      if (comment.user_id !== currentUser.userId && post.user_id !== currentUser.userId && !isAdmin) {
+        throw ApiError.forbidden('Bạn không có quyền xóa bình luận này');
+      }
+      const where = { post_id: post.post_id, is_deleted: false, ...(comment.parent_comment_id
+        ? { comment_id: commentId }
+        : { [Op.or]: [{ comment_id: commentId }, { parent_comment_id: commentId }] }) };
+      const [deletedCount] = await Comment.update({ is_deleted: true }, { where, transaction });
+      return { comment_id: commentId, parent_comment_id: comment.parent_comment_id, deleted_count: deletedCount };
+    }, isAdmin, true);
   }
 
   /**
    * Like / unlike comment (toggle)
    */
   static async toggleLike(commentId, userId) {
-    const comment = await getAccessibleComment(commentId, userId);
-
-    const existing = await CommentLike.findOne({ where: { comment_id: commentId, user_id: userId } });
-    let isLiked;
-    if (existing) {
-      await existing.destroy();
-      isLiked = false;
-    } else {
-      await CommentLike.create({ comment_id: commentId, user_id: userId });
-      isLiked = true;
-
+    const { comment, isLiked, likesCount } = await withCommentWriteLock(commentId, userId, async (comment, post, transaction) => {
+      const existing = await CommentLike.findOne({ where: { comment_id: commentId, user_id: userId }, transaction });
+      if (existing) await existing.destroy({ transaction });
+      else await CommentLike.create({ comment_id: commentId, user_id: userId }, { transaction });
+      return { comment, isLiked: !existing, likesCount: await CommentLike.count({ where: { comment_id: commentId }, transaction }) };
+    });
+    if (isLiked) {
       NotificationService.notify({
         recipientId: comment.user_id,
         senderId: userId,
@@ -207,7 +226,6 @@ class CommentService {
       });
     }
 
-    const likesCount = await CommentLike.count({ where: { comment_id: commentId } });
     return { comment_id: commentId, is_liked: isLiked, likes_count: likesCount };
   }
 }

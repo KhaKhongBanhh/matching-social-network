@@ -1,6 +1,5 @@
-version: '3.9'
-
 services:
+  # 1. DATABASE LAYER - PostgreSQL 16
   postgres:
     image: postgres:16-alpine
     container_name: msn_postgres
@@ -10,15 +9,138 @@ services:
       POSTGRES_PASSWORD: postgres123
       POSTGRES_DB: matching_social_network
     ports:
-      - "5433:5432"
+      - "5433:5432" # Ánh xạ cổng ra ngoài cho pgAdmin / DBeaver phát triển
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    networks:
+      - msn_network
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d matching_social_network"]
       interval: 10s
       timeout: 5s
       retries: 5
 
+  # 2. CACHING & PUB/SUB LAYER - Redis 7
+  redis:
+    image: redis:7-alpine
+    container_name: msn_redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - msn_network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # 3. CORE BACKEND & SOCKET.IO - Express Server
+  server:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    container_name: msn_server
+    restart: unless-stopped
+    environment:
+      PORT: 3000
+      NODE_ENV: production
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: matching_social_network
+      ACCOUNT_DB_USER: postgres
+      ACCOUNT_DB_PASS: postgres123
+      AUTH_DB_USER: postgres
+      AUTH_DB_PASS: postgres123
+      FRIEND_DB_USER: postgres
+      FRIEND_DB_PASS: postgres123
+      CONTENT_DB_USER: postgres
+      CONTENT_DB_PASS: postgres123
+      DATING_DB_USER: postgres
+      DATING_DB_PASS: postgres123
+      CONVERSATION_DB_USER: postgres
+      CONVERSATION_DB_PASS: postgres123
+      NOTIFICATION_DB_USER: postgres
+      NOTIFICATION_DB_PASS: postgres123
+      ADVERTISEMENT_DB_USER: postgres
+      ADVERTISEMENT_DB_PASS: postgres123
+      AI_DATA_DB_USER: postgres
+      AI_DATA_DB_PASS: postgres123
+      JWT_ACCESS_SECRET: your_access_secret_key_here_change_in_production
+      JWT_REFRESH_SECRET: your_refresh_secret_key_here_change_in_production
+      JWT_ACCESS_EXPIRES_IN: 15m
+      JWT_REFRESH_EXPIRES_IN: 7d
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      CLIENT_URL: http://localhost
+    volumes:
+      - uploads_data:/app/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - msn_network
+
+  # 4. API GATEWAY - Centralized Auth, Rate Limit & Reverse Proxy
+  api-gateway:
+    build:
+      context: ./api-gateway
+      dockerfile: Dockerfile
+    container_name: msn_api_gateway
+    restart: unless-stopped
+    environment:
+      PORT: 8000
+      TARGET_SERVER: http://server:3000
+      JWT_ACCESS_SECRET: your_access_secret_key_here_change_in_production
+      CLIENT_URL: http://localhost
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+    depends_on:
+      - server
+      - redis
+    networks:
+      - msn_network
+
+  # 5. FRONTEND CLIENT - React 19 + Vite SPA
+  client:
+    build:
+      context: ./client
+      dockerfile: Dockerfile
+    container_name: msn_client
+    restart: unless-stopped
+    networks:
+      - msn_network
+
+  # 6. INGRESS CONTROLLER - Nginx Reverse Proxy (Single Entry Point)
+  nginx:
+    build:
+      context: ./nginx
+      dockerfile: Dockerfile
+    container_name: msn_nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    depends_on:
+      - api-gateway
+      - client
+      - server
+    networks:
+      - msn_network
+
 volumes:
   postgres_data:
     driver: local
+  redis_data:
+    driver: local
+  uploads_data:
+    driver: local
+
+networks:
+  msn_network:
+    driver: bridge

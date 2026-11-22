@@ -4,6 +4,7 @@ const ApiError = require('../../../utils/ApiError');
 const { getPaginationMeta } = require('../../../utils/pagination');
 const { saveFiles, deleteFiles } = require('../../../utils/fileStorage');
 const NotificationService = require('../../notification/services/notification.service');
+const { publishPostReactionChange } = require('../helpers/postReactionEvents');
 const {
   USER_BASIC_ATTRIBUTES,
   areFriends,
@@ -28,6 +29,17 @@ const {
 const {
   User, Post, PostMedia, PostReaction, Hashtag, PostHashtag, SavedPost, PostShare,
 } = models;
+
+// Lock the parent even when no reaction exists yet. This serializes toggles,
+// explicit removal and post edit/delete across tabs and API processes.
+const withReactionWriteLock = (postId, userId, work) => sequelize.transaction(async transaction => {
+  const post = await Post.findOne({ where: { post_id: postId, is_deleted: false },
+    transaction, lock: transaction.LOCK.UPDATE });
+  if (!post || !(await canViewPost(post, userId, { transaction }))) {
+    throw ApiError.notFound('Bài viết không tồn tại hoặc bạn không có quyền xem');
+  }
+  return work(post, transaction);
+});
 
 // ==========================================================
 // HASHTAG SYNC (dùng nội bộ trong transaction)
@@ -156,9 +168,10 @@ class PostService {
    * @param {object} data - { content, visibility, remove_media_ids }
    */
   static async updatePost(postId, userId, data, files = []) {
+    // Fast permission check before writing uploads. All mutable state is read
+    // again under the post lock below, shared with comment writes/deletion.
     const post = await Post.findOne({
       where: { post_id: postId, is_deleted: false },
-      include: [{ model: PostMedia, as: 'media', attributes: ['media_id', 'url', 'order_index'] }],
     });
     if (!post) {
       throw ApiError.notFound('Bài viết không tồn tại');
@@ -167,29 +180,27 @@ class PostService {
       throw ApiError.forbidden('Bạn không có quyền sửa bài viết này');
     }
 
-    // Media cần xóa (chỉ lấy những media thuộc bài viết này)
     const requestedRemoveIds = parseIdList(data.remove_media_ids);
-    const mediaToRemove = post.media.filter((m) => requestedRemoveIds.includes(m.media_id));
-    const remainingMedia = post.media.filter((m) => !requestedRemoveIds.includes(m.media_id));
-
-    if (remainingMedia.length + files.length > MAX_POST_MEDIA) {
-      throw ApiError.badRequest(`Tối đa ${MAX_POST_MEDIA} hình ảnh/video cho mỗi bài viết`);
-    }
-
-    // Nội dung mới (nếu client gửi content)
-    const contentChanged = data.content !== undefined;
-    const newContent = contentChanged
-      ? (typeof data.content === 'string' && data.content.trim() ? data.content.trim() : null)
-      : post.content;
-
-    if (!newContent && remainingMedia.length + files.length === 0) {
-      throw ApiError.badRequest('Bài viết phải có nội dung hoặc ít nhất 1 hình ảnh/video');
-    }
-
     const savedFiles = await saveFiles(files, 'posts');
-
+    let mediaToRemove;
     try {
-      await sequelize.transaction(async (transaction) => {
+      mediaToRemove = await sequelize.transaction(async (transaction) => {
+        const post = await Post.findOne({ where: { post_id: postId, is_deleted: false },
+          transaction, lock: transaction.LOCK.UPDATE });
+        if (!post) throw ApiError.notFound('Bài viết không tồn tại');
+        if (post.user_id !== userId) throw ApiError.forbidden('Bạn không có quyền sửa bài viết này');
+        const media = await PostMedia.findAll({ where: { post_id: postId }, transaction });
+        const mediaToRemove = media.filter(m => requestedRemoveIds.includes(m.media_id));
+        const remainingMedia = media.filter(m => !requestedRemoveIds.includes(m.media_id));
+        if (remainingMedia.length + savedFiles.length > MAX_POST_MEDIA) {
+          throw ApiError.badRequest(`Tối đa ${MAX_POST_MEDIA} hình ảnh/video cho mỗi bài viết`);
+        }
+        const contentChanged = data.content !== undefined;
+        const newContent = contentChanged
+          ? (typeof data.content === 'string' && data.content.trim() ? data.content.trim() : null) : post.content;
+        if (!newContent && remainingMedia.length + savedFiles.length === 0) {
+          throw ApiError.badRequest('Bài viết phải có nội dung hoặc ít nhất 1 hình ảnh/video');
+        }
         // 1. Cập nhật content, visibility
         const updateData = {};
         if (contentChanged) updateData.content = newContent;
@@ -229,12 +240,14 @@ class PostService {
           await detachHashtags(postId, toRemove, transaction);
           await attachHashtags(postId, toAdd, transaction);
         }
+        return mediaToRemove;
       });
     } catch (error) {
       await deleteFiles(savedFiles.map((f) => f.url));
       throw error;
     }
 
+    if (data.visibility !== undefined) void publishPostReactionChange(postId, 'access');
     // Xóa file vật lý của media đã gỡ (sau khi commit thành công)
     await deleteFiles(mediaToRemove.map((m) => m.url));
 
@@ -246,15 +259,13 @@ class PostService {
    * Không xóa reactions, comments, media (giữ lại data)
    */
   static async deletePost(postId, currentUser) {
-    const post = await Post.findOne({ where: { post_id: postId, is_deleted: false } });
-    if (!post) {
-      throw ApiError.notFound('Bài viết không tồn tại');
-    }
-    if (post.user_id !== currentUser.userId && currentUser.role !== 'ADMIN') {
-      throw ApiError.forbidden('Bạn không có quyền xóa bài viết này');
-    }
-
     await sequelize.transaction(async (transaction) => {
+      const post = await Post.findOne({ where: { post_id: postId, is_deleted: false },
+        transaction, lock: transaction.LOCK.UPDATE });
+      if (!post) throw ApiError.notFound('Bài viết không tồn tại');
+      if (post.user_id !== currentUser.userId && currentUser.role !== 'ADMIN') {
+        throw ApiError.forbidden('Bạn không có quyền xóa bài viết này');
+      }
       await post.update({ is_deleted: true }, { transaction });
 
       // Giảm post_count cho các hashtag liên quan
@@ -267,6 +278,7 @@ class PostService {
       await decrementHashtagCounts(links.map((l) => l.hashtag_id), transaction);
     });
 
+    void publishPostReactionChange(postId, 'access');
     return { post_id: postId };
   }
 
@@ -377,7 +389,7 @@ class PostService {
 
     const { rows, count } = await SavedPost.findAndCountAll({
       where: { user_id: userId },
-      attributes: ['save_id', 'post_id', 'createdAt'],
+      attributes: ['post_id', [sequelize.fn('MAX', sequelize.col('SavedPost.created_at')), 'saved_at']],
       include: [{
         model: Post,
         as: 'post',
@@ -385,17 +397,18 @@ class PostService {
         required: true,
         where: buildVisiblePostWhere(userId, context),
       }],
-      order: [['createdAt', 'DESC']],
+      group: ['SavedPost.post_id'],
+      order: [[sequelize.literal('"saved_at"'), 'DESC'], ['post_id', 'DESC']],
       limit,
       offset,
     });
 
     const posts = await fetchPostsByIds(rows.map((r) => r.post_id), userId);
-    const savedAtMap = new Map(rows.map((r) => [r.post_id, r.createdAt]));
+    const savedAtMap = new Map(rows.map((r) => [r.post_id, r.get('saved_at')]));
 
     return {
       items: posts.map((p) => ({ ...p, saved_at: savedAtMap.get(p.post_id) })),
-      meta: getPaginationMeta(page, limit, count),
+      meta: getPaginationMeta(page, limit, count.length),
     };
   }
 
@@ -410,26 +423,30 @@ class PostService {
    * - Đã có khác type: cập nhật type
    */
   static async toggleReaction(postId, userId, type) {
-    const post = await getAccessiblePost(postId, userId);
+    const { post, result } = await withReactionWriteLock(postId, userId, async (post, transaction) => {
+      const existing = await PostReaction.findOne({ where: { post_id: postId, user_id: userId }, transaction });
+      let myReaction = type;
+      let action;
 
-    const existing = await PostReaction.findOne({ where: { post_id: postId, user_id: userId } });
-    let myReaction = type;
-    let action;
+      if (!existing) {
+        await PostReaction.create({ post_id: postId, user_id: userId, type }, { transaction });
+        action = 'CREATED';
+      } else if (existing.type === type) {
+        await existing.destroy({ transaction });
+        myReaction = null;
+        action = 'REMOVED';
+      } else {
+        await existing.update({ type }, { transaction });
+        action = 'UPDATED';
+      }
 
-    if (!existing) {
-      await PostReaction.create({ post_id: postId, user_id: userId, type });
-      action = 'CREATED';
-    } else if (existing.type === type) {
-      await existing.destroy();
-      myReaction = null;
-      action = 'REMOVED';
-    } else {
-      await existing.update({ type });
-      action = 'UPDATED';
-    }
+      return { post, result: { action, my_reaction: myReaction,
+        reactions_count: await getReactionSummary(postId, { transaction }) } };
+    });
 
+    void publishPostReactionChange(postId);
     // Chỉ thông báo khi tạo mới reaction
-    if (action === 'CREATED') {
+    if (result.action === 'CREATED') {
       NotificationService.notify({
         recipientId: post.user_id,
         senderId: userId,
@@ -439,27 +456,27 @@ class PostService {
       });
     }
 
-    return {
-      action,
-      my_reaction: myReaction,
-      reactions_count: await getReactionSummary(postId),
-    };
+    return result;
   }
 
   /**
    * Xóa reaction của mình
    */
   static async removeReaction(postId, userId) {
-    const existing = await PostReaction.findOne({ where: { post_id: postId, user_id: userId } });
-    if (!existing) {
-      throw ApiError.notFound('Bạn chưa bày tỏ cảm xúc về bài viết này');
-    }
-    await existing.destroy();
+    const result = await withReactionWriteLock(postId, userId, async (post, transaction) => {
+      const existing = await PostReaction.findOne({ where: { post_id: postId, user_id: userId }, transaction });
+      if (!existing) {
+        throw ApiError.notFound('Bạn chưa bày tỏ cảm xúc về bài viết này');
+      }
+      await existing.destroy({ transaction });
 
-    return {
-      my_reaction: null,
-      reactions_count: await getReactionSummary(postId),
-    };
+      return {
+        my_reaction: null,
+        reactions_count: await getReactionSummary(postId, { transaction }),
+      };
+    });
+    void publishPostReactionChange(postId);
+    return result;
   }
 
   /**
@@ -479,7 +496,7 @@ class PostService {
     const { rows, count } = await PostReaction.findAndCountAll({
       where,
       include: [{ model: User, as: 'user', attributes: USER_BASIC_ATTRIBUTES }],
-      order: [['createdAt', 'DESC']],
+      order: [['createdAt', 'DESC'], ['reaction_id', 'DESC']],
       limit,
       offset,
     });
@@ -506,16 +523,29 @@ class PostService {
    * Lưu / bỏ lưu bài viết (toggle)
    */
   static async toggleSave(postId, userId) {
-    await getAccessiblePost(postId, userId);
+    return PostService.setSaved(postId, userId, null);
+  }
 
-    const existing = await SavedPost.findOne({ where: { post_id: postId, user_id: userId } });
-    if (existing) {
-      await existing.destroy();
-      return { post_id: postId, is_saved: false };
-    }
-
-    await SavedPost.create({ post_id: postId, user_id: userId });
-    return { post_id: postId, is_saved: true };
+  static async setSaved(postId, userId, desired) {
+    // Serialize all supported save writers, including absent rows and legacy toggle.
+    // Explicit removal needs no read permission and can clean up a now-hidden post.
+    return sequelize.transaction(async transaction => {
+      const viewer = await User.findByPk(userId, { transaction, lock: transaction.LOCK.UPDATE });
+      if (!viewer) throw ApiError.notFound('Không tìm thấy người dùng');
+      if (desired !== false) {
+        const post = await Post.findOne({ where: { post_id: postId, is_deleted: false }, transaction, lock: transaction.LOCK.UPDATE });
+        if (!post || !(await canViewPost(post, userId, { transaction }))) {
+          throw ApiError.notFound('Bài viết không tồn tại hoặc bạn không có quyền xem');
+        }
+      }
+      const where = { post_id: postId, user_id: userId };
+      const rows = await SavedPost.findAll({ where, transaction, order: [['createdAt', 'DESC'], ['save_id', 'DESC']] });
+      const saved = desired === null ? rows.length === 0 : desired;
+      if (!saved) await SavedPost.destroy({ where, transaction });
+      else if (!rows.length) await SavedPost.create(where, { transaction });
+      else if (rows.length > 1) await SavedPost.destroy({ where: { ...where, save_id: { [Op.ne]: rows[0].save_id } }, transaction });
+      return { post_id: postId, is_saved: saved };
+    });
   }
 
   /**

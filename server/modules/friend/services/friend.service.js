@@ -1,5 +1,5 @@
 const { Op } = require('sequelize');
-const { sequelize, models } = require('../../../utils/modelRegistry');
+const { models } = require('../../../utils/modelRegistry');
 const ApiError = require('../../../utils/ApiError');
 const { getPaginationMeta } = require('../../../utils/pagination');
 const NotificationService = require('../../notification/services/notification.service');
@@ -10,8 +10,11 @@ const {
   findFriendship,
   areFriends,
   isBlockedEither,
+  getBlockedUserIds,
   escapeLike,
   formatUser,
+  withUserPair,
+  readRelationship,
 } = require('../helpers/friend.helper');
 
 const { User, UserProfile, FriendRequest, Friendship, UserBlock } = models;
@@ -40,6 +43,19 @@ const requestPairWhere = (userId1, userId2) => ({
 });
 
 class FriendService {
+  // All relationship writes and reconciliation reads share this lock order.
+  // Lock existing user rows, including when no request/friendship row exists yet.
+  static async _withPair(first, second, work, requireActive = false) {
+    return withUserPair(first, second, work, requireActive);
+  }
+
+  static async _withPendingRequest(requestId, userId, role, work, requireActive = false) {
+    const seed = await FriendService._getPendingRequestFor(requestId, userId, role);
+    return FriendService._withPair(seed.sender_id, seed.receiver_id, async transaction => {
+      const request = await FriendService._getPendingRequestFor(requestId, userId, role, { transaction, lock: transaction.LOCK.UPDATE });
+      return work(request, transaction);
+    }, requireActive);
+  }
   // ==========================================================
   // LỜI MỜI KẾT BẠN
   // ==========================================================
@@ -53,40 +69,26 @@ class FriendService {
       throw ApiError.badRequest('Không thể kết bạn với chính mình');
     }
 
-    // 2. Receiver phải tồn tại
-    const receiver = await User.findByPk(receiverId, { attributes: ['user_id'] });
-    if (!receiver) {
-      throw ApiError.notFound('Không tìm thấy người dùng');
-    }
-
-    // 3. Block check 2 chiều
-    if (await isBlockedEither(senderId, receiverId)) {
-      throw ApiError.badRequest('Không thể gửi lời mời kết bạn');
-    }
-
-    // 4. Đã là bạn bè chưa
-    if (await areFriends(senderId, receiverId)) {
-      throw ApiError.conflict('Hai bạn đã là bạn bè');
-    }
-
-    // 5. Đã có lời mời PENDING chưa (cả 2 chiều)
-    const existingRequest = await FriendRequest.findOne({
-      where: { status: 'PENDING', ...requestPairWhere(senderId, receiverId) },
-    });
-    if (existingRequest) {
-      if (existingRequest.sender_id === receiverId) {
-        throw ApiError.conflict('Người này đã gửi lời mời cho bạn, hãy chấp nhận lời mời');
+    const request = await FriendService._withPair(senderId, receiverId, async transaction => {
+      if (await isBlockedEither(senderId, receiverId, { transaction })) {
+        throw ApiError.badRequest('Không thể gửi lời mời kết bạn');
       }
-      throw ApiError.conflict('Lời mời kết bạn đã được gửi trước đó');
-    }
-
-    // 6. Tạo friend_request
-    const request = await FriendRequest.create({
-      sender_id: senderId,
-      receiver_id: receiverId,
-      status: 'PENDING',
-      message: message || null,
-    });
+      if (await areFriends(senderId, receiverId, { transaction })) {
+        throw ApiError.conflict('Hai bạn đã là bạn bè');
+      }
+      const existingRequest = await FriendRequest.findOne({
+        where: { status: 'PENDING', ...requestPairWhere(senderId, receiverId) }, transaction,
+      });
+      if (existingRequest) {
+        if (existingRequest.sender_id === receiverId) {
+          throw ApiError.conflict('Người này đã gửi lời mời cho bạn, hãy chấp nhận lời mời');
+        }
+        throw ApiError.conflict('Lời mời kết bạn đã được gửi trước đó');
+      }
+      return FriendRequest.create({
+        sender_id: senderId, receiver_id: receiverId, status: 'PENDING', message: message || null,
+      }, { transaction });
+    }, true);
 
     // 7. Thông báo cho receiver
     NotificationService.notify({
@@ -105,8 +107,8 @@ class FriendService {
    * Tìm lời mời PENDING và kiểm tra quyền thao tác
    * @param {'sender'|'receiver'} role - Vai trò bắt buộc của user hiện tại
    */
-  static async _getPendingRequestFor(requestId, userId, role) {
-    const request = await FriendRequest.findByPk(requestId);
+  static async _getPendingRequestFor(requestId, userId, role, options = {}) {
+    const request = await FriendRequest.findByPk(requestId, options);
     if (!request) {
       throw ApiError.notFound('Không tìm thấy lời mời kết bạn');
     }
@@ -127,13 +129,12 @@ class FriendService {
    * Chấp nhận lời mời kết bạn
    */
   static async acceptRequest(requestId, userId) {
-    const request = await FriendService._getPendingRequestFor(requestId, userId, 'receiver');
-
-    if (await isBlockedEither(request.sender_id, request.receiver_id)) {
-      throw ApiError.badRequest('Không thể chấp nhận lời mời kết bạn');
-    }
-
-    const friendship = await sequelize.transaction(async (transaction) => {
+    let request;
+    const friendship = await FriendService._withPendingRequest(requestId, userId, 'receiver', async (pending, transaction) => {
+      request = pending;
+      if (await isBlockedEither(request.sender_id, request.receiver_id, { transaction })) {
+        throw ApiError.badRequest('Không thể chấp nhận lời mời kết bạn');
+      }
       await request.update({ status: 'ACCEPTED' }, { transaction });
 
       // Tránh tạo trùng nếu friendship đã tồn tại
@@ -143,7 +144,7 @@ class FriendService {
       // Luôn lưu user_id nhỏ hơn ở user_id_1 để dễ query
       const [id1, id2] = [request.sender_id, request.receiver_id].sort();
       return Friendship.create({ user_id_1: id1, user_id_2: id2 }, { transaction });
-    });
+    }, true);
 
     // Thông báo cho người gửi lời mời
     NotificationService.notify({
@@ -166,18 +167,20 @@ class FriendService {
    * Từ chối lời mời kết bạn (không tạo notification)
    */
   static async rejectRequest(requestId, userId) {
-    const request = await FriendService._getPendingRequestFor(requestId, userId, 'receiver');
-    await request.update({ status: 'REJECTED' });
-    return formatRequest(request);
+    return FriendService._withPendingRequest(requestId, userId, 'receiver', async (request, transaction) => {
+      await request.update({ status: 'REJECTED' }, { transaction });
+      return formatRequest(request);
+    });
   }
 
   /**
    * Hủy lời mời đã gửi
    */
   static async cancelRequest(requestId, userId) {
-    const request = await FriendService._getPendingRequestFor(requestId, userId, 'sender');
-    await request.update({ status: 'CANCELLED' });
-    return formatRequest(request);
+    return FriendService._withPendingRequest(requestId, userId, 'sender', async (request, transaction) => {
+      await request.update({ status: 'CANCELLED' }, { transaction });
+      return formatRequest(request);
+    });
   }
 
   /**
@@ -187,7 +190,7 @@ class FriendService {
     const { rows, count } = await FriendRequest.findAndCountAll({
       where: { receiver_id: userId, status: 'PENDING' },
       include: [{ model: User, as: 'sender', attributes: USER_BASIC_ATTRIBUTES }],
-      order: [['createdAt', 'DESC']],
+      order: [['createdAt', 'DESC'], ['request_id', 'DESC']],
       limit,
       offset,
     });
@@ -210,7 +213,7 @@ class FriendService {
     const { rows, count } = await FriendRequest.findAndCountAll({
       where: { sender_id: userId, status: 'PENDING' },
       include: [{ model: User, as: 'receiver', attributes: USER_BASIC_ATTRIBUTES }],
-      order: [['createdAt', 'DESC']],
+      order: [['createdAt', 'DESC'], ['request_id', 'DESC']],
       limit,
       offset,
     });
@@ -232,21 +235,24 @@ class FriendService {
 
   /**
    * Lấy danh sách bạn bè của 1 user (dùng chung cho "của mình" và "của user khác")
+   * @param {string} viewerId
    * @param {string} targetUserId
    * @param {object} options - { page, limit, offset, search, sort: 'recent'|'name' }
    */
-  static async _listFriendsOf(targetUserId, { page, limit, offset, search, sort }) {
+  static async _listFriendsOf(viewerId, targetUserId, { page, limit, offset, search, sort }) {
     // 1. Lấy toàn bộ friendships (chỉ các cột cần thiết), mới nhất trước
     const friendships = await Friendship.findAll({
       where: { [Op.or]: [{ user_id_1: targetUserId }, { user_id_2: targetUserId }] },
       attributes: ['friendship_id', 'user_id_1', 'user_id_2', 'createdAt'],
-      order: [['createdAt', 'DESC']],
+      order: [['createdAt', 'DESC'], ['friendship_id', 'DESC']],
     });
 
+    const blockedIds = new Set(friendships.length ? await getBlockedUserIds(viewerId) : []);
     const friendshipByFriendId = new Map();
     const orderedFriendIds = [];
     for (const f of friendships) {
       const friendId = f.user_id_1 === targetUserId ? f.user_id_2 : f.user_id_1;
+      if (blockedIds.has(friendId)) continue;
       friendshipByFriendId.set(friendId, f);
       orderedFriendIds.push(friendId);
     }
@@ -306,7 +312,7 @@ class FriendService {
    * Danh sách bạn bè của mình
    */
   static async getMyFriends(userId, options) {
-    return FriendService._listFriendsOf(userId, options);
+    return FriendService._listFriendsOf(userId, userId, options);
   }
 
   /**
@@ -314,7 +320,7 @@ class FriendService {
    */
   static async getUserFriends(viewerId, targetUserId, options) {
     if (viewerId === targetUserId) {
-      return FriendService._listFriendsOf(targetUserId, options);
+      return FriendService.getMyFriends(viewerId, options);
     }
 
     const target = await User.findByPk(targetUserId, {
@@ -335,7 +341,7 @@ class FriendService {
       throw ApiError.forbidden('Chỉ bạn bè mới xem được danh sách bạn bè của người dùng này');
     }
 
-    return FriendService._listFriendsOf(targetUserId, options);
+    return FriendService._listFriendsOf(viewerId, targetUserId, options);
   }
 
   /**
@@ -352,9 +358,12 @@ class FriendService {
     }
 
     const friendId = friendship.user_id_1 === userId ? friendship.user_id_2 : friendship.user_id_1;
-    await friendship.destroy();
-
-    return { friendship_id: friendshipId, friend_id: friendId };
+    return FriendService._withPair(userId, friendId, async transaction => {
+      const current = await Friendship.findByPk(friendshipId, { transaction, lock: transaction.LOCK.UPDATE });
+      if (!current) throw ApiError.notFound('Không tìm thấy quan hệ bạn bè');
+      await current.destroy({ transaction });
+      return { friendship_id: friendshipId, friend_id: friendId };
+    });
   }
 
   /**
@@ -366,33 +375,7 @@ class FriendService {
       return { status: 'SELF' };
     }
 
-    const target = await User.findByPk(targetUserId, { attributes: ['user_id'] });
-    if (!target) {
-      throw ApiError.notFound('Không tìm thấy người dùng');
-    }
-
-    const [myBlock, theirBlock] = await Promise.all([
-      UserBlock.findOne({ where: { blocker_id: userId, blocked_id: targetUserId }, attributes: ['block_id'] }),
-      UserBlock.findOne({ where: { blocker_id: targetUserId, blocked_id: userId }, attributes: ['block_id'] }),
-    ]);
-    if (myBlock) return { status: 'BLOCKED', block_id: myBlock.block_id };
-    if (theirBlock) throw ApiError.notFound('Không tìm thấy người dùng');
-
-    const friendship = await findFriendship(userId, targetUserId, { attributes: ['friendship_id'] });
-    if (friendship) return { status: 'FRIENDS', friendship_id: friendship.friendship_id };
-
-    const pending = await FriendRequest.findOne({
-      where: { status: 'PENDING', ...requestPairWhere(userId, targetUserId) },
-      attributes: ['request_id', 'sender_id'],
-    });
-    if (pending) {
-      return {
-        status: pending.sender_id === userId ? 'REQUEST_SENT' : 'REQUEST_RECEIVED',
-        request_id: pending.request_id,
-      };
-    }
-
-    return { status: 'NONE' };
+    return withUserPair(userId, targetUserId, transaction => readRelationship(userId, targetUserId, { transaction }), true);
   }
 
   // ==========================================================
@@ -407,19 +390,10 @@ class FriendService {
       throw ApiError.badRequest('Không thể tự chặn chính mình');
     }
 
-    const target = await User.findByPk(blockedId, { attributes: ['user_id'] });
-    if (!target) {
-      throw ApiError.notFound('Không tìm thấy người dùng');
-    }
+    const block = await FriendService._withPair(userId, blockedId, async transaction => {
+      const existing = await UserBlock.findOne({ where: { blocker_id: userId, blocked_id: blockedId }, transaction });
+      if (existing) throw ApiError.conflict('Đã chặn người dùng này trước đó');
 
-    const existing = await UserBlock.findOne({
-      where: { blocker_id: userId, blocked_id: blockedId },
-    });
-    if (existing) {
-      throw ApiError.conflict('Đã chặn người dùng này trước đó');
-    }
-
-    const block = await sequelize.transaction(async (transaction) => {
       const created = await UserBlock.create({ blocker_id: userId, blocked_id: blockedId }, { transaction });
 
       // Tự động xóa friendship nếu đang là bạn bè
@@ -445,26 +419,26 @@ class FriendService {
   /**
    * Bỏ chặn người dùng (hard delete)
    */
-  static async unblockUser(userId, blockedId) {
-    const block = await UserBlock.findOne({
-      where: { blocker_id: userId, blocked_id: blockedId },
+  static async unblockUser(userId, blockedId, expectedBlockId) {
+    return FriendService._withPair(userId, blockedId, async transaction => {
+      const block = await UserBlock.findOne({ where: { blocker_id: userId, blocked_id: blockedId }, transaction });
+      if (!block) throw ApiError.notFound('Bạn chưa chặn người dùng này');
+      if (expectedBlockId && block.block_id !== expectedBlockId) {
+        throw ApiError.conflict('Lệnh chặn đã thay đổi. Hãy kiểm tra trạng thái mới nhất.');
+      }
+      await block.destroy({ transaction });
+      return { blocked_id: blockedId };
     });
-    if (!block) {
-      throw ApiError.notFound('Bạn chưa chặn người dùng này');
-    }
-
-    await block.destroy();
-    return { blocked_id: blockedId };
   }
 
   /**
    * Danh sách người mình đã chặn
    */
-  static async getBlockedUsers(userId, { page, limit, offset }) {
+  static async getBlockedUsers(userId, { page, limit, offset, blockedId }) {
     const { rows, count } = await UserBlock.findAndCountAll({
-      where: { blocker_id: userId },
+      where: { blocker_id: userId, ...(blockedId ? { blocked_id: blockedId } : {}) },
       include: [{ model: User, as: 'blocked', attributes: USER_BASIC_ATTRIBUTES }],
-      order: [['createdAt', 'DESC']],
+      order: [['createdAt', 'DESC'], ['block_id', 'DESC']],
       limit,
       offset,
     });

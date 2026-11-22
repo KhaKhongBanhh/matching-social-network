@@ -1,7 +1,8 @@
 const { Op } = require('sequelize');
 const { models, sequelize } = require('../../../utils/modelRegistry');
 const ApiError = require('../../../utils/ApiError');
-const { requireMembership } = require('../helpers/conversation.helper');
+const { requireMembership, getConversationOrThrow } = require('../helpers/conversation.helper');
+const { withAccess } = require('../helpers/conversationAccess');
 const { USER_BASIC_ATTRIBUTES } = require('../../friend/helpers/friend.helper');
 
 const {
@@ -15,6 +16,7 @@ class CallService {
    */
   static async createCall(conversationId, userId, body) {
     await requireMembership(conversationId, userId);
+    const conversation = await getConversationOrThrow(conversationId);
 
     const { type, participant_ids } = body;
 
@@ -31,8 +33,7 @@ class CallService {
       throw ApiError.badRequest('Một số người dùng không phải thành viên của conversation');
     }
 
-    const transaction = await sequelize.transaction();
-    try {
+    const create = async transaction => {
       const callLog = await CallLog.create({
         conversation_id: conversationId,
         caller_id: userId,
@@ -51,40 +52,40 @@ class CallService {
 
       await CallParticipant.bulkCreate(participants, { transaction });
 
-      await transaction.commit();
+      return callLog;
+    };
+    const callLog = conversation.dating_match_id
+      ? await withAccess(conversationId, userId, create)
+      : await sequelize.transaction(create);
 
-      // Emit socket event incoming_call
-      try {
-        const { getIO } = require('../../../sockets');
-        const callerInfo = await User.findByPk(userId, { attributes: USER_BASIC_ATTRIBUTES });
-        for (const pid of participant_ids) {
-          getIO().to(`user:${pid}`).emit('incoming_call', {
-            call_id: callLog.call_id,
-            conversation_id: conversationId,
-            type,
-            caller: callerInfo ? {
-              user_id: callerInfo.user_id,
-              full_name: callerInfo.full_name,
-              avatar_url: callerInfo.avatar_url,
-            } : null,
-          });
-        }
-      } catch (e) {
-        // Socket chưa sẵn sàng
+    // Emit socket event incoming_call
+    try {
+      const { getIO } = require('../../../sockets');
+      const callerInfo = await User.findByPk(userId, { attributes: USER_BASIC_ATTRIBUTES });
+      for (const pid of participant_ids) {
+        getIO().to(`user:${pid}`).emit('incoming_call', {
+          call_id: callLog.call_id,
+          conversation_id: conversationId,
+          type,
+          caller: callerInfo ? {
+            user_id: callerInfo.user_id,
+            full_name: callerInfo.full_name,
+            avatar_url: callerInfo.avatar_url,
+          } : null,
+        });
       }
-
-      return {
-        call_id: callLog.call_id,
-        conversation_id: conversationId,
-        type,
-        status: callLog.status,
-        caller_id: userId,
-        created_at: callLog.createdAt,
-      };
-    } catch (error) {
-      await transaction.rollback();
-      throw error;
+    } catch (e) {
+      // Socket chưa sẵn sàng
     }
+
+    return {
+      call_id: callLog.call_id,
+      conversation_id: conversationId,
+      type,
+      status: callLog.status,
+      caller_id: userId,
+      created_at: callLog.createdAt,
+    };
   }
 
   /**

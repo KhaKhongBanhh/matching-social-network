@@ -1,7 +1,8 @@
+const { Op } = require('sequelize');
 const { models } = require('../../../utils/modelRegistry');
 const ApiError = require('../../../utils/ApiError');
 
-const { DatingProfile, ConversationMember } = models;
+const { DatingProfile, Account, User, ConversationMember } = models;
 
 const MAX_DATING_MEDIA = 6;
 
@@ -10,9 +11,10 @@ const DEFAULT_PREFERENCES = {
   max_age: 35,
   preferred_gender: 'ANY',
   max_distance_km: 100,
+  distance_filter_enabled: false,
 };
 
-const DATING_USER_ATTRIBUTES = ['user_id', 'full_name', 'avatar_url', 'date_of_birth', 'gender', 'location'];
+const DATING_USER_ATTRIBUTES = ['user_id', 'full_name', 'avatar_url', 'date_of_birth', 'gender'];
 const MATCH_USER_ATTRIBUTES = ['user_id', 'full_name', 'avatar_url'];
 
 /**
@@ -23,11 +25,11 @@ const MATCH_USER_ATTRIBUTES = ['user_id', 'full_name', 'avatar_url'];
 const calculateAge = (dateOfBirth) => {
   if (!dateOfBirth) return null;
   const today = new Date();
-  const birthDate = new Date(dateOfBirth);
-  if (Number.isNaN(birthDate.getTime())) return null;
-  let age = today.getFullYear() - birthDate.getFullYear();
-  const monthDiff = today.getMonth() - birthDate.getMonth();
-  if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) age--;
+  const [year, month, day] = (dateOfBirth instanceof Date ? toDateOnly(dateOfBirth) : String(dateOfBirth)).split('-').map(Number);
+  if (!year || !month || !day) return null;
+  let age = today.getFullYear() - year;
+  const monthDiff = today.getMonth() + 1 - month;
+  if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < day)) age--;
   return age;
 };
 
@@ -45,15 +47,23 @@ const toDateOnly = (date) => {
  */
 const getBirthDateRange = (minAge, maxAge) => {
   const today = new Date();
+  const birthdayCutoff = age => {
+    const year = today.getFullYear() - age;
+    const month = today.getMonth();
+    const lastDay = new Date(year, month + 1, 0).getDate();
+    return new Date(year, month, Math.min(today.getDate(), lastDay));
+  };
   let latest = null;
   let earliest = null;
 
   if (minAge != null) {
-    latest = toDateOnly(new Date(today.getFullYear() - minAge, today.getMonth(), today.getDate()));
+    latest = toDateOnly(birthdayCutoff(minAge));
   }
   if (maxAge != null) {
     // Người đủ maxAge tuổi sinh sau (today - (maxAge + 1) năm)
-    earliest = toDateOnly(new Date(today.getFullYear() - maxAge - 1, today.getMonth(), today.getDate() + 1));
+    const cutoff = birthdayCutoff(maxAge + 1);
+    cutoff.setDate(cutoff.getDate() + 1);
+    earliest = toDateOnly(cutoff);
   }
   return { latest, earliest };
 };
@@ -81,6 +91,7 @@ const formatPreferences = (preference) => {
     max_age: preference.max_age,
     preferred_gender: preference.preferred_gender,
     max_distance_km: preference.max_distance_km,
+    distance_filter_enabled: preference.distance_filter_enabled,
   };
 };
 
@@ -88,19 +99,38 @@ const formatDatingUser = (user) => (user ? {
   user_id: user.user_id,
   full_name: user.full_name,
   avatar_url: user.avatar_url,
-  date_of_birth: user.date_of_birth,
   gender: user.gender,
-  location: user.location,
 } : null);
+
+const eligibleAccount = () => ({
+  model: Account, as: 'account', attributes: [], where: { is_active: true }, required: true,
+});
+
+const adultBirthDate = () => ({ [Op.lte]: getBirthDateRange(18, null).latest });
+
+const requireEligibleUser = async (userId, transaction) => {
+  const user = await User.findByPk(userId, { attributes: DATING_USER_ATTRIBUTES, include: [eligibleAccount()], transaction });
+  if (!user) throw ApiError.forbidden('Tài khoản không khả dụng cho Hẹn hò.');
+  const age = calculateAge(user.date_of_birth);
+  if (age === null || age < 18) throw ApiError.forbidden('Hẹn hò dành cho người từ 18 tuổi. Hãy kiểm tra ngày sinh trong hồ sơ cá nhân.');
+  return user;
+};
 
 /**
  * Lấy dating profile của user hoặc throw 404 nếu chưa tạo
  */
 const requireDatingProfile = async (userId, options = {}) => {
+  await requireEligibleUser(userId, options.transaction);
   const profile = await DatingProfile.findOne({ where: { user_id: userId }, ...options });
   if (!profile) {
     throw ApiError.notFound('Bạn chưa tạo dating profile. Vui lòng tạo trước khi sử dụng tính năng hẹn hò.');
   }
+  return profile;
+};
+
+const requireActiveProfile = async (userId, options) => {
+  const profile = await requireDatingProfile(userId, options);
+  if (!profile.is_active) throw ApiError.forbidden('Hồ sơ Hẹn hò đang tạm ẩn.');
   return profile;
 };
 
@@ -135,6 +165,10 @@ module.exports = {
   DEFAULT_PREFERENCES,
   DATING_USER_ATTRIBUTES,
   MATCH_USER_ATTRIBUTES,
+  eligibleAccount,
+  adultBirthDate,
+  requireEligibleUser,
+  requireActiveProfile,
   calculateAge,
   toDateOnly,
   getBirthDateRange,

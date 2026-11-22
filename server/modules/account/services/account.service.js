@@ -1,9 +1,9 @@
 const { models } = require('../../../utils/modelRegistry');
 const ApiError = require('../../../utils/ApiError');
+const ProfileMediaService = require('./profileMedia.service');
+const { withUserPair, readRelationship } = require('../../friend/helpers/friend.helper');
 
 const { Account, User, UserProfile } = models;
-const { Friendship } = models;
-const { UserBlock } = models;
 
 class AccountService {
   /**
@@ -93,29 +93,15 @@ class AccountService {
   /**
    * Cập nhật avatar
    */
-  static async updateAvatar(userId, avatarUrl) {
-    const user = await User.findByPk(userId);
-    if (!user) {
-      throw ApiError.notFound('User không tồn tại');
-    }
-
-    await user.update({ avatar_url: avatarUrl });
-
-    return { avatar_url: user.avatar_url };
+  static async updateAvatar(userId, file) {
+    return ProfileMediaService.replace(userId, 'avatar', file);
   }
 
   /**
    * Cập nhật cover
    */
-  static async updateCover(userId, coverUrl) {
-    const user = await User.findByPk(userId);
-    if (!user) {
-      throw ApiError.notFound('User không tồn tại');
-    }
-
-    await user.update({ cover_url: coverUrl });
-
-    return { cover_url: user.cover_url };
+  static async updateCover(userId, file) {
+    return ProfileMediaService.replace(userId, 'cover', file);
   }
 
   /**
@@ -139,6 +125,7 @@ class AccountService {
     await profile.update(updateData);
 
     return {
+      user_id: profile.user_id,
       phone_number: profile.phone_number,
       relationship_status: profile.relationship_status,
       education: profile.education,
@@ -166,84 +153,34 @@ class AccountService {
    * Xem trang cá nhân của user khác
    */
   static async getUserProfile(targetUserId, currentUserId) {
-    // Kiểm tra block status
-    if (currentUserId) {
-      const block = await UserBlock.findOne({
-        where: {
-          [require('sequelize').Op.or]: [
-            { blocker_id: currentUserId, blocked_id: targetUserId },
-            { blocker_id: targetUserId, blocked_id: currentUserId },
-          ],
-        },
+    return withUserPair(currentUserId, targetUserId, async transaction => {
+      const relationship = await readRelationship(currentUserId, targetUserId, { transaction });
+      if (relationship.status === 'BLOCKED') throw ApiError.notFound('Không tìm thấy người dùng');
+      const user = await User.findByPk(targetUserId, {
+        attributes: ['user_id', 'full_name', 'avatar_url', 'cover_url', 'date_of_birth', 'gender', 'bio', 'location', 'website'],
+        include: [
+          { model: Account, as: 'account', attributes: ['username'] },
+          { model: UserProfile, as: 'profile', attributes: ['relationship_status', 'education', 'work', 'interests', 'privacy_level'] },
+        ], transaction,
       });
-
-      if (block) {
-        throw ApiError.notFound('Không tìm thấy người dùng');
-      }
-    }
-
-    const user = await User.findByPk(targetUserId, {
-      include: [
-        { model: Account, as: 'account', attributes: ['username', 'role'] },
-        { model: UserProfile, as: 'profile' },
-      ],
-    });
-
-    if (!user) {
-      throw ApiError.notFound('Không tìm thấy người dùng');
-    }
-
-    const privacyLevel = user.profile ? user.profile.privacy_level : 'PUBLIC';
-
-    // Thông tin cơ bản luôn trả về
-    const basicInfo = {
-      user_id: user.user_id,
-      full_name: user.full_name,
-      avatar_url: user.avatar_url,
-      username: user.account ? user.account.username : null,
-    };
-
-    if (privacyLevel === 'PRIVATE') {
-      return basicInfo;
-    }
-
-    if (privacyLevel === 'FRIENDS') {
-      // Kiểm tra friendship
-      let isFriend = false;
-      if (currentUserId) {
-        const friendship = await Friendship.findOne({
-          where: {
-            [require('sequelize').Op.or]: [
-              { user_id_1: currentUserId, user_id_2: targetUserId },
-              { user_id_1: targetUserId, user_id_2: currentUserId },
-            ],
-          },
-        });
-        isFriend = !!friendship;
-      }
-
-      if (!isFriend) {
-        return { ...basicInfo, bio: user.bio };
-      }
-    }
-
-    // PUBLIC hoặc là bạn bè -> trả đầy đủ
-    return {
-      ...basicInfo,
-      date_of_birth: user.date_of_birth,
-      gender: user.gender,
-      cover_url: user.cover_url,
-      bio: user.bio,
-      location: user.location,
-      website: user.website,
-      profile: user.profile ? {
-        relationship_status: user.profile.relationship_status,
-        education: user.profile.education,
-        work: user.profile.work,
-        interests: user.profile.interests,
-        privacy_level: user.profile.privacy_level,
-      } : null,
-    };
+      const privacy = user.profile?.privacy_level || 'PUBLIC';
+      const details = relationship.status === 'SELF' || privacy === 'PUBLIC' || (privacy === 'FRIENDS' && relationship.status === 'FRIENDS');
+      const bio = details || privacy === 'FRIENDS';
+      const result = {
+        user_id: user.user_id, full_name: user.full_name, avatar_url: user.avatar_url, username: user.account?.username ?? null,
+        visibility: { can_view_details: details, can_view_bio: bio }, relationship,
+      };
+      if (bio) result.bio = user.bio;
+      if (!details) return result;
+      return {
+        ...result, date_of_birth: user.date_of_birth, gender: user.gender, cover_url: user.cover_url,
+        location: user.location, website: user.website,
+        profile: user.profile ? {
+          relationship_status: user.profile.relationship_status, education: user.profile.education,
+          work: user.profile.work, interests: user.profile.interests, privacy_level: user.profile.privacy_level,
+        } : null,
+      };
+    }, true);
   }
 }
 

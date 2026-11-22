@@ -3,6 +3,7 @@ const router = express.Router();
 const authController = require('../controllers/auth.controller');
 const { authenticate } = require('../../../middlewares/auth.middleware');
 const validate = require('../../../middlewares/validate.middleware');
+const { createRecoveryLimiter } = require('../../../middlewares/recoveryLimiter');
 const {
   registerValidator,
   loginValidator,
@@ -31,13 +32,13 @@ router.post('/login', loginValidator, validate, authController.login);
 router.post('/refresh-token', authController.refreshToken);
 
 // Quên mật khẩu - Gửi OTP
-router.post('/forgot-password', forgotPasswordValidator, validate, authController.forgotPassword);
+router.post('/forgot-password', createRecoveryLimiter(10), forgotPasswordValidator, validate, authController.forgotPassword);
 
 // Xác thực OTP
-router.post('/verify-otp', verifyOtpValidator, validate, authController.verifyOTP);
+router.post('/verify-otp', createRecoveryLimiter(30), verifyOtpValidator, validate, authController.verifyOTP);
 
 // Đặt lại mật khẩu
-router.post('/reset-password', resetPasswordValidator, validate, authController.resetPassword);
+router.post('/reset-password', createRecoveryLimiter(10), resetPasswordValidator, validate, authController.resetPassword);
 
 // ===== PROTECTED ROUTES (cần đăng nhập) =====
 
@@ -48,6 +49,6 @@ router.post('/logout', authenticate, authController.logout);
 router.post('/logout-all', authenticate, authController.logoutAll);
 
 // Đổi mật khẩu
-router.put('/change-password', authenticate, changePasswordValidator, validate, authController.changePassword);
+router.put('/change-password', authenticate, createRecoveryLimiter(10), changePasswordValidator, validate, authController.changePassword);
 
 module.exports = router;

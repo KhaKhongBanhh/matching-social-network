@@ -1,8 +1,12 @@
+const { getOrCreateDirectLocked } = require('../helpers/directConversation.helper');
+const { isDatingReadOnly } = require('../helpers/conversationAccess');
+const { notifyUsers, notifyConversation } = require('../helpers/conversationEvents');
 const { Op, fn, col, literal } = require('sequelize');
 const { models, sequelize } = require('../../../utils/modelRegistry');
 const ApiError = require('../../../utils/ApiError');
 const {
   areFriends,
+  withUserPair,
   isBlockedEither,
   USER_BASIC_ATTRIBUTES,
 } = require('../../friend/helpers/friend.helper');
@@ -24,140 +28,45 @@ class ConversationService {
    * Tạo conversation (DIRECT hoặc GROUP)
    */
   static async createConversation(userId, body) {
-    const { type, participant_id, participant_ids, name } = body;
+    const { type, participant_id } = body;
 
     if (type === 'DIRECT') {
       return ConversationService.createDirect(userId, participant_id);
     }
-    return ConversationService.createGroup(userId, participant_ids, name);
+    if (type !== 'GROUP') throw ApiError.badRequest('Loại hội thoại không hợp lệ');
+    return require('./groupCreation.service').create(userId, body);
   }
 
   /**
    * Tạo DIRECT conversation (chat 1:1)
    */
   static async createDirect(userId, participantId) {
-    if (userId === participantId) {
-      throw ApiError.badRequest('Không thể tạo conversation với chính mình');
-    }
-
-    // Kiểm tra participant tồn tại
-    const participant = await User.findByPk(participantId, { attributes: ['user_id'] });
-    if (!participant) {
-      throw ApiError.notFound('Người dùng không tồn tại');
-    }
-
-    // Kiểm tra block status
-    const blocked = await isBlockedEither(userId, participantId);
-    if (blocked) {
-      throw ApiError.forbidden('Không thể tạo cuộc hội thoại với người dùng này');
-    }
-
-    // Kiểm tra đã có DIRECT conversation chưa
-    const existingMemberships = await ConversationMember.findAll({
-      where: { user_id: { [Op.in]: [userId, participantId] } },
-      attributes: ['conversation_id', 'user_id'],
-      raw: true,
-    });
-
-    // Group theo conversation_id, tìm conversation có cả 2 user
-    const convCounts = {};
-    for (const m of existingMemberships) {
-      convCounts[m.conversation_id] = (convCounts[m.conversation_id] || new Set()).add(m.user_id);
-    }
-
-    for (const [convId, userSet] of Object.entries(convCounts)) {
-      if (userSet.size === 2 && userSet.has(userId) && userSet.has(participantId)) {
-        // Kiểm tra conversation đó có phải DIRECT không
-        const existing = await Conversation.findOne({
-          where: { conversation_id: convId, type: 'DIRECT' },
-        });
-        if (existing) {
-          // Trả về conversation cũ kèm members
-          return ConversationService.getConversationDetail(existing.conversation_id, userId);
-        }
+    if (userId === participantId) throw ApiError.badRequest('Không thể nhắn tin với chính mình');
+    const result = await withUserPair(userId, participantId, async transaction => {
+      if (await isBlockedEither(userId, participantId, { transaction })) {
+        throw ApiError.forbidden('Không thể mở hội thoại với người dùng này');
       }
-    }
-
-    // Tạo mới
-    const transaction = await sequelize.transaction();
-    try {
-      const conversation = await Conversation.create({
-        type: 'DIRECT',
-        created_by: userId,
-      }, { transaction });
-
-      await ConversationMember.bulkCreate([
-        { conversation_id: conversation.conversation_id, user_id: userId, role: 'MEMBER' },
-        { conversation_id: conversation.conversation_id, user_id: participantId, role: 'MEMBER' },
-      ], { transaction });
-
-      await transaction.commit();
-
-      return ConversationService.getConversationDetail(conversation.conversation_id, userId);
-    } catch (error) {
-      await transaction.rollback();
-      throw error;
-    }
+      const { conversationId, created } = await getOrCreateDirectLocked(userId, participantId, transaction);
+      const data = await ConversationService.getConversationDetail(conversationId, userId, { transaction });
+      return { data, created };
+    }, true);
+    if (result.created) await notifyConversation(result.data.conversation_id);
+    return result.data;
   }
 
   /**
    * Tạo GROUP conversation
    */
   static async createGroup(userId, participantIds, name) {
-    if (!participantIds || participantIds.length < 2) {
-      throw ApiError.badRequest('GROUP cần ít nhất 2 thành viên khác (tổng ít nhất 3)');
-    }
-
-    // Loại bỏ trùng lặp và loại bỏ chính mình
-    const uniqueIds = [...new Set(participantIds)].filter((id) => id !== userId);
-    if (uniqueIds.length < 2) {
-      throw ApiError.badRequest('GROUP cần ít nhất 2 thành viên khác ngoài bạn');
-    }
-
-    // Kiểm tra tất cả participants tồn tại
-    const existingUsers = await User.findAll({
-      where: { user_id: { [Op.in]: uniqueIds } },
-      attributes: ['user_id'],
-      raw: true,
-    });
-
-    if (existingUsers.length !== uniqueIds.length) {
-      throw ApiError.badRequest('Một số người dùng không tồn tại');
-    }
-
-    const transaction = await sequelize.transaction();
-    try {
-      const conversation = await Conversation.create({
-        type: 'GROUP',
-        name: name || null,
-        created_by: userId,
-      }, { transaction });
-
-      const members = [
-        { conversation_id: conversation.conversation_id, user_id: userId, role: 'ADMIN' },
-        ...uniqueIds.map((id) => ({
-          conversation_id: conversation.conversation_id,
-          user_id: id,
-          role: 'MEMBER',
-        })),
-      ];
-
-      await ConversationMember.bulkCreate(members, { transaction });
-
-      await transaction.commit();
-
-      return ConversationService.getConversationDetail(conversation.conversation_id, userId);
-    } catch (error) {
-      await transaction.rollback();
-      throw error;
-    }
+    return require('./groupCreation.service').create(userId, { participant_ids: participantIds, name });
   }
 
   /**
    * Lấy chi tiết 1 conversation
    */
-  static async getConversationDetail(conversationId, userId) {
+  static async getConversationDetail(conversationId, userId, { transaction } = {}) {
     const conversation = await Conversation.findByPk(conversationId, {
+      transaction,
       include: [{
         model: ConversationMember,
         as: 'members',
@@ -173,6 +82,7 @@ class ConversationService {
     return {
       conversation_id: conversation.conversation_id,
       type: conversation.type,
+      dating_read_only: await isDatingReadOnly(conversation, transaction),
       name: conversation.name,
       avatar_url: conversation.avatar_url,
       members: conversation.members.map(formatMember),
@@ -210,15 +120,15 @@ class ConversationService {
         as: 'members',
         include: [{ model: User, as: 'user', attributes: USER_BASIC_ATTRIBUTES }],
       }],
-      order: [['updated_at', 'DESC']],
+      order: [['updatedAt', 'DESC'], ['conversation_id', 'DESC']],
       limit,
       offset,
     });
 
     // Lấy last_message và unread_count cho mỗi conversation
     const items = await Promise.all(conversations.map(async (conv) => {
-      const lastMessage = await getLastMessage(conv.conversation_id);
       const clearedAt = clearedAtMap.get(conv.conversation_id);
+      const lastMessage = await getLastMessage(conv.conversation_id, clearedAt);
       const unreadCount = await getUnreadCount(conv.conversation_id, userId, clearedAt);
 
       // other_member cho DIRECT
@@ -355,11 +265,10 @@ class ConversationService {
       type: 'SYSTEM',
     });
 
-    await Conversation.update(
-      { updated_at: new Date() },
-      { where: { conversation_id: conversationId } },
-    );
+    conversation.changed('updatedAt', true);
+    await conversation.save({ fields: ['updatedAt'] });
 
+    await notifyConversation(conversationId);
     return { conversation_id: conversationId, accepted: true };
   }
 
@@ -380,6 +289,7 @@ class ConversationService {
     }
 
     // Xóa conversation và tất cả dữ liệu liên quan
+    const recipients = await ConversationMember.findAll({ where: { conversation_id: conversationId }, attributes: ['user_id'], raw: true });
     const transaction = await sequelize.transaction();
     try {
       await MessageAttachment.destroy({
@@ -396,6 +306,7 @@ class ConversationService {
       await Conversation.destroy({ where: { conversation_id: conversationId }, transaction });
 
       await transaction.commit();
+      notifyUsers(recipients.map(row => row.user_id), conversationId, 'access');
       return { conversation_id: conversationId, rejected: true };
     } catch (error) {
       await transaction.rollback();
@@ -406,28 +317,51 @@ class ConversationService {
   /**
    * Đánh dấu đã đọc (REST fallback)
    */
-  static async markAsRead(conversationId, userId) {
-    await requireMembership(conversationId, userId);
-
-    // Lấy tin nhắn mới nhất từ người khác
-    const latestMessage = await Message.findOne({
-      where: {
-        conversation_id: conversationId,
-        sender_id: { [Op.ne]: userId },
-      },
-      order: [['created_at', 'DESC']],
-      attributes: ['message_id'],
+  static async markAsRead(conversationId, userId, messageIds) {
+    const result = await sequelize.transaction(async transaction => {
+      const member = await ConversationMember.findOne({
+        where: { conversation_id: conversationId, user_id: userId },
+        transaction, lock: transaction.LOCK.UPDATE,
+      });
+      if (!member) throw ApiError.notFound('Cuộc hội thoại không tồn tại');
+      const viewer = await User.findByPk(userId, { attributes: ['account_id'], transaction });
+      if (!viewer || !await models.Account.count({ where: { account_id: viewer.account_id, is_active: true }, transaction })) throw ApiError.notFound('Hội thoại không khả dụng');
+      const scoped = messageIds !== undefined;
+      if (scoped && (!Array.isArray(messageIds) || messageIds.length > 50 ||
+        messageIds.some(id => typeof id !== 'string' || !id || id.length > 50))) {
+        throw ApiError.badRequest('Danh sách tin nhắn không hợp lệ');
+      }
+      const where = { conversation_id: conversationId, sender_id: { [Op.ne]: userId } };
+      if (member.cleared_at) where.createdAt = { [Op.gt]: member.cleared_at };
+      if (scoped) where.message_id = { [Op.in]: messageIds };
+      const rows = await Message.findAll({
+        where, attributes: ['message_id', 'sender_id'], order: [['createdAt', 'DESC'], ['message_id', 'DESC']],
+        limit: scoped ? 50 : 1, transaction,
+      });
+      const ids = rows.map(row => row.message_id);
+      const existing = await MessageReadReceipt.findAll({
+        where: { user_id: userId, message_id: { [Op.in]: ids } }, attributes: ['message_id'], transaction,
+      });
+      const seen = new Set(existing.map(row => row.message_id));
+      const fresh = ids.filter(id => !seen.has(id));
+      await MessageReadReceipt.bulkCreate(fresh.map(id => ({
+        message_id: id, user_id: userId,
+      })), { transaction, ignoreDuplicates: true });
+      return { senders: [...new Set(rows.filter(row => fresh.includes(row.message_id)).map(row => row.sender_id))], changed: fresh.length > 0, data: scoped ? { marked: ids.length > 0, message_ids: ids }
+        : ids.length ? { marked: true, message_id: ids[0] } : { marked: false } };
     });
-
-    if (!latestMessage) return { marked: false };
-
-    // Tạo read receipt nếu chưa có
-    await MessageReadReceipt.findOrCreate({
-      where: { message_id: latestMessage.message_id, user_id: userId },
-      defaults: { message_id: latestMessage.message_id, user_id: userId },
-    });
-
-    return { marked: true, message_id: latestMessage.message_id };
+    if (result.changed) {
+      notifyUsers([userId], conversationId, 'read');
+      try {
+        const conversation = await Conversation.findByPk(conversationId, { attributes: ['type'] });
+        const members = await ConversationMember.findAll({ where: { conversation_id: conversationId, user_id: { [Op.in]: result.senders } }, attributes: ['user_id'], raw: true });
+        for (const member of members) {
+          if (conversation?.type === 'DIRECT' && await isBlockedEither(userId, member.user_id)) continue;
+          notifyUsers([member.user_id], conversationId, 'receipts');
+        }
+      } catch { /* Reconcile receipt status after reconnect/focus if hints fail. */ }
+    }
+    return result.data;
   }
 
   /**
@@ -441,6 +375,7 @@ class ConversationService {
       { where: { conversation_id: conversationId, user_id: userId } },
     );
 
+    notifyUsers([userId], conversationId, 'reset');
     return { conversation_id: conversationId, cleared: true };
   }
 }

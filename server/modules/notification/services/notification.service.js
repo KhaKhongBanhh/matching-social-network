@@ -78,6 +78,12 @@ class NotificationService {
     // Alias theo tài liệu Phase 7 (client có thể lắng nghe một trong hai event)
     NotificationService.emitToUser(recipientId, 'new_notification', payload);
 
+    // Xóa cache unread-count trên Redis để người nhận cập nhật số đỏ ngay lập tức
+    try {
+      const { cache } = require('../../../config/redis');
+      await cache.del(`cache:unread:${recipientId}`);
+    } catch (_) {}
+
     NotificationService.logDelivery(notification.notification_id, 'IN_APP', delivered);
 
     // 6. Push notification (FCM/APNs) - chưa tích hợp provider, chỉ để điểm mở rộng
@@ -218,6 +224,8 @@ class NotificationService {
       throw ApiError.notFound('Không tìm thấy thông báo');
     }
     if (!notification.is_read) await notification.update({ is_read: true });
+    try { const { cache } = require('../../../config/redis'); await cache.del(`cache:unread:${userId}`); } catch (_) {}
+    NotificationService.emitToUser(userId, 'notification_changed', { kind: 'read', notification_id: notificationId });
     return formatNotification(notification);
   }
 
@@ -226,6 +234,8 @@ class NotificationService {
       { is_read: true },
       { where: { recipient_id: userId, is_read: false } },
     );
+    try { const { cache } = require('../../../config/redis'); await cache.del(`cache:unread:${userId}`); } catch (_) {}
+    NotificationService.emitToUser(userId, 'notification_changed', { kind: 'read_all' });
     return { updated_count: updated };
   }
 
@@ -237,6 +247,10 @@ class NotificationService {
       { is_read: true },
       { where: { notification_id: notificationId, recipient_id: userId, is_read: false } },
     );
+    if (updated) {
+      try { const { cache } = require('../../../config/redis'); await cache.del(`cache:unread:${userId}`); } catch (_) {}
+      NotificationService.emitToUser(userId, 'notification_changed', { kind: 'read', notification_id: notificationId });
+    }
     return updated > 0;
   }
 
@@ -248,6 +262,8 @@ class NotificationService {
       where: { notification_id: notificationId, recipient_id: userId },
     });
     if (!deleted) throw ApiError.notFound('Không tìm thấy thông báo');
+    try { const { cache } = require('../../../config/redis'); await cache.del(`cache:unread:${userId}`); } catch (_) {}
+    NotificationService.emitToUser(userId, 'notification_changed', { kind: 'delete', notification_id: notificationId });
   }
 
   // ==================== CÀI ĐẶT THÔNG BÁO ====================

@@ -27,6 +27,7 @@ module.exports = (sequelize) => {
       type: DataTypes.BOOLEAN,
       defaultValue: false,
     },
+    attempts: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
   }, {
     tableName: 'user_verifications',
     schema: 'account',

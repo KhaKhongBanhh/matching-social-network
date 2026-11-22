@@ -8,6 +8,7 @@ const { paginationValidator } = require('../validators/post.validator');
 
 // ===== PROTECTED ROUTES =====
 router.use(authenticate);
+router.get('/:commentId', commentController.getComment);
 
 router.put('/:commentId', updateCommentValidator, validate, commentController.updateComment);
 router.delete('/:commentId', commentController.deleteComment);

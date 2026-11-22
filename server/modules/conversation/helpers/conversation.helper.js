@@ -56,7 +56,7 @@ const getConversationOrThrow = async (conversationId) => {
  * Là message request khi: DIRECT + 2 user chưa bạn bè + chưa có tin nhắn từ cả 2 phía
  */
 const isMessageRequest = async (conversation, userId) => {
-  if (conversation.type !== 'DIRECT') return false;
+  if (conversation.type !== 'DIRECT' || conversation.dating_match_id) return false;
 
   // Lấy thành viên còn lại
   const members = await ConversationMember.findAll({
@@ -104,7 +104,7 @@ const formatMessage = (message) => {
   if (!message) return null;
   return {
     message_id: message.message_id,
-    content: message.content,
+    content: message.is_deleted ? null : message.content,
     type: message.type,
     sender_id: message.sender_id,
     sender: message.sender ? {
@@ -112,14 +112,16 @@ const formatMessage = (message) => {
       full_name: message.sender.full_name,
       avatar_url: message.sender.avatar_url,
     } : null,
-    attachments: (message.attachments || []).map((a) => ({
+    attachments: (message.is_deleted ? [] : message.attachments || []).map((a) => ({
       attachment_id: a.attachment_id,
-      url: a.url,
+      url: require('./privateAttachments').attachmentUrl(message.conversation_id, a.attachment_id),
       file_name: a.file_name,
       file_size: a.file_size,
       mime_type: a.mime_type,
     })),
     is_deleted: message.is_deleted,
+    edit_version: message.edit_version ?? 0,
+    edited_at: message.is_deleted ? null : message.edited_at ?? null,
     created_at: message.createdAt || message.created_at,
   };
 };
@@ -127,15 +129,15 @@ const formatMessage = (message) => {
 /**
  * Lấy tin nhắn cuối cùng của conversation
  */
-const getLastMessage = async (conversationId) => {
+const getLastMessage = async (conversationId, clearedAt = null) => {
   const message = await Message.findOne({
-    where: { conversation_id: conversationId },
+    where: { conversation_id: conversationId, ...(clearedAt ? { createdAt: { [Op.gt]: clearedAt } } : {}) },
     include: [{
       model: User,
       as: 'sender',
       attributes: USER_BASIC_ATTRIBUTES,
     }],
-    order: [['created_at', 'DESC']],
+    order: [['createdAt', 'DESC'], ['message_id', 'DESC']],
   });
   return message ? formatMessage(message) : null;
 };
@@ -146,6 +148,7 @@ const getLastMessage = async (conversationId) => {
 const getUnreadCount = async (conversationId, userId, clearedAt = null) => {
   const messageWhere = {
     conversation_id: conversationId,
+    is_deleted: false,
     sender_id: { [Op.ne]: userId },
   };
   if (clearedAt) {
@@ -157,6 +160,7 @@ const getUnreadCount = async (conversationId, userId, clearedAt = null) => {
   if (totalMessages === 0) return 0;
 
   const readMessages = await MessageReadReceipt.count({
+    distinct: true, col: 'message_id',
     where: { user_id: userId },
     include: [{
       model: Message,

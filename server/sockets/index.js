@@ -1,5 +1,5 @@
 ﻿const { Server } = require('socket.io');
-const jwt = require('jsonwebtoken');
+const { authenticateSocket, enforceSocketLifetime } = require('./socketAuth');
 
 let io;
 
@@ -14,23 +14,10 @@ const initSocket = (server) => {
   });
 
   // Middleware xác thực Socket connection bằng JWT access token
-  io.use((socket, next) => {
-    const token = socket.handshake.auth && socket.handshake.auth.token;
-    if (!token) {
-      return next(new Error('Authentication required'));
-    }
-    try {
-      const decoded = jwt.verify(token, process.env.JWT_ACCESS_SECRET);
-      socket.userId = decoded.userId;
-      socket.accountId = decoded.accountId;
-      socket.role = decoded.role;
-      return next();
-    } catch (error) {
-      return next(new Error(error.name === 'TokenExpiredError' ? 'Access token has expired' : 'Invalid access token'));
-    }
-  });
+  io.use(authenticateSocket);
 
   io.on('connection', (socket) => {
+    enforceSocketLifetime(socket);
     console.log(`🔌 User connected: ${socket.id} (user: ${socket.userId})`);
 
     // Join room theo userId để nhận notification cá nhân
@@ -52,6 +39,7 @@ const initSocket = (server) => {
   // Đăng ký socket handlers cho notification (Phase 7)
   const notificationSocket = require('./notification.socket');
   notificationSocket(io);
+  require('./postReaction.socket')(io);
 
   return io;
 };

@@ -17,6 +17,7 @@ const upsertProfileValidator = [
 ];
 
 const preferencesValidator = [
+  optionalBoolean('distance_filter_enabled', 'Bộ lọc khoảng cách'),
   body('min_age')
     .optional()
     .isInt({ min: 18, max: 100 }).withMessage('Tuổi tối thiểu phải từ 18-100')

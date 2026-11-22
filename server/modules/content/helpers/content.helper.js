@@ -93,12 +93,12 @@ const buildVisiblePostWhere = (userId, { friendIds, blockedIds }) => {
  * @param {Post} post
  * @param {string} viewerId
  */
-const canViewPost = async (post, viewerId) => {
+const canViewPost = async (post, viewerId, options = {}) => {
   if (!post || post.is_deleted) return false;
   if (post.user_id === viewerId) return true;
-  if (await isBlockedEither(post.user_id, viewerId)) return false;
+  if (await isBlockedEither(post.user_id, viewerId, options)) return false;
   if (post.visibility === 'PUBLIC') return true;
-  if (post.visibility === 'FRIENDS') return areFriends(post.user_id, viewerId);
+  if (post.visibility === 'FRIENDS') return areFriends(post.user_id, viewerId, options);
   return false; // PRIVATE
 };
 
@@ -133,7 +133,7 @@ const emptyReactionCount = () => ({ total: 0 });
  * Đếm reactions của danh sách bài viết (group theo post + type)
  * @returns {Promise<Map<string, object>>} post_id -> { total, LIKE, LOVE,... }
  */
-const countReactionsByPost = async (postIds) => {
+const countReactionsByPost = async (postIds, { transaction } = {}) => {
   const map = new Map();
   if (!postIds.length) return map;
 
@@ -142,6 +142,7 @@ const countReactionsByPost = async (postIds) => {
     where: { post_id: { [Op.in]: postIds } },
     group: ['post_id', 'type'],
     raw: true,
+    transaction,
   });
 
   for (const row of rows) {
@@ -251,8 +252,8 @@ const fetchPostsByIds = async (postIds, viewerId) => {
 /**
  * Lấy summary reactions của 1 bài viết
  */
-const getReactionSummary = async (postId) => {
-  const map = await countReactionsByPost([postId]);
+const getReactionSummary = async (postId, options = {}) => {
+  const map = await countReactionsByPost([postId], options);
   return map.get(postId) || emptyReactionCount();
 };
 

@@ -12,6 +12,9 @@ module.exports = (sequelize) => {
       defaultValue: 'DIRECT',
       allowNull: false,
     },
+    client_creation_id: { type: DataTypes.STRING(36), allowNull: true },
+    creation_fingerprint: { type: DataTypes.STRING(64), allowNull: true },
+    dating_match_id: { type: DataTypes.STRING(50), allowNull: true },
     name: {
       type: DataTypes.STRING(255),
       allowNull: true,

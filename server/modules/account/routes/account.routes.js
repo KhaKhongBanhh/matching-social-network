@@ -3,7 +3,7 @@ const router = express.Router();
 const accountController = require('../controllers/account.controller');
 const { authenticate } = require('../../../middlewares/auth.middleware');
 const validate = require('../../../middlewares/validate.middleware');
-const upload = require('../../../middlewares/upload.middleware');
+const uploadProfileImage = require('../../../middlewares/profileImageUpload.middleware');
 const {
   updateUserValidator,
   updateProfileValidator,
@@ -19,10 +19,12 @@ router.get('/me', authenticate, accountController.getMyProfile);
 router.put('/me', authenticate, updateUserValidator, validate, accountController.updateUser);
 
 // Cập nhật avatar
-router.put('/me/avatar', authenticate, upload.single('avatar'), accountController.updateAvatar);
+router.put('/me/avatar', authenticate, uploadProfileImage('avatar'), accountController.updateAvatar);
+router.delete('/me/avatar', authenticate, accountController.removeAvatar);
 
 // Cập nhật ảnh bìa
-router.put('/me/cover', authenticate, upload.single('cover'), accountController.updateCover);
+router.put('/me/cover', authenticate, uploadProfileImage('cover'), accountController.updateCover);
+router.delete('/me/cover', authenticate, accountController.removeCover);
 
 // Cập nhật profile mở rộng
 router.put('/me/profile', authenticate, updateProfileValidator, validate, accountController.updateProfile);

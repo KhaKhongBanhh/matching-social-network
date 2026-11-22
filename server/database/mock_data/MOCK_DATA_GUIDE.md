@@ -15,10 +15,33 @@ server/database/mock_data/
 ├── 05_conversation_mock.sql     → Schema: conversation (chats, messages, calls, ...)
 ├── 06_notification_ads_ai_mock.sql → Schema: notification + advertisement + ai_data
 ├── run_mock_data.js             → Script INSERT toàn bộ data
+├── seed_dating_demo.js          → Thêm 12 tài khoản Hẹn hò cho UI local, không reset dữ liệu
 └── run_clear_mock.js            → Script XÓA toàn bộ data
 ```
 
 ---
+
+## Thêm hồ sơ để thử giao diện Hẹn hò
+
+Sau khi đã nhập bộ SQL của nhóm và chạy migrations, tại thư mục repo:
+
+```powershell
+node server/database/mock_data/seed_dating_demo.js
+```
+
+Script chỉ chạy với DB development `matching_social_network` trên
+`localhost:5433`. Thêm 12 tài khoản nữ trưởng thành, mỗi hồ sơ có giới thiệu,
+khu vực TP. Hồ Chí Minh và 2 ảnh lưu local trong `server/uploads/dating/`.
+Ba tài khoản gửi lượt thích đến tài khoản Nam trong bộ SQL, gồm một lượt
+Thích nổi bật. Mở `/dating`, bấm Làm mới; vào Đã thích bạn rồi Thích lại để
+tự thử luồng tương hợp. Script không tạo tương hợp hoặc thích thay Nam.
+
+Tên và thông tin là hư cấu; ảnh minh họa tải từ Unsplash ở lần chạy đầu.
+Mật khẩu được tạo ngẫu nhiên và chỉ in khi tạo tài khoản mới; có thể truyền
+biến môi trường `DATING_DEMO_PASSWORD` trước khi chạy. Không ghi mật khẩu
+vào tài liệu hoặc Git. Chạy lại giữ nguyên tài khoản, hồ sơ, bộ lọc và lịch sử
+đã thao tác, không tạo trùng và không đặt lại mật khẩu. Script này là dữ liệu
+bổ sung, các số đếm SQL bên dưới là bộ gốc trước khi thêm.
 
 ## 📊 Tổng Quan Dữ Liệu Mẫu
 
@@ -360,7 +383,7 @@ SELECT COUNT(*) FROM dating.dating_matches;
 
 ## 📝 Ghi Chú Kỹ Thuật
 
-- **Password hash:** Tất cả `password_hash` trong bảng `accounts` là bcrypt hash của chuỗi `password123` (cost factor 10)
+- **Password hash bộ SQL:** `password_hash` trong `01_account_mock.sql` là bcrypt hash của chuỗi `password123` (cost factor 10). Bộ Hẹn hò bổ sung dùng mật khẩu tạo riêng (cost factor 12).
 - **UUID format:** Các ID được dùng dạng `acc-001`, `usr-001`, `post-001`... thay vì UUID thực để dễ đọc khi debug
 - **Thứ tự INSERT:** File SQL phải chạy theo đúng thứ tự số (01 → 06) do phụ thuộc FK
 - **Encoding:** Các trường text trong DB dùng Latin encoding (không có dấu tiếng Việt) để tránh lỗi encoding trên một số môi trường. Nếu muốn tiếng Việt có dấu, đảm bảo PostgreSQL được tạo với `ENCODING 'UTF8'`

@@ -8,6 +8,7 @@ const { parsePagination } = require('../../../utils/pagination');
  * GET /api/v1/friends?page=1&limit=20&search=john&sort=recent|name
  */
 const getMyFriends = asyncHandler(async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
   const pagination = parsePagination(req.query);
   const { items, meta } = await FriendService.getMyFriends(req.user.userId, {
     ...pagination,
@@ -22,6 +23,7 @@ const getMyFriends = asyncHandler(async (req, res) => {
  * GET /api/v1/friends/users/:userId
  */
 const getUserFriends = asyncHandler(async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
   const pagination = parsePagination(req.query);
   const { items, meta } = await FriendService.getUserFriends(req.user.userId, req.params.userId, {
     ...pagination,
@@ -101,6 +103,7 @@ const cancelRequest = asyncHandler(async (req, res) => {
  */
 const unfriend = asyncHandler(async (req, res) => {
   const data = await FriendService.unfriend(req.params.friendshipId, req.user.userId);
+  require('../../conversation/helpers/conversationEvents').notifyUsers([req.user.userId, data.friend_id], null, 'access');
   return ApiResponse.success(res, 200, 'Đã hủy kết bạn.', data);
 });
 
@@ -110,6 +113,7 @@ const unfriend = asyncHandler(async (req, res) => {
  */
 const blockUser = asyncHandler(async (req, res) => {
   const data = await FriendService.blockUser(req.user.userId, req.body.blocked_id);
+  require('../../conversation/helpers/conversationEvents').notifyUsers([req.user.userId, req.body.blocked_id], null, 'access');
   return ApiResponse.success(res, 201, 'Đã chặn người dùng.', data);
 });
 
@@ -118,7 +122,8 @@ const blockUser = asyncHandler(async (req, res) => {
  * DELETE /api/v1/friends/block/:blockedId
  */
 const unblockUser = asyncHandler(async (req, res) => {
-  const data = await FriendService.unblockUser(req.user.userId, req.params.blockedId);
+  const data = await FriendService.unblockUser(req.user.userId, req.params.blockedId, req.body?.block_id);
+  require('../../conversation/helpers/conversationEvents').notifyUsers([req.user.userId, req.params.blockedId], null, 'access');
   return ApiResponse.success(res, 200, 'Đã bỏ chặn người dùng.', data);
 });
 
@@ -127,7 +132,10 @@ const unblockUser = asyncHandler(async (req, res) => {
  * GET /api/v1/friends/blocked
  */
 const getBlockedUsers = asyncHandler(async (req, res) => {
-  const { items, meta } = await FriendService.getBlockedUsers(req.user.userId, parsePagination(req.query));
+  res.set('Cache-Control', 'private, no-store');
+  const { items, meta } = await FriendService.getBlockedUsers(req.user.userId, {
+    ...parsePagination(req.query), blockedId: req.query.user_id,
+  });
   return ApiResponse.success(res, 200, 'Success', items, meta);
 });
 

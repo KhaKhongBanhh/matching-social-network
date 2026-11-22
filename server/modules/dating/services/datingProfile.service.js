@@ -1,211 +1,173 @@
-const { sequelize, models } = require('../../../utils/modelRegistry');
+const { Op } = require('sequelize');
+const { models } = require('../../../utils/modelRegistry');
 const ApiError = require('../../../utils/ApiError');
 const { saveFiles, deleteFile, deleteFiles } = require('../../../utils/fileStorage');
-const { isBlockedEither } = require('../../friend/helpers/friend.helper');
+const { isBlockedEither, withUserPair } = require('../../friend/helpers/friend.helper');
+const { isRegionCode } = require('../helpers/datingRegions');
 const {
-  MAX_DATING_MEDIA,
-  DEFAULT_PREFERENCES,
-  DATING_USER_ATTRIBUTES,
-  calculateAge,
-  formatMedia,
-  sortMedia,
-  formatPreferences,
-  formatDatingUser,
-  requireDatingProfile,
+  MAX_DATING_MEDIA, DEFAULT_PREFERENCES, DATING_USER_ATTRIBUTES, calculateAge,
+  formatMedia, sortMedia, formatPreferences, formatDatingUser, requireDatingProfile,
+  requireEligibleUser, requireActiveProfile, adultBirthDate, eligibleAccount,
 } = require('../helpers/dating.helper');
 
 const { DatingProfile, DatingMedia, DatingPreference, User } = models;
 
-const PROFILE_INCLUDE = [
-  { model: DatingMedia, as: 'media', required: false },
-  { model: DatingPreference, as: 'preference', required: false },
-  { model: User, as: 'user', attributes: DATING_USER_ATTRIBUTES },
-];
-
-const formatProfile = (profile) => {
-  const user = formatDatingUser(profile.user);
+async function fetchProfile(userId, transaction, publicView = false) {
+  const profile = await DatingProfile.findOne({
+    where: { user_id: userId, ...(publicView && { is_active: true }) },
+    include: [
+      { model: DatingMedia, as: 'media' },
+      ...(!publicView ? [{ model: DatingPreference, as: 'preference' }] : []),
+      {
+        model: User, as: 'user', attributes: DATING_USER_ATTRIBUTES,
+        ...(publicView && { where: { date_of_birth: adultBirthDate() }, include: [eligibleAccount()] }),
+      },
+    ],
+    transaction,
+  });
+  if (!profile) throw ApiError.notFound('Không tìm thấy hồ sơ Hẹn hò.');
   return {
     dating_profile_id: profile.dating_profile_id,
     user_id: profile.user_id,
     bio: profile.bio,
     is_active: profile.is_active,
-    user,
-    age: user ? calculateAge(user.date_of_birth) : null,
+    user: formatDatingUser(profile.user),
+    age: calculateAge(profile.user.date_of_birth),
     media: sortMedia(profile.media).map(formatMedia),
-    preferences: formatPreferences(profile.preference),
+    ...(!publicView && {
+      region_code: profile.region_code ?? null,
+      preferences: formatPreferences(profile.preference),
+    }),
     created_at: profile.createdAt,
     updated_at: profile.updatedAt,
   };
-};
+}
 
 class DatingProfileService {
-  static async fetchProfile(where) {
-    return DatingProfile.findOne({ where, include: PROFILE_INCLUDE });
-  }
-
-  /**
-   * Tạo hoặc cập nhật dating profile (bio, is_active, upload thêm media)
-   * @param {string} userId
-   * @param {{ bio?: string, is_active?: boolean }} fields
-   * @param {object[]} files - multer files (field `media`)
-   */
-  static async upsertProfile(userId, { bio, is_active: isActive } = {}, files = []) {
-    const existing = await DatingProfile.findOne({ where: { user_id: userId } });
-
-    // Kiểm tra giới hạn số lượng media trước khi lưu file
-    const existingMediaCount = existing
-      ? await DatingMedia.count({ where: { dating_profile_id: existing.dating_profile_id } })
-      : 0;
-    if (existingMediaCount + files.length > MAX_DATING_MEDIA) {
-      throw ApiError.badRequest(`Dating profile chỉ được tối đa ${MAX_DATING_MEDIA} ảnh/video (hiện có ${existingMediaCount}).`);
-    }
-
-    const savedFiles = files.length > 0 ? await saveFiles(files, 'dating') : [];
-
+  static async upsertProfile(userId, { bio, is_active: isActive, region_code: requestedRegion } = {}, files = []) {
+    const regionCode = requestedRegion === '' ? null : requestedRegion;
+    if (regionCode != null && !isRegionCode(regionCode)) throw ApiError.badRequest('Khu vực Hẹn hò không hợp lệ.');
+    let savedFiles = [];
     try {
-      await sequelize.transaction(async (transaction) => {
-        let profile = existing;
+      await withUserPair(userId, userId, async transaction => {
+        await requireEligibleUser(userId, transaction);
+        let profile = await DatingProfile.findOne({ where: { user_id: userId }, transaction });
+        const count = profile ? await DatingMedia.count({ where: { dating_profile_id: profile.dating_profile_id }, transaction }) : 0;
+        if (count + files.length > MAX_DATING_MEDIA) throw ApiError.badRequest('Hồ sơ Hẹn hò chứa tối đa 6 ảnh hoặc video.');
+        savedFiles = await saveFiles(files, 'dating');
         if (!profile) {
           profile = await DatingProfile.create({
-            user_id: userId,
-            bio: bio ?? null,
-            is_active: isActive ?? true,
+            user_id: userId, bio: bio ?? null, is_active: isActive ?? true, region_code: regionCode ?? null,
           }, { transaction });
         } else {
           const updates = {};
           if (bio !== undefined) updates.bio = bio;
           if (isActive !== undefined) updates.is_active = isActive;
-          if (Object.keys(updates).length > 0) await profile.update(updates, { transaction });
+          if (regionCode !== undefined) updates.region_code = regionCode;
+          if (Object.keys(updates).length) await profile.update(updates, { transaction });
         }
 
-        // Preferences mặc định (nếu chưa có)
-        await DatingPreference.findOrCreate({
-          where: { dating_profile_id: profile.dating_profile_id },
-          defaults: { dating_profile_id: profile.dating_profile_id, ...DEFAULT_PREFERENCES },
-          transaction,
+        const profileId = profile.dating_profile_id;
+        const [preference] = await DatingPreference.findOrCreate({
+          where: { dating_profile_id: profileId }, defaults: DEFAULT_PREFERENCES, transaction,
         });
-
-        // Media mới: ảnh đầu tiên là primary nếu chưa có primary
-        if (savedFiles.length > 0) {
-          const hasPrimary = await DatingMedia.count({
-            where: { dating_profile_id: profile.dating_profile_id, is_primary: true },
-            transaction,
-          }) > 0;
+        if (regionCode === null && preference.distance_filter_enabled) {
+          await preference.update({ distance_filter_enabled: false }, { transaction });
+        }
+        if (savedFiles.length) {
+          const hasPrimary = await DatingMedia.count({ where: { dating_profile_id: profileId, is_primary: true }, transaction }) > 0;
           await DatingMedia.bulkCreate(savedFiles.map((file, index) => ({
-            dating_profile_id: profile.dating_profile_id,
-            url: file.url,
-            type: file.type,
-            is_primary: index === 0 && !hasPrimary,
+            dating_profile_id: profileId, url: file.url, type: file.type, is_primary: !hasPrimary && index === 0,
           })), { transaction });
         }
       });
     } catch (error) {
-      await deleteFiles(savedFiles.map((f) => f.url));
+      await deleteFiles(savedFiles.map(file => file.url));
       throw error;
     }
-
     return DatingProfileService.getMyProfile(userId);
   }
 
   static async getMyProfile(userId) {
-    const profile = await DatingProfileService.fetchProfile({ user_id: userId });
-    if (!profile) throw ApiError.notFound('Bạn chưa tạo dating profile.');
-    return formatProfile(profile);
+    await requireEligibleUser(userId);
+    return fetchProfile(userId);
   }
 
-  /**
-   * Xem dating profile của user khác: chỉ khi is_active và không bị chặn
-   */
   static async getUserProfile(viewerId, targetUserId) {
     if (viewerId === targetUserId) return DatingProfileService.getMyProfile(viewerId);
+    return withUserPair(viewerId, targetUserId, async transaction => {
+      await requireActiveProfile(viewerId, { transaction });
+      if (await isBlockedEither(viewerId, targetUserId, { transaction })) throw ApiError.notFound('Không tìm thấy hồ sơ Hẹn hò.');
+      return fetchProfile(targetUserId, transaction, true);
+    });
+  }
 
-    if (await isBlockedEither(viewerId, targetUserId)) {
-      throw ApiError.notFound('Không tìm thấy dating profile');
-    }
-    const profile = await DatingProfileService.fetchProfile({ user_id: targetUserId, is_active: true });
-    if (!profile) throw ApiError.notFound('Không tìm thấy dating profile');
-
-    const result = formatProfile(profile);
-    delete result.preferences; // sở thích của người khác là riêng tư
-    return result;
+  static async getMediaFilename(userId, mediaId) {
+    const media = await DatingMedia.findByPk(mediaId, {
+      include: [{ model: DatingProfile, as: 'datingProfile', attributes: ['user_id'] }],
+    });
+    const match = /^\/uploads\/dating\/([a-z\d_-]+\.(?:jpg|png|gif|webp|mp4|mpeg|mov))$/i.exec(media?.url ?? '');
+    if (!match || !media.datingProfile) throw ApiError.notFound('Không tìm thấy ảnh hoặc video.');
+    await DatingProfileService.getUserProfile(userId, media.datingProfile.user_id);
+    return match[1];
   }
 
   static async deleteMedia(userId, mediaId) {
-    const profile = await requireDatingProfile(userId);
-    const media = await DatingMedia.findOne({
-      where: { media_id: mediaId, dating_profile_id: profile.dating_profile_id },
-    });
-    if (!media) throw ApiError.notFound('Không tìm thấy media');
-
-    await sequelize.transaction(async (transaction) => {
+    const url = await withUserPair(userId, userId, async transaction => {
+      const profile = await requireDatingProfile(userId, { transaction });
+      const where = { dating_profile_id: profile.dating_profile_id };
+      const media = await DatingMedia.findOne({ where: { ...where, media_id: mediaId }, transaction });
+      if (!media) throw ApiError.notFound('Không tìm thấy ảnh hoặc video.');
       await media.destroy({ transaction });
-
-      // Nếu xóa ảnh primary -> đẩy ảnh cũ nhất còn lại lên làm primary
       if (media.is_primary) {
-        const next = await DatingMedia.findOne({
-          where: { dating_profile_id: profile.dating_profile_id },
-          order: [['createdAt', 'ASC']],
-          transaction,
-        });
+        const next = await DatingMedia.findOne({ where, order: [['createdAt', 'ASC'], ['media_id', 'ASC']], transaction });
         if (next) await next.update({ is_primary: true }, { transaction });
       }
+      return media.url;
     });
-
-    await deleteFile(media.url);
+    if (/^\/uploads\/dating\/[^/\\]+$/.test(url)) await deleteFile(url);
   }
 
   static async setPrimaryMedia(userId, mediaId) {
-    const profile = await requireDatingProfile(userId);
-    const media = await DatingMedia.findOne({
-      where: { media_id: mediaId, dating_profile_id: profile.dating_profile_id },
+    return withUserPair(userId, userId, async transaction => {
+      const profile = await requireDatingProfile(userId, { transaction });
+      const where = { dating_profile_id: profile.dating_profile_id };
+      const media = await DatingMedia.findOne({ where: { ...where, media_id: mediaId }, transaction });
+      if (!media) throw ApiError.notFound('Không tìm thấy ảnh hoặc video.');
+      await DatingMedia.update({ is_primary: false }, { where: { ...where, media_id: { [Op.ne]: mediaId } }, transaction });
+      if (!media.is_primary) await media.update({ is_primary: true }, { transaction });
+      return formatMedia(media);
     });
-    if (!media) throw ApiError.notFound('Không tìm thấy media');
-
-    await sequelize.transaction(async (transaction) => {
-      await DatingMedia.update(
-        { is_primary: false },
-        { where: { dating_profile_id: profile.dating_profile_id }, transaction },
-      );
-      await media.update({ is_primary: true }, { transaction });
-    });
-
-    return formatMedia(await media.reload());
   }
-
-  // ==================== PREFERENCES ====================
 
   static async getPreferences(userId) {
     const profile = await requireDatingProfile(userId);
     const [preference] = await DatingPreference.findOrCreate({
-      where: { dating_profile_id: profile.dating_profile_id },
-      defaults: { dating_profile_id: profile.dating_profile_id, ...DEFAULT_PREFERENCES },
+      where: { dating_profile_id: profile.dating_profile_id }, defaults: DEFAULT_PREFERENCES,
     });
     return formatPreferences(preference);
   }
 
   static async updatePreferences(userId, payload) {
-    const profile = await requireDatingProfile(userId);
-    const [preference] = await DatingPreference.findOrCreate({
-      where: { dating_profile_id: profile.dating_profile_id },
-      defaults: { dating_profile_id: profile.dating_profile_id, ...DEFAULT_PREFERENCES },
+    return withUserPair(userId, userId, async transaction => {
+      const profile = await requireDatingProfile(userId, { transaction });
+      const [preference] = await DatingPreference.findOrCreate({
+        where: { dating_profile_id: profile.dating_profile_id }, defaults: DEFAULT_PREFERENCES, transaction,
+      });
+      const updates = {};
+      for (const field of Object.keys(DEFAULT_PREFERENCES)) {
+        if (payload[field] !== undefined) updates[field] = payload[field];
+      }
+      if ((updates.min_age ?? preference.min_age) > (updates.max_age ?? preference.max_age)) {
+        throw ApiError.badRequest('Tuổi tối đa phải lớn hơn hoặc bằng tuổi tối thiểu.');
+      }
+      if ((updates.distance_filter_enabled ?? preference.distance_filter_enabled) && !isRegionCode(profile.region_code)) {
+        throw ApiError.badRequest('Lưu khu vực Hẹn hò trước khi bật lọc khoảng cách.');
+      }
+      if (Object.keys(updates).length) await preference.update(updates, { transaction });
+      return formatPreferences(preference);
     });
-
-    const updates = {};
-    ['min_age', 'max_age', 'preferred_gender', 'max_distance_km'].forEach((field) => {
-      if (payload[field] !== undefined) updates[field] = payload[field];
-    });
-
-    // Kiểm tra min_age <= max_age sau khi gộp với giá trị đang lưu
-    const minAge = updates.min_age ?? preference.min_age;
-    const maxAge = updates.max_age ?? preference.max_age;
-    if (minAge != null && maxAge != null && maxAge < minAge) {
-      throw ApiError.badRequest('Tuổi tối đa phải lớn hơn hoặc bằng tuổi tối thiểu');
-    }
-
-    if (Object.keys(updates).length > 0) await preference.update(updates);
-    return formatPreferences(preference);
   }
 }
 
 module.exports = DatingProfileService;
-

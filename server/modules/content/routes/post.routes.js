@@ -41,6 +41,8 @@ router.get('/:postId/comments', paginationValidator, validate, postController.ge
 
 // ----- Lưu & chia sẻ -----
 router.post('/:postId/save', postController.toggleSave);
+router.put('/:postId/save', postController.setSaved);
+router.delete('/:postId/save', postController.setSaved);
 router.post('/:postId/share', sharePostValidator, validate, postController.sharePost);
 
 module.exports = router;
