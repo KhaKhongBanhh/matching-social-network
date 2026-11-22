@@ -1,0 +1,44 @@
+const express = require('express');
+const router = express.Router();
+const conversationController = require('../controllers/conversation.controller');
+const callController = require('../controllers/call.controller');
+const { authenticate } = require('../../../middlewares/auth.middleware');
+const validate = require('../../../middlewares/validate.middleware');
+const upload = require('../../../middlewares/upload.middleware');
+const {
+  createConversationValidator,
+  sendMediaValidator,
+  createCallValidator,
+  paginationValidator,
+  cursorPaginationValidator,
+} = require('../validators/conversation.validator');
+
+// ===== PROTECTED ROUTES (tất cả đều cần đăng nhập) =====
+router.use(authenticate);
+
+// ----- Static routes (đặt trước /:id) -----
+router.post('/', createConversationValidator, validate, conversationController.createConversation);
+router.get('/', paginationValidator, validate, conversationController.getConversations);
+router.get('/requests', paginationValidator, validate, conversationController.getMessageRequests);
+
+// ----- Conversation -----
+router.get('/:id', conversationController.getConversation);
+router.put('/:id/accept', conversationController.acceptMessageRequest);
+router.delete('/:id/reject', conversationController.rejectMessageRequest);
+
+// ----- Messages -----
+router.get('/:id/messages', cursorPaginationValidator, validate, conversationController.getMessages);
+router.post('/:id/messages/media', upload.array('files', 5), sendMediaValidator, validate, conversationController.sendMediaMessage);
+
+// ----- Read & Clear -----
+router.post('/:id/read', conversationController.markAsRead);
+router.delete('/:id/messages', conversationController.clearChat);
+
+// ----- Media -----
+router.get('/:id/media', paginationValidator, validate, conversationController.getMedia);
+
+// ----- Calls -----
+router.get('/:id/calls', paginationValidator, validate, callController.getCallHistory);
+router.post('/:id/calls', createCallValidator, validate, callController.createCall);
+
+module.exports = router;

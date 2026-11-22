@@ -1,0 +1,55 @@
+config:
+  target: "http://localhost:3000"
+  phases:
+    - duration: 120
+      arrivalRate: 15
+      name: "Message load test"
+  payload:
+    path: "./users.csv"
+    fields:
+      - email
+      - password
+    skipHeader: true
+  defaults:
+    headers:
+      Content-Type: "application/json"
+
+scenarios:
+  - name: "Load conversation list + messages (cursor)"
+    flow:
+      - post:
+          url: "/api/v1/auth/login"
+          json:
+            email: "{{ email }}"
+            password: "{{ password }}"
+          capture:
+            - json: "$.data.access_token"
+              as: "accessToken"
+      - get:
+          url: "/api/v1/conversations?page=1&limit=20"
+          headers:
+            Authorization: "Bearer {{ accessToken }}"
+          capture:
+            - json: "$.data[0].conversation_id"
+              as: "convId"
+              strict: false
+      - get:
+          url: "/api/v1/conversations/{{ convId }}/messages?limit=30"
+          ifTrue: "convId"
+          headers:
+            Authorization: "Bearer {{ accessToken }}"
+          capture:
+            - json: "$.meta.next_cursor"
+              as: "cursor"
+              strict: false
+      # Tải thêm tin nhắn cũ hơn
+      - get:
+          url: "/api/v1/conversations/{{ convId }}/messages?limit=30&cursor={{ cursor }}"
+          ifTrue: "cursor"
+          headers:
+            Authorization: "Bearer {{ accessToken }}"
+      - get:
+          url: "/api/v1/notifications?page=1&limit=20"
+          headers:
+            Authorization: "Bearer {{ accessToken }}"
+

@@ -9,29 +9,29 @@
 -- ─────────────────────────────────────────────
 INSERT INTO account.accounts (account_id, username, email, password_hash, role, is_email_verified, is_active, created_at, updated_at) VALUES
 -- Users thông thường
-('acc-001', 'nguyenvannam',    'nguyenvannam@gmail.com',    '$2b$10$xKp8/WqCMBs6j3zRnNqvpO5sj.EtTQmkgKcuUhvKzXF7mQTz9Xkye', 'USER', true,  true,  NOW() - INTERVAL '180 days', NOW() - INTERVAL '1 day'),
-('acc-002', 'tranthihoa',      'tranthihoa@gmail.com',      '$2b$10$xKp8/WqCMBs6j3zRnNqvpO5sj.EtTQmkgKcuUhvKzXF7mQTz9Xkye', 'USER', true,  true,  NOW() - INTERVAL '175 days', NOW() - INTERVAL '2 days'),
-('acc-003', 'lehoanganh',      'lehoanganh@gmail.com',      '$2b$10$xKp8/WqCMBs6j3zRnNqvpO5sj.EtTQmkgKcuUhvKzXF7mQTz9Xkye', 'USER', true,  true,  NOW() - INTERVAL '170 days', NOW() - INTERVAL '1 day'),
-('acc-004', 'phamthimai',      'phamthimai@yahoo.com',      '$2b$10$xKp8/WqCMBs6j3zRnNqvpO5sj.EtTQmkgKcuUhvKzXF7mQTz9Xkye', 'USER', true,  true,  NOW() - INTERVAL '165 days', NOW() - INTERVAL '3 days'),
-('acc-005', 'doanminhtuan',    'doanminhtuan@gmail.com',    '$2b$10$xKp8/WqCMBs6j3zRnNqvpO5sj.EtTQmkgKcuUhvKzXF7mQTz9Xkye', 'USER', true,  true,  NOW() - INTERVAL '160 days', NOW() - INTERVAL '1 day'),
-('acc-006', 'vothilanhuong',   'vothilanhuong@gmail.com',   '$2b$10$xKp8/WqCMBs6j3zRnNqvpO5sj.EtTQmkgKcuUhvKzXF7mQTz9Xkye', 'USER', true,  true,  NOW() - INTERVAL '155 days', NOW() - INTERVAL '5 days'),
-('acc-007', 'buiminhduc',      'buiminhduc@gmail.com',      '$2b$10$xKp8/WqCMBs6j3zRnNqvpO5sj.EtTQmkgKcuUhvKzXF7mQTz9Xkye', 'USER', false, true,  NOW() - INTERVAL '150 days', NOW() - INTERVAL '2 days'),
-('acc-008', 'ngothikimloan',   'ngothikimloan@gmail.com',   '$2b$10$xKp8/WqCMBs6j3zRnNqvpO5sj.EtTQmkgKcuUhvKzXF7mQTz9Xkye', 'USER', true,  true,  NOW() - INTERVAL '145 days', NOW() - INTERVAL '1 day'),
-('acc-009', 'hoangductrung',   'hoangductrung@gmail.com',   '$2b$10$xKp8/WqCMBs6j3zRnNqvpO5sj.EtTQmkgKcuUhvKzXF7mQTz9Xkye', 'USER', true,  true,  NOW() - INTERVAL '140 days', NOW() - INTERVAL '4 days'),
-('acc-010', 'dinhthuphuong',   'dinhthuphuong@gmail.com',   '$2b$10$xKp8/WqCMBs6j3zRnNqvpO5sj.EtTQmkgKcuUhvKzXF7mQTz9Xkye', 'USER', true,  true,  NOW() - INTERVAL '135 days', NOW() - INTERVAL '1 day'),
-('acc-011', 'tranquocbao',     'tranquocbao@gmail.com',     '$2b$10$xKp8/WqCMBs6j3zRnNqvpO5sj.EtTQmkgKcuUhvKzXF7mQTz9Xkye', 'USER', true,  true,  NOW() - INTERVAL '130 days', NOW() - INTERVAL '2 days'),
-('acc-012', 'nguyenthiyen',    'nguyenthiyen@hotmail.com',  '$2b$10$xKp8/WqCMBs6j3zRnNqvpO5sj.EtTQmkgKcuUhvKzXF7mQTz9Xkye', 'USER', true,  true,  NOW() - INTERVAL '125 days', NOW() - INTERVAL '1 day'),
-('acc-013', 'lyvanphuoc',      'lyvanphuoc@gmail.com',      '$2b$10$xKp8/WqCMBs6j3zRnNqvpO5sj.EtTQmkgKcuUhvKzXF7mQTz9Xkye', 'USER', true,  true,  NOW() - INTERVAL '120 days', NOW() - INTERVAL '6 days'),
-('acc-014', 'dangthihuyen',    'dangthihuyen@gmail.com',    '$2b$10$xKp8/WqCMBs6j3zRnNqvpO5sj.EtTQmkgKcuUhvKzXF7mQTz9Xkye', 'USER', true,  true,  NOW() - INTERVAL '115 days', NOW() - INTERVAL '3 days'),
-('acc-015', 'maihuuphuc',      'maihuuphuc@gmail.com',      '$2b$10$xKp8/WqCMBs6j3zRnNqvpO5sj.EtTQmkgKcuUhvKzXF7mQTz9Xkye', 'USER', false, true,  NOW() - INTERVAL '110 days', NOW() - INTERVAL '7 days'),
-('acc-016', 'luongthithuy',    'luongthithuy@gmail.com',    '$2b$10$xKp8/WqCMBs6j3zRnNqvpO5sj.EtTQmkgKcuUhvKzXF7mQTz9Xkye', 'USER', true,  true,  NOW() - INTERVAL '105 days', NOW() - INTERVAL '2 days'),
-('acc-017', 'vinhquocthanh',   'vinhquocthanh@gmail.com',   '$2b$10$xKp8/WqCMBs6j3zRnNqvpO5sj.EtTQmkgKcuUhvKzXF7mQTz9Xkye', 'USER', true,  true,  NOW() - INTERVAL '100 days', NOW() - INTERVAL '1 day'),
-('acc-018', 'caokhanhlinh',    'caokhanhlinh@gmail.com',    '$2b$10$xKp8/WqCMBs6j3zRnNqvpO5sj.EtTQmkgKcuUhvKzXF7mQTz9Xkye', 'USER', true,  false, NOW() - INTERVAL '95 days',  NOW() - INTERVAL '10 days'),
-('acc-019', 'levanquang',      'levanquang@gmail.com',      '$2b$10$xKp8/WqCMBs6j3zRnNqvpO5sj.EtTQmkgKcuUhvKzXF7mQTz9Xkye', 'USER', true,  true,  NOW() - INTERVAL '90 days',  NOW() - INTERVAL '1 day'),
-('acc-020', 'nguyenngocbich',  'nguyenngocbich@gmail.com',  '$2b$10$xKp8/WqCMBs6j3zRnNqvpO5sj.EtTQmkgKcuUhvKzXF7mQTz9Xkye', 'USER', true,  true,  NOW() - INTERVAL '85 days',  NOW() - INTERVAL '2 days'),
+('acc-001', 'nguyenvannam',    'nguyenvannam@gmail.com',    '$2b$10$vPufqVBwN8MYqNOHRb3.jef3M18CAge3VO.KxJNCX1Vat1HUI1Ek.', 'USER', true,  true,  NOW() - INTERVAL '180 days', NOW() - INTERVAL '1 day'),
+('acc-002', 'tranthihoa',      'tranthihoa@gmail.com',      '$2b$10$vPufqVBwN8MYqNOHRb3.jef3M18CAge3VO.KxJNCX1Vat1HUI1Ek.', 'USER', true,  true,  NOW() - INTERVAL '175 days', NOW() - INTERVAL '2 days'),
+('acc-003', 'lehoanganh',      'lehoanganh@gmail.com',      '$2b$10$vPufqVBwN8MYqNOHRb3.jef3M18CAge3VO.KxJNCX1Vat1HUI1Ek.', 'USER', true,  true,  NOW() - INTERVAL '170 days', NOW() - INTERVAL '1 day'),
+('acc-004', 'phamthimai',      'phamthimai@yahoo.com',      '$2b$10$vPufqVBwN8MYqNOHRb3.jef3M18CAge3VO.KxJNCX1Vat1HUI1Ek.', 'USER', true,  true,  NOW() - INTERVAL '165 days', NOW() - INTERVAL '3 days'),
+('acc-005', 'doanminhtuan',    'doanminhtuan@gmail.com',    '$2b$10$vPufqVBwN8MYqNOHRb3.jef3M18CAge3VO.KxJNCX1Vat1HUI1Ek.', 'USER', true,  true,  NOW() - INTERVAL '160 days', NOW() - INTERVAL '1 day'),
+('acc-006', 'vothilanhuong',   'vothilanhuong@gmail.com',   '$2b$10$vPufqVBwN8MYqNOHRb3.jef3M18CAge3VO.KxJNCX1Vat1HUI1Ek.', 'USER', true,  true,  NOW() - INTERVAL '155 days', NOW() - INTERVAL '5 days'),
+('acc-007', 'buiminhduc',      'buiminhduc@gmail.com',      '$2b$10$vPufqVBwN8MYqNOHRb3.jef3M18CAge3VO.KxJNCX1Vat1HUI1Ek.', 'USER', false, true,  NOW() - INTERVAL '150 days', NOW() - INTERVAL '2 days'),
+('acc-008', 'ngothikimloan',   'ngothikimloan@gmail.com',   '$2b$10$vPufqVBwN8MYqNOHRb3.jef3M18CAge3VO.KxJNCX1Vat1HUI1Ek.', 'USER', true,  true,  NOW() - INTERVAL '145 days', NOW() - INTERVAL '1 day'),
+('acc-009', 'hoangductrung',   'hoangductrung@gmail.com',   '$2b$10$vPufqVBwN8MYqNOHRb3.jef3M18CAge3VO.KxJNCX1Vat1HUI1Ek.', 'USER', true,  true,  NOW() - INTERVAL '140 days', NOW() - INTERVAL '4 days'),
+('acc-010', 'dinhthuphuong',   'dinhthuphuong@gmail.com',   '$2b$10$vPufqVBwN8MYqNOHRb3.jef3M18CAge3VO.KxJNCX1Vat1HUI1Ek.', 'USER', true,  true,  NOW() - INTERVAL '135 days', NOW() - INTERVAL '1 day'),
+('acc-011', 'tranquocbao',     'tranquocbao@gmail.com',     '$2b$10$vPufqVBwN8MYqNOHRb3.jef3M18CAge3VO.KxJNCX1Vat1HUI1Ek.', 'USER', true,  true,  NOW() - INTERVAL '130 days', NOW() - INTERVAL '2 days'),
+('acc-012', 'nguyenthiyen',    'nguyenthiyen@hotmail.com',  '$2b$10$vPufqVBwN8MYqNOHRb3.jef3M18CAge3VO.KxJNCX1Vat1HUI1Ek.', 'USER', true,  true,  NOW() - INTERVAL '125 days', NOW() - INTERVAL '1 day'),
+('acc-013', 'lyvanphuoc',      'lyvanphuoc@gmail.com',      '$2b$10$vPufqVBwN8MYqNOHRb3.jef3M18CAge3VO.KxJNCX1Vat1HUI1Ek.', 'USER', true,  true,  NOW() - INTERVAL '120 days', NOW() - INTERVAL '6 days'),
+('acc-014', 'dangthihuyen',    'dangthihuyen@gmail.com',    '$2b$10$vPufqVBwN8MYqNOHRb3.jef3M18CAge3VO.KxJNCX1Vat1HUI1Ek.', 'USER', true,  true,  NOW() - INTERVAL '115 days', NOW() - INTERVAL '3 days'),
+('acc-015', 'maihuuphuc',      'maihuuphuc@gmail.com',      '$2b$10$vPufqVBwN8MYqNOHRb3.jef3M18CAge3VO.KxJNCX1Vat1HUI1Ek.', 'USER', false, true,  NOW() - INTERVAL '110 days', NOW() - INTERVAL '7 days'),
+('acc-016', 'luongthithuy',    'luongthithuy@gmail.com',    '$2b$10$vPufqVBwN8MYqNOHRb3.jef3M18CAge3VO.KxJNCX1Vat1HUI1Ek.', 'USER', true,  true,  NOW() - INTERVAL '105 days', NOW() - INTERVAL '2 days'),
+('acc-017', 'vinhquocthanh',   'vinhquocthanh@gmail.com',   '$2b$10$vPufqVBwN8MYqNOHRb3.jef3M18CAge3VO.KxJNCX1Vat1HUI1Ek.', 'USER', true,  true,  NOW() - INTERVAL '100 days', NOW() - INTERVAL '1 day'),
+('acc-018', 'caokhanhlinh',    'caokhanhlinh@gmail.com',    '$2b$10$vPufqVBwN8MYqNOHRb3.jef3M18CAge3VO.KxJNCX1Vat1HUI1Ek.', 'USER', true,  false, NOW() - INTERVAL '95 days',  NOW() - INTERVAL '10 days'),
+('acc-019', 'levanquang',      'levanquang@gmail.com',      '$2b$10$vPufqVBwN8MYqNOHRb3.jef3M18CAge3VO.KxJNCX1Vat1HUI1Ek.', 'USER', true,  true,  NOW() - INTERVAL '90 days',  NOW() - INTERVAL '1 day'),
+('acc-020', 'nguyenngocbich',  'nguyenngocbich@gmail.com',  '$2b$10$vPufqVBwN8MYqNOHRb3.jef3M18CAge3VO.KxJNCX1Vat1HUI1Ek.', 'USER', true,  true,  NOW() - INTERVAL '85 days',  NOW() - INTERVAL '2 days'),
 -- Admin accounts
-('acc-adm1', 'admin_ducpm88',  'admin@matchingsn.vn',       '$2b$10$xKp8/WqCMBs6j3zRnNqvpO5sj.EtTQmkgKcuUhvKzXF7mQTz9Xkye', 'ADMIN', true, true, NOW() - INTERVAL '200 days', NOW() - INTERVAL '1 day'),
-('acc-adm2', 'moderator_msn',  'moderator@matchingsn.vn',   '$2b$10$xKp8/WqCMBs6j3zRnNqvpO5sj.EtTQmkgKcuUhvKzXF7mQTz9Xkye', 'ADMIN', true, true, NOW() - INTERVAL '190 days', NOW() - INTERVAL '1 day');
+('acc-adm1', 'admin_ducpm88',  'admin@matchingsn.vn',       '$2b$10$vPufqVBwN8MYqNOHRb3.jef3M18CAge3VO.KxJNCX1Vat1HUI1Ek.', 'ADMIN', true, true, NOW() - INTERVAL '200 days', NOW() - INTERVAL '1 day'),
+('acc-adm2', 'moderator_msn',  'moderator@matchingsn.vn',   '$2b$10$vPufqVBwN8MYqNOHRb3.jef3M18CAge3VO.KxJNCX1Vat1HUI1Ek.', 'ADMIN', true, true, NOW() - INTERVAL '190 days', NOW() - INTERVAL '1 day');
 
 -- ─────────────────────────────────────────────
 -- 2. BẢNG: account.users (20 user)

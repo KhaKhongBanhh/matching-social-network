@@ -1,0 +1,51 @@
+config:
+  target: "http://localhost:3000"
+  phases:
+    - duration: 60
+      arrivalRate: 10
+      name: "Auth load test"
+  payload:
+    path: "./users.csv"
+    fields:
+      - email
+      - password
+    skipHeader: true
+  defaults:
+    headers:
+      Content-Type: "application/json"
+
+scenarios:
+  # Lưu ý: đăng ký sẽ gửi email xác thực thật (nodemailer) -> để weight thấp,
+  # hoặc cấu hình SMTP giả (Mailtrap/Ethereal) khi chạy stress test.
+  - name: "Register flow"
+    weight: 10
+    flow:
+      - post:
+          url: "/api/v1/auth/register"
+          json:
+            username: "stress_{{ $randomString() }}"
+            email: "stress_{{ $randomString() }}@test.com"
+            password: "TestPass123!"
+            confirm_password: "TestPass123!"
+            full_name: "Stress User {{ $randomNumber(1, 1000) }}"
+
+  - name: "Login + get profile"
+    weight: 90
+    flow:
+      - post:
+          url: "/api/v1/auth/login"
+          json:
+            email: "{{ email }}"
+            password: "{{ password }}"
+          capture:
+            - json: "$.data.access_token"
+              as: "accessToken"
+      - get:
+          url: "/api/v1/account/me"
+          headers:
+            Authorization: "Bearer {{ accessToken }}"
+      - get:
+          url: "/api/v1/notifications/unread-count"
+          headers:
+            Authorization: "Bearer {{ accessToken }}"
+

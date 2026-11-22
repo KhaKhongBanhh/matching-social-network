@@ -1,0 +1,138 @@
+const ConversationService = require('../services/conversation.service');
+const MessageService = require('../services/message.service');
+const ApiResponse = require('../../../utils/ApiResponse');
+const asyncHandler = require('../../../utils/asyncHandler');
+const { parsePagination, parseCursorPagination } = require('../../../utils/pagination');
+
+/**
+ * Tạo conversation
+ * POST /api/v1/conversations
+ */
+const createConversation = asyncHandler(async (req, res) => {
+  const data = await ConversationService.createConversation(req.user.userId, req.body);
+  return ApiResponse.success(res, 201, 'Đã tạo cuộc hội thoại.', data);
+});
+
+/**
+ * Danh sách conversations
+ * GET /api/v1/conversations?page=1&limit=20
+ */
+const getConversations = asyncHandler(async (req, res) => {
+  const { items, meta } = await ConversationService.getConversations(
+    req.user.userId,
+    parsePagination(req.query),
+  );
+  return ApiResponse.success(res, 200, 'Success', items, meta);
+});
+
+/**
+ * Danh sách message requests
+ * GET /api/v1/conversations/requests?page=1&limit=20
+ */
+const getMessageRequests = asyncHandler(async (req, res) => {
+  const { items, meta } = await ConversationService.getMessageRequests(
+    req.user.userId,
+    parsePagination(req.query),
+  );
+  return ApiResponse.success(res, 200, 'Success', items, meta);
+});
+
+/**
+ * Chi tiết conversation
+ * GET /api/v1/conversations/:id
+ */
+const getConversation = asyncHandler(async (req, res) => {
+  const data = await ConversationService.getConversationDetail(req.params.id, req.user.userId);
+  return ApiResponse.success(res, 200, 'Success', data);
+});
+
+/**
+ * Chấp nhận message request
+ * PUT /api/v1/conversations/:id/accept
+ */
+const acceptMessageRequest = asyncHandler(async (req, res) => {
+  const data = await ConversationService.acceptMessageRequest(req.params.id, req.user.userId);
+  return ApiResponse.success(res, 200, 'Đã chấp nhận tin nhắn.', data);
+});
+
+/**
+ * Từ chối message request
+ * DELETE /api/v1/conversations/:id/reject
+ */
+const rejectMessageRequest = asyncHandler(async (req, res) => {
+  const data = await ConversationService.rejectMessageRequest(req.params.id, req.user.userId);
+  return ApiResponse.success(res, 200, 'Đã từ chối tin nhắn.', data);
+});
+
+/**
+ * Lịch sử tin nhắn
+ * GET /api/v1/conversations/:id/messages?cursor=<id>&limit=30
+ */
+const getMessages = asyncHandler(async (req, res) => {
+  const { cursor, limit } = parseCursorPagination(req.query, 30);
+  const { items, meta } = await MessageService.getMessages(
+    req.params.id,
+    req.user.userId,
+    { cursor, limit },
+  );
+  return ApiResponse.success(res, 200, 'Success', items, meta);
+});
+
+/**
+ * Gửi media message qua REST
+ * POST /api/v1/conversations/:id/messages/media
+ */
+const sendMediaMessage = asyncHandler(async (req, res) => {
+  const data = await MessageService.sendMediaMessage(
+    req.params.id,
+    req.user.userId,
+    req.body,
+    req.files || [],
+  );
+  return ApiResponse.success(res, 201, 'Đã gửi tin nhắn.', data);
+});
+
+/**
+ * Đánh dấu đã đọc
+ * POST /api/v1/conversations/:id/read
+ */
+const markAsRead = asyncHandler(async (req, res) => {
+  const data = await ConversationService.markAsRead(req.params.id, req.user.userId);
+  return ApiResponse.success(res, 200, 'Success', data);
+});
+
+/**
+ * Xóa đoạn chat (cho mình)
+ * DELETE /api/v1/conversations/:id/messages
+ */
+const clearChat = asyncHandler(async (req, res) => {
+  const data = await ConversationService.clearChat(req.params.id, req.user.userId);
+  return ApiResponse.success(res, 200, 'Đã xóa đoạn chat.', data);
+});
+
+/**
+ * Media trong conversation
+ * GET /api/v1/conversations/:id/media?page=1&limit=20
+ */
+const getMedia = asyncHandler(async (req, res) => {
+  const { items, meta } = await MessageService.getMedia(
+    req.params.id,
+    req.user.userId,
+    parsePagination(req.query),
+  );
+  return ApiResponse.success(res, 200, 'Success', items, meta);
+});
+
+module.exports = {
+  createConversation,
+  getConversations,
+  getMessageRequests,
+  getConversation,
+  acceptMessageRequest,
+  rejectMessageRequest,
+  getMessages,
+  sendMediaMessage,
+  markAsRead,
+  clearChat,
+  getMedia,
+};

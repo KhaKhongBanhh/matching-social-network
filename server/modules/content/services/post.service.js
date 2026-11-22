@@ -1,0 +1,559 @@
+const { Op } = require('sequelize');
+const { sequelize, models } = require('../../../utils/modelRegistry');
+const ApiError = require('../../../utils/ApiError');
+const { getPaginationMeta } = require('../../../utils/pagination');
+const { saveFiles, deleteFiles } = require('../../../utils/fileStorage');
+const NotificationService = require('../../notification/services/notification.service');
+const {
+  USER_BASIC_ATTRIBUTES,
+  areFriends,
+  isBlockedEither,
+  formatUser,
+} = require('../../friend/helpers/friend.helper');
+const {
+  REACTION_TYPES,
+  MAX_POST_MEDIA,
+  extractHashtags,
+  getViewerContext,
+  buildVisiblePostWhere,
+  canViewPost,
+  getAccessiblePost,
+  POST_INCLUDES,
+  enrichPosts,
+  fetchPostsByIds,
+  getReactionSummary,
+  parseIdList,
+} = require('../helpers/content.helper');
+
+const {
+  User, Post, PostMedia, PostReaction, Hashtag, PostHashtag, SavedPost, PostShare,
+} = models;
+
+// ==========================================================
+// HASHTAG SYNC (dùng nội bộ trong transaction)
+// ==========================================================
+
+/**
+ * Gắn danh sách hashtag cho bài viết + tăng post_count
+ */
+const attachHashtags = async (postId, names, transaction) => {
+  for (const name of names) {
+    const [hashtag] = await Hashtag.findOrCreate({
+      where: { name },
+      defaults: { name, post_count: 0 },
+      transaction,
+    });
+    await PostHashtag.findOrCreate({
+      where: { post_id: postId, hashtag_id: hashtag.hashtag_id },
+      transaction,
+    });
+    await hashtag.increment('post_count', { transaction });
+  }
+};
+
+/**
+ * Gỡ hashtag khỏi bài viết + giảm post_count
+ */
+const detachHashtags = async (postId, hashtagIds, transaction) => {
+  if (!hashtagIds.length) return;
+  await PostHashtag.destroy({
+    where: { post_id: postId, hashtag_id: { [Op.in]: hashtagIds } },
+    transaction,
+  });
+  await decrementHashtagCounts(hashtagIds, transaction);
+};
+
+/**
+ * Giảm post_count (không cho âm)
+ */
+const decrementHashtagCounts = async (hashtagIds, transaction) => {
+  if (!hashtagIds.length) return;
+  await Hashtag.decrement('post_count', {
+    by: 1,
+    where: { hashtag_id: { [Op.in]: hashtagIds }, post_count: { [Op.gt]: 0 } },
+    transaction,
+  });
+};
+
+/**
+ * Lấy danh sách hashtag hiện tại của bài viết
+ * @returns {Promise<{hashtag_id: string, name: string}[]>}
+ */
+const getPostHashtags = async (postId, transaction) => {
+  const links = await PostHashtag.findAll({
+    where: { post_id: postId },
+    attributes: ['hashtag_id'],
+    raw: true,
+    transaction,
+  });
+  if (!links.length) return [];
+  return Hashtag.findAll({
+    where: { hashtag_id: { [Op.in]: links.map((l) => l.hashtag_id) } },
+    attributes: ['hashtag_id', 'name'],
+    raw: true,
+    transaction,
+  });
+};
+
+class PostService {
+  // ==========================================================
+  // CRUD BÀI VIẾT
+  // ==========================================================
+
+  /**
+   * Tạo bài viết (kèm media + hashtag)
+   * @param {string} userId
+   * @param {object} data - { content, visibility }
+   * @param {object[]} files - req.files từ multer
+   */
+  static async createPost(userId, { content, visibility }, files = []) {
+    const text = typeof content === 'string' && content.trim() ? content.trim() : null;
+
+    if (!text && files.length === 0) {
+      throw ApiError.badRequest('Bài viết phải có nội dung hoặc ít nhất 1 hình ảnh/video');
+    }
+    if (files.length > MAX_POST_MEDIA) {
+      throw ApiError.badRequest(`Tối đa ${MAX_POST_MEDIA} hình ảnh/video cho mỗi bài viết`);
+    }
+
+    // Lưu file trước, nếu transaction lỗi sẽ xóa file
+    const savedFiles = await saveFiles(files, 'posts');
+
+    let postId;
+    try {
+      postId = await sequelize.transaction(async (transaction) => {
+        const post = await Post.create({
+          user_id: userId,
+          content: text,
+          visibility: visibility || 'PUBLIC',
+        }, { transaction });
+
+        if (savedFiles.length) {
+          await PostMedia.bulkCreate(savedFiles.map((file, index) => ({
+            post_id: post.post_id,
+            url: file.url,
+            type: file.type,
+            order_index: index,
+          })), { transaction });
+        }
+
+        if (text) {
+          await attachHashtags(post.post_id, extractHashtags(text), transaction);
+        }
+
+        return post.post_id;
+      });
+    } catch (error) {
+      await deleteFiles(savedFiles.map((f) => f.url));
+      throw error;
+    }
+
+    return PostService.getPostById(postId, userId);
+  }
+
+  /**
+   * Sửa bài viết
+   * @param {object} data - { content, visibility, remove_media_ids }
+   */
+  static async updatePost(postId, userId, data, files = []) {
+    const post = await Post.findOne({
+      where: { post_id: postId, is_deleted: false },
+      include: [{ model: PostMedia, as: 'media', attributes: ['media_id', 'url', 'order_index'] }],
+    });
+    if (!post) {
+      throw ApiError.notFound('Bài viết không tồn tại');
+    }
+    if (post.user_id !== userId) {
+      throw ApiError.forbidden('Bạn không có quyền sửa bài viết này');
+    }
+
+    // Media cần xóa (chỉ lấy những media thuộc bài viết này)
+    const requestedRemoveIds = parseIdList(data.remove_media_ids);
+    const mediaToRemove = post.media.filter((m) => requestedRemoveIds.includes(m.media_id));
+    const remainingMedia = post.media.filter((m) => !requestedRemoveIds.includes(m.media_id));
+
+    if (remainingMedia.length + files.length > MAX_POST_MEDIA) {
+      throw ApiError.badRequest(`Tối đa ${MAX_POST_MEDIA} hình ảnh/video cho mỗi bài viết`);
+    }
+
+    // Nội dung mới (nếu client gửi content)
+    const contentChanged = data.content !== undefined;
+    const newContent = contentChanged
+      ? (typeof data.content === 'string' && data.content.trim() ? data.content.trim() : null)
+      : post.content;
+
+    if (!newContent && remainingMedia.length + files.length === 0) {
+      throw ApiError.badRequest('Bài viết phải có nội dung hoặc ít nhất 1 hình ảnh/video');
+    }
+
+    const savedFiles = await saveFiles(files, 'posts');
+
+    try {
+      await sequelize.transaction(async (transaction) => {
+        // 1. Cập nhật content, visibility
+        const updateData = {};
+        if (contentChanged) updateData.content = newContent;
+        if (data.visibility) updateData.visibility = data.visibility;
+        // Luôn cập nhật updated_at khi có chỉnh sửa
+        post.changed('updatedAt', true);
+        await post.update(updateData, { transaction });
+
+        // 2. Xóa media theo remove_media_ids
+        if (mediaToRemove.length) {
+          await PostMedia.destroy({
+            where: { post_id: postId, media_id: { [Op.in]: mediaToRemove.map((m) => m.media_id) } },
+            transaction,
+          });
+        }
+
+        // 3. Thêm media mới (order_index nối tiếp media còn lại)
+        if (savedFiles.length) {
+          const maxOrder = remainingMedia.reduce((max, m) => Math.max(max, m.order_index), -1);
+          await PostMedia.bulkCreate(savedFiles.map((file, index) => ({
+            post_id: postId,
+            url: file.url,
+            type: file.type,
+            order_index: maxOrder + 1 + index,
+          })), { transaction });
+        }
+
+        // 4. Đồng bộ hashtag nếu content thay đổi
+        if (contentChanged) {
+          const current = await getPostHashtags(postId, transaction);
+          const currentNames = new Set(current.map((h) => h.name));
+          const nextNames = new Set(extractHashtags(newContent));
+
+          const toRemove = current.filter((h) => !nextNames.has(h.name)).map((h) => h.hashtag_id);
+          const toAdd = [...nextNames].filter((name) => !currentNames.has(name));
+
+          await detachHashtags(postId, toRemove, transaction);
+          await attachHashtags(postId, toAdd, transaction);
+        }
+      });
+    } catch (error) {
+      await deleteFiles(savedFiles.map((f) => f.url));
+      throw error;
+    }
+
+    // Xóa file vật lý của media đã gỡ (sau khi commit thành công)
+    await deleteFiles(mediaToRemove.map((m) => m.url));
+
+    return PostService.getPostById(postId, userId);
+  }
+
+  /**
+   * Xóa bài viết (soft delete) - chủ bài viết hoặc ADMIN
+   * Không xóa reactions, comments, media (giữ lại data)
+   */
+  static async deletePost(postId, currentUser) {
+    const post = await Post.findOne({ where: { post_id: postId, is_deleted: false } });
+    if (!post) {
+      throw ApiError.notFound('Bài viết không tồn tại');
+    }
+    if (post.user_id !== currentUser.userId && currentUser.role !== 'ADMIN') {
+      throw ApiError.forbidden('Bạn không có quyền xóa bài viết này');
+    }
+
+    await sequelize.transaction(async (transaction) => {
+      await post.update({ is_deleted: true }, { transaction });
+
+      // Giảm post_count cho các hashtag liên quan
+      const links = await PostHashtag.findAll({
+        where: { post_id: postId },
+        attributes: ['hashtag_id'],
+        raw: true,
+        transaction,
+      });
+      await decrementHashtagCounts(links.map((l) => l.hashtag_id), transaction);
+    });
+
+    return { post_id: postId };
+  }
+
+  /**
+   * Xem chi tiết bài viết
+   */
+  static async getPostById(postId, viewerId) {
+    const post = await Post.findOne({
+      where: { post_id: postId, is_deleted: false },
+      include: POST_INCLUDES(),
+    });
+
+    if (!post || !(await canViewPost(post, viewerId))) {
+      throw ApiError.notFound('Bài viết không tồn tại hoặc bạn không có quyền xem');
+    }
+
+    const [result] = await enrichPosts([post], viewerId);
+    return result;
+  }
+
+  // ==========================================================
+  // DANH SÁCH BÀI VIẾT
+  // ==========================================================
+
+  /**
+   * News Feed - cursor-based pagination
+   * @param {object} options - { cursor: post_id cuối cùng của trang trước, limit }
+   */
+  static async getFeed(userId, { cursor, limit }) {
+    const context = await getViewerContext(userId);
+    const conditions = [buildVisiblePostWhere(userId, context)];
+
+    if (cursor) {
+      const cursorPost = await Post.findByPk(cursor, { attributes: ['post_id', 'createdAt'] });
+      if (!cursorPost) {
+        throw ApiError.badRequest('Cursor không hợp lệ');
+      }
+      // (created_at, post_id) < (cursor.created_at, cursor.post_id)
+      conditions.push({
+        [Op.or]: [
+          { createdAt: { [Op.lt]: cursorPost.createdAt } },
+          { createdAt: cursorPost.createdAt, post_id: { [Op.lt]: cursorPost.post_id } },
+        ],
+      });
+    }
+
+    const rows = await Post.findAll({
+      where: { [Op.and]: conditions },
+      attributes: ['post_id'],
+      order: [['createdAt', 'DESC'], ['post_id', 'DESC']],
+      limit: limit + 1, // Lấy thêm 1 để biết còn trang sau không
+      raw: true,
+    });
+
+    const hasNext = rows.length > limit;
+    const pageIds = rows.slice(0, limit).map((r) => r.post_id);
+    const posts = await fetchPostsByIds(pageIds, userId);
+
+    return {
+      items: posts,
+      meta: {
+        per_page: limit,
+        has_next: hasNext,
+        next_cursor: hasNext ? pageIds[pageIds.length - 1] : null,
+      },
+    };
+  }
+
+  /**
+   * Danh sách bài viết của 1 user
+   * - Chính mình: thấy tất cả
+   * - Bạn bè: PUBLIC + FRIENDS
+   * - Người khác: PUBLIC
+   */
+  static async getUserPosts(viewerId, targetUserId, { page, limit, offset }) {
+    const target = await User.findByPk(targetUserId, { attributes: ['user_id'] });
+    if (!target) {
+      throw ApiError.notFound('Không tìm thấy người dùng');
+    }
+
+    const where = { user_id: targetUserId, is_deleted: false };
+
+    if (viewerId !== targetUserId) {
+      if (await isBlockedEither(viewerId, targetUserId)) {
+        throw ApiError.notFound('Không tìm thấy người dùng');
+      }
+      const isFriend = await areFriends(viewerId, targetUserId);
+      where.visibility = isFriend ? { [Op.in]: ['PUBLIC', 'FRIENDS'] } : 'PUBLIC';
+    }
+
+    const { rows, count } = await Post.findAndCountAll({
+      where,
+      attributes: ['post_id'],
+      order: [['createdAt', 'DESC'], ['post_id', 'DESC']],
+      limit,
+      offset,
+    });
+
+    const posts = await fetchPostsByIds(rows.map((r) => r.post_id), viewerId);
+    return { items: posts, meta: getPaginationMeta(page, limit, count) };
+  }
+
+  /**
+   * Danh sách bài viết đã lưu (chỉ những bài còn được phép xem)
+   */
+  static async getSavedPosts(userId, { page, limit, offset }) {
+    const context = await getViewerContext(userId);
+
+    const { rows, count } = await SavedPost.findAndCountAll({
+      where: { user_id: userId },
+      attributes: ['save_id', 'post_id', 'createdAt'],
+      include: [{
+        model: Post,
+        as: 'post',
+        attributes: [],
+        required: true,
+        where: buildVisiblePostWhere(userId, context),
+      }],
+      order: [['createdAt', 'DESC']],
+      limit,
+      offset,
+    });
+
+    const posts = await fetchPostsByIds(rows.map((r) => r.post_id), userId);
+    const savedAtMap = new Map(rows.map((r) => [r.post_id, r.createdAt]));
+
+    return {
+      items: posts.map((p) => ({ ...p, saved_at: savedAtMap.get(p.post_id) })),
+      meta: getPaginationMeta(page, limit, count),
+    };
+  }
+
+  // ==========================================================
+  // REACTION
+  // ==========================================================
+
+  /**
+   * Tạo / đổi / toggle reaction
+   * - Chưa có: tạo mới
+   * - Đã có cùng type: xóa (toggle off)
+   * - Đã có khác type: cập nhật type
+   */
+  static async toggleReaction(postId, userId, type) {
+    const post = await getAccessiblePost(postId, userId);
+
+    const existing = await PostReaction.findOne({ where: { post_id: postId, user_id: userId } });
+    let myReaction = type;
+    let action;
+
+    if (!existing) {
+      await PostReaction.create({ post_id: postId, user_id: userId, type });
+      action = 'CREATED';
+    } else if (existing.type === type) {
+      await existing.destroy();
+      myReaction = null;
+      action = 'REMOVED';
+    } else {
+      await existing.update({ type });
+      action = 'UPDATED';
+    }
+
+    // Chỉ thông báo khi tạo mới reaction
+    if (action === 'CREATED') {
+      NotificationService.notify({
+        recipientId: post.user_id,
+        senderId: userId,
+        type: 'POST_LIKE',
+        title: '{sender} đã bày tỏ cảm xúc về bài viết của bạn',
+        data: { post_id: postId, reaction_type: type },
+      });
+    }
+
+    return {
+      action,
+      my_reaction: myReaction,
+      reactions_count: await getReactionSummary(postId),
+    };
+  }
+
+  /**
+   * Xóa reaction của mình
+   */
+  static async removeReaction(postId, userId) {
+    const existing = await PostReaction.findOne({ where: { post_id: postId, user_id: userId } });
+    if (!existing) {
+      throw ApiError.notFound('Bạn chưa bày tỏ cảm xúc về bài viết này');
+    }
+    await existing.destroy();
+
+    return {
+      my_reaction: null,
+      reactions_count: await getReactionSummary(postId),
+    };
+  }
+
+  /**
+   * Danh sách người đã reaction (lọc theo type)
+   */
+  static async getReactions(postId, viewerId, { type, page, limit, offset }) {
+    await getAccessiblePost(postId, viewerId);
+
+    const where = { post_id: postId };
+    if (type) {
+      if (!REACTION_TYPES.includes(type)) {
+        throw ApiError.badRequest('Loại reaction không hợp lệ');
+      }
+      where.type = type;
+    }
+
+    const { rows, count } = await PostReaction.findAndCountAll({
+      where,
+      include: [{ model: User, as: 'user', attributes: USER_BASIC_ATTRIBUTES }],
+      order: [['createdAt', 'DESC']],
+      limit,
+      offset,
+    });
+
+    return {
+      data: {
+        reactions_count: await getReactionSummary(postId),
+        reactions: rows.map((r) => ({
+          reaction_id: r.reaction_id,
+          type: r.type,
+          user: formatUser(r.user),
+          created_at: r.createdAt,
+        })),
+      },
+      meta: getPaginationMeta(page, limit, count),
+    };
+  }
+
+  // ==========================================================
+  // LƯU & CHIA SẺ
+  // ==========================================================
+
+  /**
+   * Lưu / bỏ lưu bài viết (toggle)
+   */
+  static async toggleSave(postId, userId) {
+    await getAccessiblePost(postId, userId);
+
+    const existing = await SavedPost.findOne({ where: { post_id: postId, user_id: userId } });
+    if (existing) {
+      await existing.destroy();
+      return { post_id: postId, is_saved: false };
+    }
+
+    await SavedPost.create({ post_id: postId, user_id: userId });
+    return { post_id: postId, is_saved: true };
+  }
+
+  /**
+   * Chia sẻ bài viết
+   */
+  static async sharePost(postId, userId, message) {
+    const post = await getAccessiblePost(postId, userId);
+
+    if (post.visibility === 'PRIVATE') {
+      throw ApiError.badRequest('Không thể chia sẻ bài viết riêng tư');
+    }
+
+    const share = await PostShare.create({
+      post_id: postId,
+      user_id: userId,
+      message: message || null,
+    });
+
+    NotificationService.notify({
+      recipientId: post.user_id,
+      senderId: userId,
+      type: 'POST_SHARE',
+      title: '{sender} đã chia sẻ bài viết của bạn',
+      body: share.message,
+      data: { post_id: postId, share_id: share.share_id },
+    });
+
+    const sharesCount = await PostShare.count({ where: { post_id: postId } });
+
+    return {
+      share_id: share.share_id,
+      post_id: share.post_id,
+      user_id: share.user_id,
+      message: share.message,
+      created_at: share.createdAt,
+      shares_count: sharesCount,
+    };
+  }
+}
+
+module.exports = PostService;

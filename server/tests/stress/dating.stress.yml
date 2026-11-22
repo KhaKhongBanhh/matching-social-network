@@ -1,0 +1,44 @@
+config:
+  target: "http://localhost:3000"
+  phases:
+    - duration: 60
+      arrivalRate: 10
+      name: "Dating + notification load test"
+  payload:
+    path: "./users.csv"
+    fields:
+      - email
+      - password
+    skipHeader: true
+  defaults:
+    headers:
+      Content-Type: "application/json"
+
+scenarios:
+  - name: "Dating suggestions + matches + notifications"
+    flow:
+      - post:
+          url: "/api/v1/auth/login"
+          json:
+            email: "{{ email }}"
+            password: "{{ password }}"
+          capture:
+            - json: "$.data.access_token"
+              as: "accessToken"
+      # Lưu ý: trả 404 nếu user mock chưa có dating profile (tạo bằng PUT /api/v1/dating/profile trước)
+      - get:
+          url: "/api/v1/dating/suggestions?limit=10"
+          headers:
+            Authorization: "Bearer {{ accessToken }}"
+      - get:
+          url: "/api/v1/dating/matches?page=1&limit=20"
+          headers:
+            Authorization: "Bearer {{ accessToken }}"
+      - get:
+          url: "/api/v1/notifications?page=1&limit=20"
+          headers:
+            Authorization: "Bearer {{ accessToken }}"
+      - get:
+          url: "/api/v1/settings"
+          headers:
+            Authorization: "Bearer {{ accessToken }}"

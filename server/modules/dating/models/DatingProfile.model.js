@@ -1,0 +1,37 @@
+const { DataTypes } = require('sequelize');
+
+module.exports = (sequelize) => {
+  const DatingProfile = sequelize.define('DatingProfile', {
+    dating_profile_id: {
+      type: DataTypes.STRING(50),
+      primaryKey: true,
+      defaultValue: sequelize.literal("gen_random_uuid()::text"),
+    },
+    user_id: {
+      type: DataTypes.STRING(50),
+      allowNull: false,
+      unique: true,
+    },
+    bio: {
+      type: DataTypes.TEXT,
+      allowNull: true,
+    },
+    is_active: {
+      type: DataTypes.BOOLEAN,
+      defaultValue: true,
+    },
+  }, {
+    tableName: 'dating_profiles',
+    schema: 'dating',
+    timestamps: true,
+    underscored: true,
+  });
+
+  DatingProfile.associate = (models) => {
+    DatingProfile.belongsTo(models.User, { foreignKey: 'user_id', as: 'user' });
+    DatingProfile.hasMany(models.DatingMedia, { foreignKey: 'dating_profile_id', as: 'media' });
+    DatingProfile.hasOne(models.DatingPreference, { foreignKey: 'dating_profile_id', as: 'preference' });
+  };
+
+  return DatingProfile;
+};
