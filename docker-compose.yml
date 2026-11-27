@@ -75,7 +75,10 @@ services:
       JWT_REFRESH_EXPIRES_IN: 7d
       REDIS_HOST: redis
       REDIS_PORT: 6379
+      AI_SERVICE_URL: http://host.docker.internal:5001
       CLIENT_URL: http://localhost
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - uploads_data:/app/uploads
     depends_on:
@@ -130,6 +133,24 @@ services:
       - api-gateway
       - client
       - server
+    networks:
+      - msn_network
+
+  # 7. AI SERVICE - PhoBERT Chat Moderation (Toxicity & Hate Speech)
+  ai-service:
+    build:
+      context: ./ai-service
+      dockerfile: Dockerfile
+    container_name: msn_ai_service
+    restart: unless-stopped
+    ports:
+      - "5001:5001"
+    environment:
+      HOST: 0.0.0.0
+      PORT: 5001
+      MODEL_PATH: /app/model
+    volumes:
+      - ../AI_proj/AI_Phat/final_model_export:/app/model:ro
     networks:
       - msn_network
 

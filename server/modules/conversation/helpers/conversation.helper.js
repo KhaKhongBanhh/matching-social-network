@@ -122,6 +122,10 @@ const formatMessage = (message) => {
     is_deleted: message.is_deleted,
     edit_version: message.edit_version ?? 0,
     edited_at: message.is_deleted ? null : message.edited_at ?? null,
+    moderation_status: message.moderation_status || 'SAFE',
+    moderation_label: message.moderation_label || null,
+    moderation_score: message.moderation_score !== null && message.moderation_score !== undefined ? Number(message.moderation_score) : null,
+    moderation_warning: message.moderation_warning || null,
     created_at: message.createdAt || message.created_at,
   };
 };

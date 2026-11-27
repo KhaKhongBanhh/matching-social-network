@@ -8,6 +8,7 @@ const { ConversationMember, Message, MessageAttachment, User } = models;
 
 const { withAccess } = require('../helpers/conversationAccess');
 const { notifyConversation } = require('../helpers/conversationEvents');
+const AiModerationService = require('./aiModeration.service');
 const include = () => [
   { model: User, as: 'sender', attributes: USER_BASIC_ATTRIBUTES },
   { model: MessageAttachment, as: 'attachments' },
@@ -18,6 +19,7 @@ class TextMessageService {
   static async send(id, userId, body, { requireKey = true } = {}) {
     const payload = validateText(body, requireKey);
     const fingerprint = textSendHash(payload.content);
+    const moderation = await AiModerationService.moderateContent(payload.content, userId);
     const result = await withAccess(id, userId, async (transaction, conversation) => {
       const where = { conversation_id: id, sender_id: userId, client_message_id: payload.client_message_id };
       const existing = payload.client_message_id && await Message.findOne({ where, include: include(), transaction });
@@ -25,7 +27,17 @@ class TextMessageService {
         if (existing.type !== 'TEXT' || (existing.text_send_hash || textSendHash(existing.content)) !== fingerprint) throw ApiError.conflict('Mã gửi tin đã được dùng cho nội dung khác');
         return { data: formatOwn(existing), created: false };
       }
-      const message = await Message.create({ ...payload, text_send_hash: fingerprint, conversation_id: id, sender_id: userId, type: 'TEXT' }, { transaction });
+      const message = await Message.create({
+        ...payload,
+        text_send_hash: fingerprint,
+        conversation_id: id,
+        sender_id: userId,
+        type: 'TEXT',
+        moderation_status: moderation.moderation_status,
+        moderation_label: moderation.moderation_label,
+        moderation_score: moderation.moderation_score,
+        moderation_warning: moderation.moderation_warning,
+      }, { transaction });
       // Model.update silently skips timestamp-only updates in Sequelize 6.
       conversation.changed('updatedAt', true);
       await conversation.save({ fields: ['updatedAt'], transaction });
@@ -34,6 +46,11 @@ class TextMessageService {
     });
     // Side effects happen only after commit, once per newly created message.
     if (result.created) {
+      AiModerationService.logCensorship({
+        messageId: result.data.message_id,
+        userId,
+        moderationResult: moderation,
+      }).catch(() => {});
       await notifyConversation(id);
       try { require('../../../sockets').getIO().to(`conversation:${id}`).emit('new_message', result.data); } catch { /* Socket may be unavailable. */ }
       try {

@@ -94,13 +94,56 @@ function Inbox({ service, viewerId, user, selectedId }) {
   </section>
 }
 function Bubble({ message, own, service, conversationId, viewerId, receipt, group, readOnly, onRecalled, onEdited }) {
+  const [revealed, setRevealed] = useState(false)
   if (message.type === 'SYSTEM') return <li className="message-system" data-message-id={message.message_id}><p>{preview(message)}</p><time dateTime={message.created_at}>{time(message.created_at)}</time></li>
+
+  const isBlocked = !message.is_deleted && (message.moderation_status === 'BLOCKED' || message.moderation_label === 'LABEL_2')
+  const isFlagged = !message.is_deleted && !isBlocked && (message.moderation_status === 'FLAGGED' || message.moderation_label === 'LABEL_1')
+
   return <li className={`message-row${own ? ' mine' : ''}`} data-message-id={message.message_id}>
     {!own && <Avatar name={message.sender?.full_name || 'Thành viên'} url={message.sender?.avatar_url} />}
     {own && !readOnly && ['TEXT', 'IMAGE', 'FILE'].includes(message.type) && <MessageActions message={message} viewerId={viewerId} conversationId={conversationId} service={service} onRecalled={onRecalled} onEdited={onEdited} />}
     <div className="message-stack">{!own && group && <small className="message-sender">{message.sender?.full_name || 'Thành viên'}</small>}
-      <div className={`message-bubble${message.is_deleted ? ' is-deleted' : ''}`}><p>{message.is_deleted ? preview(message) : <MessageText content={preview(message)} />}</p>
-        {!message.is_deleted && message.attachments.map(file => <MessageAttachment key={file.attachment_id} file={file} service={service} conversationId={conversationId} />)}</div>
+      <div className={`message-bubble${message.is_deleted ? ' is-deleted' : ''}${isBlocked ? ' is-moderated-blocked' : ''}${isFlagged ? ' is-moderated-flagged' : ''}`}>
+        {isBlocked && (
+          <div className="moderation-header blocked">
+            <span className="moderation-tag">⛔ AI Cảnh báo: Ngôn từ căm thù / đe dọa</span>
+            {message.moderation_score && <span className="moderation-score">({(message.moderation_score * 100).toFixed(0)}%)</span>}
+          </div>
+        )}
+        {isFlagged && (
+          <div className="moderation-header flagged">
+            <span className="moderation-tag">⚠️ AI Cảnh báo: Từ ngữ xúc phạm / độc hại</span>
+            {message.moderation_score && <span className="moderation-score">({(message.moderation_score * 100).toFixed(0)}%)</span>}
+          </div>
+        )}
+
+        {message.is_deleted ? (
+          <p>{preview(message)}</p>
+        ) : isBlocked && !revealed ? (
+          <div className="moderation-masked-box">
+            <p className="moderation-masked-text">
+              Tin nhắn này bị hệ thống AI phát hiện chứa ngôn từ thù ghét hoặc kích động. Đã được ẩn để bảo vệ bạn.
+            </p>
+            <button type="button" className="moderation-reveal-button" onClick={() => setRevealed(true)}>
+              <Icon name="eye" size={14} /> Bấm để xem nội dung
+            </button>
+          </div>
+        ) : (
+          <>
+            <p className={isBlocked ? 'moderation-revealed-text' : ''}>
+              <MessageText content={preview(message)} />
+            </p>
+            {isBlocked && revealed && (
+              <button type="button" className="moderation-hide-button" onClick={() => setRevealed(false)}>
+                <Icon name="eyeOff" size={13} /> Ẩn lại
+              </button>
+            )}
+          </>
+        )}
+
+        {!message.is_deleted && message.attachments.map(file => <MessageAttachment key={file.attachment_id} file={file} service={service} conversationId={conversationId} />)}
+      </div>
       <div className="message-meta"><time dateTime={message.created_at}>{time(message.created_at)}</time>
         {!message.is_deleted && message.edit_version > 0 && <span className="message-edited" title={time(message.edited_at)}>Đã chỉnh sửa</span>}
         {own && !message.is_deleted && <div className="message-read-status">

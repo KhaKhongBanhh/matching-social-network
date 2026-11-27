@@ -5,6 +5,7 @@ const { notifyConversation } = require('../helpers/conversationEvents');
 const { formatMessage } = require('../helpers/conversation.helper');
 const { textSendHash, validateTextContent } = require('../helpers/textMessage.helper');
 const { validId, unavailable, inHistory, includeMessage } = require('./messageState.service');
+const AiModerationService = require('./aiModeration.service');
 
 async function edit(id, userId, messageId, body) {
   if (!validId(messageId)) throw unavailable();
@@ -22,8 +23,22 @@ async function edit(id, userId, messageId, body) {
     // Repeating the same PATCH after a lost response cannot create a revision.
     if (message.content === content && [expected, expected + 1].includes(message.edit_version)) return { changed: false, data: data() };
     if (message.edit_version !== expected) throw ApiError.conflict('Tin nhắn đã thay đổi ở nơi khác');
-    await message.update({ content, edit_version: expected + 1, edited_at: new Date(),
-      text_send_hash: message.text_send_hash || textSendHash(message.content) }, { transaction });
+    const moderation = await AiModerationService.moderateContent(content, userId);
+    await message.update({
+      content,
+      edit_version: expected + 1,
+      edited_at: new Date(),
+      text_send_hash: message.text_send_hash || textSendHash(message.content),
+      moderation_status: moderation.moderation_status,
+      moderation_label: moderation.moderation_label,
+      moderation_score: moderation.moderation_score,
+      moderation_warning: moderation.moderation_warning,
+    }, { transaction });
+    AiModerationService.logCensorship({
+      messageId,
+      userId,
+      moderationResult: moderation,
+    }).catch(() => {});
     await models.Notification.update({ body: content.slice(0, 100) }, { where: { type: 'MESSAGE',
       'data.conversation_id': id, 'data.message_id': messageId }, transaction });
     return { changed: true, data: data() };
