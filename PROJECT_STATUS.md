@@ -1,18 +1,18 @@
 # PROJECT STATUS — Matching Social Network
 
-Cập nhật **2026-12-01**. Đã tạo bộ 5 file tài liệu PlantUML phục vụ vẽ biểu đồ
-đồ án trên Visual Paradigm trong `docs/BÁO CÁO ĐỒ ÁN/ẢNH TEMPLATE BIỂU ĐỒ/`:
-(1) `01_Bieu_do_Usecase_tong_quan_he_thong.md` (24 UC, 2 tác nhân User/Admin),
-(2) `02_Bieu_do_lop_thuc_the.md` (55 lớp thực thể pha phân tích),
-(3) `03_Thiet_ke_lop_thuc_the.md` (55 lớp thiết kế + 28 `<<enumeration>>`),
-(4) `04_Thiet_ke_co_so_du_lieu.md` (ERD vật lý 9 schema / 55 bảng khớp đủ 18
-migrations), và (5) `05_Thiet_ke_bieu_do_tuan_tu.md` (24 biểu đồ tuần tự BCE
-khớp 1-1 từ UC01–UC24). Đã đối chiếu báo cáo `Báo cáo đồ án tốt nghiệp.docx`,
-9 ảnh template, toàn bộ 18 migrations, 55 Sequelize models, routes, services,
-sockets và React pages. Kiểm tra tĩnh bằng script Node.js đạt 0 lỗi cấu trúc/
-cân bằng khối/alias/activation trên toàn bộ 28 khối PlantUML; chưa render ảnh
-qua PlantUML server hoặc Visual Paradigm trực tiếp. Không sửa mã nguồn app, DB,
-`.env`, `ml/` hay `docs/Speed Dating Data.csv`. Thay đổi local, chưa commit/push.
+Cập nhật **2026-12-01**. Đã hoàn thành thêm 3 file nội dung viết báo cáo bám sát
+3 ảnh template viết và bộ 12 Use Case / 28 lớp thực thể đã chốt trong
+`docs/BÁO CÁO ĐỒ ÁN/ẢNH TEMPLATE BIỂU ĐỒ/`:
+- `06_Viet_kich_ban_chuan_va_ngoai_le.md` (12 bảng đặc tả Flow & Exception khớp
+  đúng 12 Use Case và thông báo lỗi thực tế của ứng dụng),
+- `07_Viet_ve_bieu_do_lop_thuc_the.md` (trích danh từ, mô tả 28 lớp thực thể,
+  quan hệ số lượng & đối tượng theo mẫu `Viết về biểu đồ lớp thực thể.png`),
+- `08_Viet_ve_thiet_ke_lop_thuc_the.md` (chuyển đổi pha phân tích → pha thiết kế
+  cho đủ 28 lớp + 17 `<<enumeration>>` theo mẫu `Viết về thiết kế lớp thực thể.png`).
+Trước đó cùng ngày đã rút gọn 5 file PlantUML (`01_`–`05_`) về 12 UC / 28 lớp /
+28 bảng; lưu ý phát hiện 4 file `02_`–`05_` có dấu hiệu bị gộp cả bản cũ và bản
+mới lúc 16:16 (chưa tự ý sửa lại, đã báo người dùng). Không sửa mã nguồn app,
+DB, `.env`, `ml/` hay `docs/Speed Dating Data.csv`. Thay đổi local, chưa commit/push.
 
 Mốc trước (**2026-11-09**): Đã nghiệm thu Lưu bài viết bằng hai QA/23 bài:
 feed/hồ sơ/chi tiết/menu/Saved/reload,10→20→23,bỏ lưu,quyền xem và đổi user
@@ -111,38 +111,44 @@ nhập/đọc hồ sơ/đăng xuất bằng QA qua localhost và 127.0.0.1 đề
 
 ## Mốc hiện tại — Bộ tài liệu PlantUML thiết kế hệ thống cho Visual Paradigm (2026-12-01)
 
-Đã đọc toàn bộ dự án (báo cáo đồ án Chương 1–2, 9 ảnh template, 18 migrations
-PostgreSQL, 55 Sequelize models thuộc 9 schemas, toàn bộ routes/controllers/
-services/sockets, API Gateway + Redis + Nginx và cấu trúc React client) và tạo
-5 file Markdown chứa mã PlantUML + hướng dẫn vẽ lại theo đúng phong cách
-Visual Paradigm template ngay tại `docs/BÁO CÁO ĐỒ ÁN/ẢNH TEMPLATE BIỂU ĐỒ/`:
+Đã rút gọn và vẽ lại đồng bộ toàn bộ 5 file Markdown chứa mã PlantUML tại
+`docs/BÁO CÁO ĐỒ ÁN/ẢNH TEMPLATE BIỂU ĐỒ/` từ đúng sơ đồ Use Case tổng quan do
+người dùng cung cấp (**2 tác nhân**, **12 Use Case**):
 
-- `01_Bieu_do_Usecase_tong_quan_he_thong.md`: 1 biểu đồ Use Case tổng quan (2 tác
-  nhân `Người dùng` và `Quản trị viên`, 24 Use Case `UC01`–`UC24`, `<<include>>`
-  và `<<extend>>`).
-- `02_Bieu_do_lop_thuc_the.md`: 1 biểu đồ lớp thực thể pha phân tích (55 lớp,
-  chưa ghi kiểu dữ liệu/phương thức, kèm phần phân tích trích danh từ & quan hệ
-  khớp ảnh `Viết về biểu đồ lớp thực thể.png`).
-- `03_Thiet_ke_lop_thuc_the.md`: 1 biểu đồ thiết kế lớp thực thể pha thiết kế
-  (55 lớp đầy đủ ID/kiểu dữ liệu/tham chiếu đối tượng + 28 `<<enumeration>>` nối
-  `o--` khớp ảnh `Thiết kế lớp thực thể.png`).
-- `04_Thiet_ke_co_so_du_lieu.md`: 1 biểu đồ ERD vật lý toàn hệ thống (9 schemas,
-  55 bảng khớp đủ 18 migrations `20260001`–`20260018`, tông màu vàng cam ERD,
-  phân biệt FK vật lý nội schema nét liền và FK logic liên schema nét đứt, kèm
-  danh mục unique indexes).
-- `05_Thiet_ke_bieu_do_tuan_tu.md`: 24 biểu đồ tuần tự chi tiết theo mô hình BCE
-  (`actor` / `boundary` / `control` / `entity`, đánh số tự động `autonumber`,
-  nhánh `alt`/`else`/`opt`) ánh xạ 1-1 cho từng `UC01`–`UC24`. Đã chú thích rõ
-  phạm vi đã triển khai code (`UC01`–`UC22`) và phạm vi thiết kế theo kiến trúc
-  đồ án đã có bảng/model (`UC23`–`UC24`, nhánh AI Matching trong `UC21`).
+- `01_Bieu_do_Usecase_tong_quan_he_thong.md`: Khớp chính xác 100% ảnh Use Case
+  của người dùng (`Người dùng (User)`, `Quản trị viên (Admin)`, 12 UC từ
+  `Đăng kí tài khoản` đến `Quản lý cho quản trị viên`, `Tương tác với bài viết`
+  `<<Include>>` `Quản lý bình luận`).
+- `02_Bieu_do_lop_thuc_the.md`: 1 biểu đồ lớp thực thể pha phân tích rút gọn còn
+  **28 lớp cốt lõi** (loại bỏ các bảng phụ như quảng cáo, huấn luyện AI, OAuth,
+  hashtag, tìm kiếm…; không khung package, giống ảnh `Biểu đồ lớp thực thể.png`).
+- `03_Thiet_ke_lop_thuc_the.md`: 1 biểu đồ thiết kế lớp thực thể ánh xạ 1-1 gồm
+  **28 lớp có kiểu dữ liệu + tham chiếu đối tượng** và **17 `<<enumeration>>`**
+  nối `o--` giống ảnh `Thiết kế lớp thực thể.png`.
+- `04_Thiet_ke_co_so_du_lieu.md`: 1 biểu đồ ERD vật lý tông vàng cam gồm **28
+  bảng / 8 schemas** khớp migrations thực tế (phân biệt FK vật lý nội schema nét
+  liền và FK logic liên schema nét đứt).
+- `05_Thiet_ke_bieu_do_tuan_tu.md`: **12 biểu đồ tuần tự** theo chuẩn BCE
+  (`actor` / `boundary` / `control` / `entity`, `autonumber`) khớp 1-1 cho đúng
+  12 Use Case đã chốt, chỉ sử dụng thực thể thuộc 28 lớp cốt lõi.
 
-Xác minh: chạy script kiểm tra tĩnh Node.js cho 28 khối PlantUML trong 5 file:
-đủ 24/24 UC khớp 1-1 với 24 biểu đồ tuần tự, đủ 55 lớp/55 bảng/28 enum, 0 lỗi
-alias chưa khai báo, 0 lỗi ngoặc nhọn/khối `alt`/`opt`, 0 lỗi lệch
-`activate`/`deactivate`, 0 thẻ `<...>` gây xung đột Creole. Chưa render trực
-tiếp qua `plantuml.jar` hay nhập thử vào Visual Paradigm. Chỉ thêm 5 file `.md`
-trong thư mục tài liệu; giữ nguyên mã nguồn, DB, `.env`, `ml/` và CSV; chưa
-commit/push/merge/deploy.
+- `06_Viet_kich_ban_chuan_va_ngoai_le.md`: 12 bảng đặc tả kịch bản chuẩn (Flow)
+  và ngoại lệ (Exception) theo đúng cấu trúc `Kịch bản chuẩn và ngoại lệ (cho từng chức năng).png`,
+  khớp 1-1 với 12 Use Case đã chốt và lỗi thực tế trong hệ thống.
+- `07_Viet_ve_bieu_do_lop_thuc_the.md`: Nội dung viết cho mục 2.4.2 theo mẫu
+  `Viết về biểu đồ lớp thực thể.png` (trích danh từ, liệt kê 28 lớp thực thể &
+  thuộc tính, quan hệ số lượng và quan hệ đối tượng).
+- `08_Viet_ve_thiet_ke_lop_thuc_the.md`: Nội dung viết cho mục 2.4.3 theo mẫu
+  `Viết về thiết kế lớp thực thể.png` (bổ sung ID, kiểu dữ liệu Node.js/PostgreSQL,
+  17 `<<enumeration>>` và thuộc tính tham chiếu đối tượng cho đủ 28 lớp).
+
+Xác minh: chạy script kiểm tra tĩnh Node.js cho bộ tài liệu: 12/12 tên Use Case
+trong `06_` khớp nguyên văn với `01_`, đủ 28/28 lớp thực thể trong `07_` và `08_`,
+đủ 17/17 `<<enumeration>>` trong `08_`. Phát hiện riêng 4 file `02_`–`05_` bị dính
+hai bản (55 lớp cũ + 28 lớp mới) sau mốc 16:16 nên giữ nguyên và báo người dùng
+quyết định. Chưa render ảnh trực tiếp bằng PlantUML hay Visual Paradigm; chưa
+chép trực tiếp vào `.docx`. Không sửa mã nguồn app, DB, `.env`, `ml/` hay CSV;
+thay đổi local, chưa commit/push/merge/deploy.
 
 ## Mốc trước — Nghiệm thu và sửa Lưu bài viết (2026-11-09)
 
@@ -2656,7 +2662,7 @@ matching-social-network/
 │   └── uploads/                      File runtime, messages legacy chỉ đọc qua API
 ├── docs/
 │   ├── backend_docs/, backend_todo/, DucPM88/
-│   ├── BÁO CÁO ĐỒ ÁN/ẢNH TEMPLATE BIỂU ĐỒ/  9 ảnh template + 5 file PlantUML (.md) cho mục 2.4.1–2.4.5
+│   ├── BÁO CÁO ĐỒ ÁN/ẢNH TEMPLATE BIỂU ĐỒ/  9 ảnh template + 5 file PlantUML (`01_`–`05_`) + 3 file viết báo cáo (`06_`–`08_`)
 │   ├── TEST_REPORT_2026_10_29.md
 │   └── Speed Dating Data.csv         Dữ liệu AI local chưa commit
 └── ml/                               Công việc AI local chưa commit
