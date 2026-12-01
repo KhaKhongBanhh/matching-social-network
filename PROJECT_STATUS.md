@@ -1,6 +1,20 @@
 # PROJECT STATUS — Matching Social Network
 
-Cập nhật **2026-11-09**. Đã nghiệm thu Lưu bài viết bằng hai QA/23 bài:
+Cập nhật **2026-12-01**. Đã tạo bộ 5 file tài liệu PlantUML phục vụ vẽ biểu đồ
+đồ án trên Visual Paradigm trong `docs/BÁO CÁO ĐỒ ÁN/ẢNH TEMPLATE BIỂU ĐỒ/`:
+(1) `01_Bieu_do_Usecase_tong_quan_he_thong.md` (24 UC, 2 tác nhân User/Admin),
+(2) `02_Bieu_do_lop_thuc_the.md` (55 lớp thực thể pha phân tích),
+(3) `03_Thiet_ke_lop_thuc_the.md` (55 lớp thiết kế + 28 `<<enumeration>>`),
+(4) `04_Thiet_ke_co_so_du_lieu.md` (ERD vật lý 9 schema / 55 bảng khớp đủ 18
+migrations), và (5) `05_Thiet_ke_bieu_do_tuan_tu.md` (24 biểu đồ tuần tự BCE
+khớp 1-1 từ UC01–UC24). Đã đối chiếu báo cáo `Báo cáo đồ án tốt nghiệp.docx`,
+9 ảnh template, toàn bộ 18 migrations, 55 Sequelize models, routes, services,
+sockets và React pages. Kiểm tra tĩnh bằng script Node.js đạt 0 lỗi cấu trúc/
+cân bằng khối/alias/activation trên toàn bộ 28 khối PlantUML; chưa render ảnh
+qua PlantUML server hoặc Visual Paradigm trực tiếp. Không sửa mã nguồn app, DB,
+`.env`, `ml/` hay `docs/Speed Dating Data.csv`. Thay đổi local, chưa commit/push.
+
+Mốc trước (**2026-11-09**): Đã nghiệm thu Lưu bài viết bằng hai QA/23 bài:
 feed/hồ sơ/chi tiết/menu/Saved/reload,10→20→23,bỏ lưu,quyền xem và đổi user
 đạt; API ngắt kiểm tra cả lưu/bỏ lưu/GET xác nhận/retry, desktop/390/320 đạt.
 Sửa hai lỗi bỏ sót trang sau thu quyền và cursor cũ sau refresh lỗi; thêm3
@@ -95,7 +109,42 @@ DB :5433 vẫn healthy. Khởi động lại hai tiến trình nền; HTTP healt
 nhập/đọc hồ sơ/đăng xuất bằng QA qua localhost và 127.0.0.1 đều đạt.
 Đây là trạng thái workspace local, không phải xác nhận code đã được đẩy lên GitHub.
 
-## Mốc hiện tại — Nghiệm thu và sửa Lưu bài viết (2026-11-09)
+## Mốc hiện tại — Bộ tài liệu PlantUML thiết kế hệ thống cho Visual Paradigm (2026-12-01)
+
+Đã đọc toàn bộ dự án (báo cáo đồ án Chương 1–2, 9 ảnh template, 18 migrations
+PostgreSQL, 55 Sequelize models thuộc 9 schemas, toàn bộ routes/controllers/
+services/sockets, API Gateway + Redis + Nginx và cấu trúc React client) và tạo
+5 file Markdown chứa mã PlantUML + hướng dẫn vẽ lại theo đúng phong cách
+Visual Paradigm template ngay tại `docs/BÁO CÁO ĐỒ ÁN/ẢNH TEMPLATE BIỂU ĐỒ/`:
+
+- `01_Bieu_do_Usecase_tong_quan_he_thong.md`: 1 biểu đồ Use Case tổng quan (2 tác
+  nhân `Người dùng` và `Quản trị viên`, 24 Use Case `UC01`–`UC24`, `<<include>>`
+  và `<<extend>>`).
+- `02_Bieu_do_lop_thuc_the.md`: 1 biểu đồ lớp thực thể pha phân tích (55 lớp,
+  chưa ghi kiểu dữ liệu/phương thức, kèm phần phân tích trích danh từ & quan hệ
+  khớp ảnh `Viết về biểu đồ lớp thực thể.png`).
+- `03_Thiet_ke_lop_thuc_the.md`: 1 biểu đồ thiết kế lớp thực thể pha thiết kế
+  (55 lớp đầy đủ ID/kiểu dữ liệu/tham chiếu đối tượng + 28 `<<enumeration>>` nối
+  `o--` khớp ảnh `Thiết kế lớp thực thể.png`).
+- `04_Thiet_ke_co_so_du_lieu.md`: 1 biểu đồ ERD vật lý toàn hệ thống (9 schemas,
+  55 bảng khớp đủ 18 migrations `20260001`–`20260018`, tông màu vàng cam ERD,
+  phân biệt FK vật lý nội schema nét liền và FK logic liên schema nét đứt, kèm
+  danh mục unique indexes).
+- `05_Thiet_ke_bieu_do_tuan_tu.md`: 24 biểu đồ tuần tự chi tiết theo mô hình BCE
+  (`actor` / `boundary` / `control` / `entity`, đánh số tự động `autonumber`,
+  nhánh `alt`/`else`/`opt`) ánh xạ 1-1 cho từng `UC01`–`UC24`. Đã chú thích rõ
+  phạm vi đã triển khai code (`UC01`–`UC22`) và phạm vi thiết kế theo kiến trúc
+  đồ án đã có bảng/model (`UC23`–`UC24`, nhánh AI Matching trong `UC21`).
+
+Xác minh: chạy script kiểm tra tĩnh Node.js cho 28 khối PlantUML trong 5 file:
+đủ 24/24 UC khớp 1-1 với 24 biểu đồ tuần tự, đủ 55 lớp/55 bảng/28 enum, 0 lỗi
+alias chưa khai báo, 0 lỗi ngoặc nhọn/khối `alt`/`opt`, 0 lỗi lệch
+`activate`/`deactivate`, 0 thẻ `<...>` gây xung đột Creole. Chưa render trực
+tiếp qua `plantuml.jar` hay nhập thử vào Visual Paradigm. Chỉ thêm 5 file `.md`
+trong thư mục tài liệu; giữ nguyên mã nguồn, DB, `.env`, `ml/` và CSV; chưa
+commit/push/merge/deploy.
+
+## Mốc trước — Nghiệm thu và sửa Lưu bài viết (2026-11-09)
 
 Hai QA An/Bình tách origin127.0.0.1/qa-saved.localhost, giữ Nam ở localhost.
 23 bài của Bình, bài21 FRIENDS, An lưu22 bài ban đầu; bài23 có sẵnLOVE1/
@@ -2607,6 +2656,7 @@ matching-social-network/
 │   └── uploads/                      File runtime, messages legacy chỉ đọc qua API
 ├── docs/
 │   ├── backend_docs/, backend_todo/, DucPM88/
+│   ├── BÁO CÁO ĐỒ ÁN/ẢNH TEMPLATE BIỂU ĐỒ/  9 ảnh template + 5 file PlantUML (.md) cho mục 2.4.1–2.4.5
 │   ├── TEST_REPORT_2026_10_29.md
 │   └── Speed Dating Data.csv         Dữ liệu AI local chưa commit
 └── ml/                               Công việc AI local chưa commit
