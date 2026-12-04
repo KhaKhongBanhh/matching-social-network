@@ -8,6 +8,7 @@ const { ConversationMember, Message, MessageAttachment, User } = models;
 
 const { withAccess } = require('../helpers/conversationAccess');
 const { notifyConversation } = require('../helpers/conversationEvents');
+const { recordHumanMessage } = require('../../ai_data/services/matchingOutcome.service');
 const include = () => [
   { model: User, as: 'sender', attributes: USER_BASIC_ATTRIBUTES },
   { model: MessageAttachment, as: 'attachments' },
@@ -26,6 +27,9 @@ class TextMessageService {
         return { data: formatOwn(existing), created: false };
       }
       const message = await Message.create({ ...payload, text_send_hash: fingerprint, conversation_id: id, sender_id: userId, type: 'TEXT' }, { transaction });
+      await recordHumanMessage(conversation, {
+        messageId: message.message_id, senderId: userId, type: 'TEXT', sentAt: message.createdAt,
+      }, transaction);
       // Model.update silently skips timestamp-only updates in Sequelize 6.
       conversation.changed('updatedAt', true);
       await conversation.save({ fields: ['updatedAt'], transaction });

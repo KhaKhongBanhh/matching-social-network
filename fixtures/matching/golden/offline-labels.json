@@ -1,0 +1,10 @@
+[
+  {"id":"fresh-unseen", "operations":[], "expected":"unobserved"},
+  {"id":"view-with-no-decision", "operations":["card_impression"], "expected":"undecided"},
+  {"id":"explicit-left", "operations":["card_impression","LEFT"], "expected":"negative"},
+  {"id":"explicit-right", "operations":["card_impression","RIGHT"], "expected":"positive"},
+  {"id":"rapid-super", "operations":["SUPER"], "expected":"positive"},
+  {"id":"unattributed-left", "operations":["unknown_LEFT"], "expected":"unobserved"},
+  {"id":"late-left", "operations":["card_impression","late_LEFT"], "expected":"undecided"},
+  {"id":"revoked-left", "operations":["card_impression","revoked_LEFT"], "expected":"undecided"}
+]

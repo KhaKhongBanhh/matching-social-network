@@ -4,7 +4,19 @@ const { readFile } = require('node:fs/promises');
 const path = require('node:path');
 const { localBackend, serverRequire } = require('./authDemo.cjs');
 
-const host = 'http://127.0.0.1:5173';
+// An isolated run points both the API and the fixture writer at a disposable local DB.
+const testPort = process.env.DATING_TEST_API_PORT;
+const host = testPort ? 'http://127.0.0.1:' + testPort : 'http://127.0.0.1:5173';
+const goldenMode = process.env.MATCHING_GOLDEN_MODE;
+
+function fixtureBackend() {
+  if (!testPort) return localBackend();
+  serverRequire('./tests/fixtures/matchingTestDatabase.cjs');
+  if (!/^\d{5}$/.test(testPort) || Number(testPort) < 10000 || Number(testPort) > 65535) {
+    throw new Error('Isolated Dating tests require a dedicated loopback API port.');
+  }
+  return serverRequire('./utils/modelRegistry');
+}
 const password = 'Dating-Local-QA-' + randomUUID();
 
 async function createFixture(backend, name, { birthDate = '1997-04-12', gender = 'OTHER' } = {}) {
@@ -32,7 +44,16 @@ async function cleanupFixtures(backend, fixtures) {
   const profiles = await models.DatingProfile.findAll({ where: { user_id: owned }, attributes: ['dating_profile_id'] });
   const media = await models.DatingMedia.findAll({ where: { dating_profile_id: profiles.map(row => row.dating_profile_id) } });
   const { deleteFiles } = serverRequire('./utils/fileStorage');
+  const chats = await models.Conversation.findAll({ where: { created_by: owned }, attributes: ['conversation_id'] });
+  const attachments = await models.MessageAttachment.findAll({ attributes: ['url'], include: [{
+    model: models.Message, as: 'message', attributes: [], required: true,
+    where: { conversation_id: chats.map(row => row.conversation_id) },
+  }] });
   await models.Conversation.destroy({ where: { created_by: owned } });
+  const { remove } = serverRequire('./modules/conversation/helpers/privateAttachments');
+  for (const { url } of attachments) {
+    if (url.startsWith('/private/messages/')) await remove(url);
+  }
   await models.Notification.destroy({ where: { recipient_id: owned } });
   await models.DatingMatch.destroy({ where: { user_id_1: owned, user_id_2: owned } });
   await models.SwipeInteraction.destroy({ where: { [Op.or]: [{ swiper_id: owned }, { swiped_id: owned }] } });
@@ -77,7 +98,10 @@ const swipe = (actor, target, direction) => actor.request('dating/swipe', {
 });
 
 async function main() {
-  const backend = localBackend(), { models, sequelize } = backend;
+  if (goldenMode && (!testPort || !['legacy', 'hybrid', 'events', 'outcomes', 'interests'].includes(goldenMode))) {
+    throw new Error('Matching QA mode must be legacy, hybrid, events, outcomes or interests and uses an isolated Dating target.');
+  }
+  const backend = fixtureBackend(), { models, sequelize } = backend;
   const fixtures = [], sessions = [], connections = [];
   const register = async (name, options) => {
     const fixture = await createFixture(backend, name, options);
@@ -87,6 +111,26 @@ async function main() {
     return client;
   };
   try {
+    if (goldenMode === 'interests') {
+      const { runMatchingInterestsIntegration } = require('./matchingInterestsIntegration.cjs');
+      await runMatchingInterestsIntegration({ register, putProfile, swipe, sequelize, models });
+      return;
+    }
+    if (goldenMode === 'outcomes') {
+      const { runMatchingOutcomesIntegration } = require('./matchingOutcomesIntegration.cjs');
+      await runMatchingOutcomesIntegration({ register, putProfile, swipe, sequelize, models });
+      return;
+    }
+    if (goldenMode === 'events') {
+      const { runBehavioralIntegration } = require('./matchingBehavioralIntegration.cjs');
+      await runBehavioralIntegration({ register, putProfile, swipe, sequelize });
+      return;
+    }
+    if (goldenMode === 'hybrid') {
+      const { runMatchingRankingGolden } = require('./matchingRankingGolden.cjs');
+      await runMatchingRankingGolden({ register, putProfile, swipe, models });
+      return;
+    }
     const a = await register('QA Hẹn hò An', { gender: 'MALE' });
     const b = await register('QA Hẹn hò Bình', { gender: 'FEMALE' });
     const c = await register('QA Hẹn hò Chi', { gender: 'FEMALE' });
@@ -115,11 +159,13 @@ async function main() {
     const preference = body => a.request('dating/preferences', { method: 'PUT', body });
     const includes = (rows, actor) => rows.some(row => row.user.user_id === actor.userId);
     const setCriteria = (actor, body) => actor.request('dating/preferences', { method: 'PUT', body });
-    const assertRanksBefore = async (first, second) => {
-      const rows = await nearby();
+    const assertRanksBefore = async (first, second, tiedOnHybrid = false) => {
+      const { data: rows, meta } = await a.request('dating/suggestions', { query: { limit: 30 } });
+      if (goldenMode === 'legacy') assert.equal(meta.batch, undefined, 'Legacy regression requires MATCHING_DISCOVERY_POLICY=legacy on the API');
       const firstIndex = rows.findIndex(row => row.user.user_id === first.userId);
       const secondIndex = rows.findIndex(row => row.user.user_id === second.userId);
-      assert.ok(firstIndex >= 0 && secondIndex > firstIndex, 'Expected both profiles in the requested order');
+      assert.ok(firstIndex >= 0 && secondIndex >= 0 && ((tiedOnHybrid && meta.batch) || secondIndex > firstIndex),
+        'Expected both profiles in the requested order');
       assert.ok(rows.every(row => !('preferences' in row) && !('reciprocal_fit' in row)));
       return rows;
     };
@@ -142,7 +188,7 @@ async function main() {
     const ranked = await assertRanksBefore(b, c);
     assert.equal(ranked.find(row => row.user.user_id === c.userId).mutual_friends_count, 1);
     await setCriteria(c, { distance_filter_enabled: false });
-    await assertRanksBefore(c, b); // Both fit, so the common friend breaks the tie.
+    await assertRanksBefore(c, b, true); // The baseline prioritizes the common friend. Hybrid treats this pair as tied.
     await setCriteria(c, { preferred_gender: 'FEMALE' });
     await assertRanksBefore(b, c);
     await setCriteria(c, { preferred_gender: 'ANY', min_age: 18, max_age: 18 });
@@ -378,6 +424,16 @@ async function main() {
     console.log('PASS: region catalog, opt-in radius, near/far/unknown/same region, private location and reset on clear.');
     console.log('PASS: reciprocal age/gender/radius, mutual friends tie-break, missing criteria/region fallback and private preferences.');
     console.log('PASS: daily Super Like quota across two sessions, retries, Vietnam midnight and unlimited normal swipes.');
+    if (testPort) {
+      const { runMatchingGolden } = require('./matchingGolden.cjs');
+      await runMatchingGolden({ register, putProfile, swipe, models });
+      const { runMatchingConsentIntegration } = require('./matchingConsentIntegration.cjs');
+      await runMatchingConsentIntegration({ register, putProfile, models });
+      const { runDatingCatalogIntegration } = require('./datingCatalogIntegration.cjs');
+      await runDatingCatalogIntegration({ register, putProfile, swipe, models });
+    } else {
+      console.log('SKIP: Matching Golden, scoped consent and Dating catalog require an explicitly isolated PostgreSQL/API target.');
+    }
   } finally {
     try {
       connections.forEach(connection => connection.close());

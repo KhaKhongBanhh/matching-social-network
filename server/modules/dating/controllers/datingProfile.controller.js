@@ -5,8 +5,10 @@ const ApiError = require('../../../utils/ApiError');
 const ApiResponse = require('../../../utils/ApiResponse');
 const asyncHandler = require('../../../utils/asyncHandler');
 const { regionOptions } = require('../helpers/datingRegions');
+const { datingCatalog } = require('../helpers/datingCatalog');
 
 const getRegions = (_req, res) => ApiResponse.success(res, 200, 'Success', regionOptions);
+const getCatalog = (_req, res) => ApiResponse.success(res, 200, 'Success', datingCatalog);
 
 /**
  * GET /api/v1/dating/profile
@@ -17,7 +19,7 @@ const getMyProfile = asyncHandler(async (req, res) => {
 });
 
 /**
- * PUT /api/v1/dating/profile (multipart: bio, is_active, media[] <= 6)
+ * PUT /api/v1/dating/profile (optional fields; multipart interest_tags is a JSON array)
  */
 const upsertProfile = asyncHandler(async (req, res) => {
   const data = await DatingProfileService.upsertProfile(req.user.userId, req.body, req.files || []);
@@ -73,6 +75,7 @@ const getMedia = asyncHandler(async (req, res, next) => {
 
 module.exports = {
   getRegions,
+  getCatalog,
   getMedia,
   getMyProfile,
   upsertProfile,

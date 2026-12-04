@@ -4,6 +4,7 @@ const ApiError = require('../../../utils/ApiError');
 const { withAccess } = require('../helpers/conversationAccess');
 const { validSendKey } = require('../helpers/textMessage.helper');
 const { notifyConversation } = require('../helpers/conversationEvents');
+const { recordHumanMessage } = require('../../ai_data/services/matchingOutcome.service');
 const { formatMessage, populateMessage } = require('../helpers/conversation.helper');
 const storage = require('../helpers/privateAttachments');
 const { Message, MessageAttachment, ConversationMember, Conversation, User, Account } = models;
@@ -37,6 +38,9 @@ async function send(id, userId, body, files) {
         await MessageAttachment.create({ message_id: message.message_id, url, file_name: file.name,
           file_size: file.buffer.length, mime_type: file.mime }, { transaction });
       }
+      await recordHumanMessage(conversation, {
+        messageId: message.message_id, senderId: userId, type, sentAt: message.createdAt,
+      }, transaction);
       conversation.changed('updatedAt', true);
       await conversation.save({ fields: ['updatedAt'], transaction });
       return { messageId: message.message_id, created: true };

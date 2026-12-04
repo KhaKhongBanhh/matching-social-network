@@ -1,4 +1,5 @@
 const { DataTypes } = require('sequelize');
+const { datingCatalog } = require('../helpers/datingCatalog');
 
 module.exports = (sequelize) => {
   const DatingProfile = sequelize.define('DatingProfile', {
@@ -17,6 +18,9 @@ module.exports = (sequelize) => {
       allowNull: true,
     },
     region_code: { type: DataTypes.STRING(2), allowNull: true },
+    dating_goal: { type: DataTypes.STRING(50), allowNull: true },
+    interest_tags: { type: DataTypes.ARRAY(DataTypes.STRING(50)), allowNull: false, defaultValue: [] },
+    interest_taxonomy_version: { type: DataTypes.INTEGER, allowNull: false, defaultValue: datingCatalog.taxonomy_version },
     is_active: {
       type: DataTypes.BOOLEAN,
       defaultValue: true,

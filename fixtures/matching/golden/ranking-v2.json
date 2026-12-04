@@ -1,0 +1,122 @@
+{
+  "version": 2,
+  "purpose": "Synthetic Discover scenarios. Expected membership, relative order and public facts are written from the catalog and product rules.",
+  "ranking": {
+    "viewerAge": 62,
+    "candidateAge": 63,
+    "alternateAge": 64,
+    "region": "01",
+    "viewer": { "goal": "long_term", "tags": ["photography", "reading", "walking", "coffee"] },
+    "candidates": [
+      {
+        "id": "aligned-shared",
+        "goal": "marriage",
+        "tags": ["photography", "reading", "walking", "coffee"],
+        "expected": { "eligible": true, "reasons": [
+          { "code": "COMPATIBLE_GOALS" },
+          { "code": "SHARED_INTERESTS", "count": 4 }
+        ] }
+      },
+      {
+        "id": "aligned-only",
+        "goal": "long_term",
+        "tags": [],
+        "expected": { "eligible": true, "reasons": [{ "code": "COMPATIBLE_GOALS" }] }
+      },
+      {
+        "id": "one-shared",
+        "goal": "casual_dating",
+        "tags": ["photography", "music"],
+        "expected": { "eligible": true, "reasons": [{ "code": "SHARED_INTERESTS", "count": 1, "interest_tag_id": "photography" }] }
+      },
+      {
+        "id": "open-goals",
+        "goal": "get_to_know",
+        "tags": [],
+        "expected": { "eligible": true, "reasons": [] }
+      },
+      {
+        "id": "incompatible-goals",
+        "goal": "friendship",
+        "tags": ["camping"],
+        "expected": { "eligible": true, "reasons": [] }
+      },
+      {
+        "id": "cold-profile",
+        "sharedFriend": true,
+        "expected": { "eligible": true, "reasons": [] }
+      },
+      {
+        "id": "reverse-preference-mismatch",
+        "goal": "marriage",
+        "tags": ["coffee", "photography"],
+        "preferences": { "preferred_gender": "FEMALE" },
+        "expected": { "eligible": true, "reasons": [
+          { "code": "COMPATIBLE_GOALS" },
+          { "code": "SHARED_INTERESTS", "count": 2 }
+        ] }
+      },
+      {
+        "id": "missing-preference",
+        "goal": "long_term",
+        "tags": ["photography"],
+        "omitPreference": true,
+        "expected": { "eligible": true, "reasons": [
+          { "code": "COMPATIBLE_GOALS" },
+          { "code": "SHARED_INTERESTS", "count": 1, "interest_tag_id": "photography" }
+        ] }
+      },
+      {
+        "id": "viewer-age-exclusion",
+        "useAlternateAge": true,
+        "goal": "long_term",
+        "tags": ["coffee", "photography"],
+        "expected": { "eligible": false }
+      },
+      {
+        "id": "viewer-gender-exclusion",
+        "gender": "OTHER",
+        "goal": "long_term",
+        "tags": ["coffee", "photography"],
+        "expected": { "eligible": false }
+      },
+      {
+        "id": "prior-reverse-rejection",
+        "reverseLeft": true,
+        "goal": "marriage",
+        "tags": ["coffee", "photography"],
+        "expected": { "eligible": false }
+      }
+    ],
+    "orderedPairs": [
+      ["aligned-shared", "aligned-only"],
+      ["aligned-only", "one-shared"],
+      ["aligned-only", "cold-profile"],
+      ["open-goals", "incompatible-goals"],
+      ["one-shared", "cold-profile"],
+      ["cold-profile", "reverse-preference-mismatch"],
+      ["cold-profile", "missing-preference"]
+    ],
+    "beforeCandidates": { "expected": [] },
+    "oneCandidate": { "expected": ["aligned-shared"] }
+  },
+  "freshness": [
+    { "id": "candidate-clears-interests", "actor": "candidate", "fields": { "interest_tags": "[]" }, "expected": [{ "code": "COMPATIBLE_GOALS" }] },
+    { "id": "viewer-changes-goal", "actor": "viewer", "fields": { "dating_goal": "casual_dating" }, "expected": [] },
+    { "id": "candidate-hides-profile", "actor": "candidate", "fields": { "is_active": false }, "expected": null }
+  ],
+  "rotation": {
+    "viewerAge": 71, "candidateAge": 72, "region": "79", "warm": 4, "cold": 2, "limit": 5, "draws": 8,
+    "testSeed": "m4-golden-rotation", "expectedTailSize": 2, "expectedConditionalProbability": 0.5
+  },
+  "batchOwnership": { "malformedStatus": 400 },
+  "sampling": {
+    "viewerAge": 80,
+    "candidateAge": 81,
+    "region": "48",
+    "weakerPeers": 8,
+    "legacyPoolLimitAtOne": 5,
+    "expectedTop": "sampling-best"
+  },
+  "quota": { "afterStale": 1, "afterSuper": 0, "outgoingSuperRows": 1 }
+}

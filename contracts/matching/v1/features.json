@@ -1,0 +1,24 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:gan:matching:v1:features",
+  "title": "Internal Discover feature snapshot v1",
+  "description": "One eligible directed viewer-candidate pair at scoring time. Include only values available to the serving policy at as_of. This internal snapshot is separate from public card reasons. Recording requires the relevant consent.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "policy_version", "as_of", "reverse_preferences_fit", "mutual_friends_count", "region_distance_km"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "policy_version": { "const": "matching-v1" },
+    "as_of": { "type": "string", "format": "date-time" },
+    "reverse_preferences_fit": {
+      "description": "True when an existing reverse preference row accepts the viewer on age, gender and any enabled regional distance. Absence of the row scores false under the v1 ranking policy.",
+      "type": "boolean"
+    },
+    "mutual_friends_count": { "type": "integer", "minimum": 0 },
+    "region_distance_km": {
+      "description": "Distance between representative regions, in kilometres. Null when either region is unknown. Never interpret this as a device measurement.",
+      "type": ["number", "null"],
+      "minimum": 0
+    }
+  }
+}

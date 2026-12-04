@@ -1,0 +1,91 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:gan:matching:v2:events",
+  "title": "Purpose-scoped Matching behavioral ledger record",
+  "description": "Internal record, never a client request. occurrence_id identifies the logical observation across grants. event_id also identifies its authorized epochs. available_at is when processing made evidence available. Read access must revalidate consent and expiry.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "event_id", "occurrence_id", "event_type", "actor_id", "subject_id", "pair_id", "occurred_at", "received_at", "available_at", "expires_at", "consent_scope", "consent_epoch", "subject_consent_epoch", "event_data"],
+  "properties": {
+    "schema_version": { "const": 2 },
+    "event_id": { "$ref": "#/definitions/id" },
+    "occurrence_id": { "$ref": "#/definitions/id" },
+    "event_type": { "enum": ["slate_served", "card_impression", "detail_open", "swipe_committed"] },
+    "actor_id": { "$ref": "#/definitions/user" },
+    "subject_id": { "$ref": "#/definitions/user" },
+    "pair_id": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "occurred_at": { "$ref": "#/definitions/time" },
+    "received_at": { "$ref": "#/definitions/time" },
+    "available_at": { "$ref": "#/definitions/time" },
+    "expires_at": { "$ref": "#/definitions/time" },
+    "consent_scope": { "enum": ["dating_personalization", "evaluation_training"] },
+    "consent_epoch": { "$ref": "#/definitions/epoch" },
+    "subject_consent_epoch": { "$ref": "#/definitions/epoch" },
+    "event_data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["payload"],
+      "properties": {
+        "session_id": { "$ref": "#/definitions/id" },
+        "request_id": { "$ref": "#/definitions/id" },
+        "slate_id": { "$ref": "#/definitions/id" },
+        "presentation_id": { "$ref": "#/definitions/id" },
+        "position": { "type": "integer", "minimum": 1 },
+        "surface": { "enum": ["DISCOVER", "INCOMING_LIKES_GRID", "INCOMING_LIKES_DETAIL"] },
+        "policy_version": { "enum": ["matching-v3", "matching-v2", "matching-v1", "incoming-v1"] },
+        "feature_version": { "enum": ["declared-v2", "legacy-v1"] },
+        "taxonomy_version": { "enum": [1, "1"] },
+        "sampling_probability": { "$ref": "#/definitions/probability" },
+        "payload": { "type": "object" }
+      }
+    }
+  },
+  "oneOf": [
+    {
+      "properties": {
+        "event_type": { "const": "slate_served" },
+        "event_data": { "required": ["presentation_id", "position", "slate_id", "surface", "policy_version"], "properties": { "payload": { "$ref": "#/definitions/served" } } }
+      }
+    },
+    {
+      "properties": {
+        "event_type": { "const": "card_impression" },
+        "event_data": { "required": ["presentation_id", "surface"], "properties": { "payload": { "const": { "attribution": "viewport" } } } }
+      }
+    },
+    {
+      "properties": {
+        "event_type": { "const": "detail_open" },
+        "event_data": { "required": ["presentation_id", "surface"], "properties": { "surface": { "const": "INCOMING_LIKES_DETAIL" }, "payload": { "const": { "attribution": "direct_interaction" } } } }
+      }
+    },
+    {
+      "properties": {
+        "event_type": { "const": "swipe_committed" },
+        "event_data": { "properties": { "payload": {
+          "type": "object", "additionalProperties": false, "required": ["direction", "attribution"],
+          "properties": { "direction": { "enum": ["LEFT", "RIGHT", "SUPER"] }, "attribution": { "enum": ["direct_interaction", "unknown"] } }
+        } } }
+      }
+    }
+  ],
+  "definitions": {
+    "time": { "type": "string", "format": "date-time" },
+    "id": { "type": "string", "format": "uuid" },
+    "user": { "type": "string", "minLength": 1, "maxLength": 50 },
+    "epoch": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
+    "probability": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+    "served": {
+      "type": "object", "additionalProperties": false, "required": ["selection_kind", "sampling_policy_version"],
+      "properties": {
+        "selection_kind": { "enum": ["ranked", "exploration", "legacy", "incoming"] },
+        "eligible_pool_size": { "type": "integer", "minimum": 1 },
+        "exploration_pool_size": { "type": "integer", "minimum": 0 },
+        "exploration_position": { "type": "integer", "minimum": 1 },
+        "selection_probability": { "$ref": "#/definitions/probability" },
+        "position_probability_given_selection": { "$ref": "#/definitions/probability" },
+        "sampling_policy_version": { "enum": ["conditional-tail-v1", "legacy-v1", "incoming-v1"] }
+      }
+    }
+  }
+}

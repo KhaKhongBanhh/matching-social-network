@@ -1,0 +1,31 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:gan:matching:v2:reasons",
+  "title": "Public Discover ranking reason v2",
+  "description": "One authorized reason for an eligible Discover card selected by ranking. Only declared Dating evidence may be shown.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "surface", "code"],
+  "properties": {
+    "schema_version": { "const": 2 },
+    "surface": { "const": "DISCOVER" },
+    "code": { "enum": ["COMPATIBLE_GOALS", "SHARED_INTERESTS"] },
+    "count": { "type": "integer", "minimum": 1, "maximum": 5 },
+    "interest_tag_id": { "type": "string", "pattern": "^[a-z]+(?:_[a-z]+)*$", "maxLength": 50 }
+  },
+  "oneOf": [
+    {
+      "properties": { "code": { "const": "COMPATIBLE_GOALS" } },
+      "not": { "anyOf": [{ "required": ["count"] }, { "required": ["interest_tag_id"] }] }
+    },
+    {
+      "properties": { "code": { "const": "SHARED_INTERESTS" }, "count": { "const": 1 } },
+      "required": ["count", "interest_tag_id"]
+    },
+    {
+      "properties": { "code": { "const": "SHARED_INTERESTS" }, "count": { "minimum": 2 } },
+      "required": ["count"],
+      "not": { "required": ["interest_tag_id"] }
+    }
+  ]
+}

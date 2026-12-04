@@ -1,0 +1,15 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:gan:matching:v3:reasons",
+  "title": "Public Discover reason from the viewer's authorized behavior",
+  "description": "The verified viewer's learned topic intersects this recipient-visible Dating declaration and made the candidate move above the declared baseline.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "surface", "code", "interest_tag_id"],
+  "properties": {
+    "schema_version": { "const": 3 },
+    "surface": { "const": "DISCOVER" },
+    "code": { "const": "LEARNED_INTEREST_MATCH" },
+    "interest_tag_id": { "type": "string", "pattern": "^[a-z]+(?:_[a-z]+)*$", "maxLength": 50 }
+  }
+}

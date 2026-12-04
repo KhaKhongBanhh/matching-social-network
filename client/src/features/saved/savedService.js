@@ -1,6 +1,7 @@
 import { ApiError } from '../../services/apiClient.js'
 import { validProfileId } from '../../services/userProfilePath.js'
 import { createPostService } from '../feed/postService.js'
+import { notifyMatchingInterestChange } from '../settings/matchingInterestChanges.js'
 
 const invalid = () => new ApiError('Chưa xác nhận được trạng thái lưu bài viết.', { code: 'INVALID_RESPONSE' })
 export function createSavedService({ request }) {
@@ -9,6 +10,7 @@ export function createSavedService({ request }) {
       if (!validProfileId(id) || typeof desired !== 'boolean') throw invalid()
       const result = await request(`/v1/posts/${encodeURIComponent(id)}/save`, { method: desired ? 'PUT' : 'DELETE', auth: true, signal })
       if (result?.data?.post_id !== id || result.data.is_saved !== desired) throw invalid()
+      notifyMatchingInterestChange()
       return desired
     },
     async check(id, signal) {

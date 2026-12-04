@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "review_status": "developer_or_ai_proposed",
+  "human_reviewed_case_ids": [],
+  "review_note": "Milestone acceptance is recorded separately. No case-level human annotations were provided.",
+  "suites": [
+    {"file":"cases.json","runner":"matchingGolden.cjs","coverage":["eligibility","reverse rejection","incoming likes","consent-independent discovery","swipe retry"]},
+    {"file":"ranking-v2.json","runner":"matchingRankingGolden.cjs","coverage":["reciprocal compatibility","goals","shared topics","cold start","exploration","explanations","fallback","ties"]},
+    {"file":"personalization-v3.json","runner":"matchingInterestsIntegration.cjs","coverage":["behavioral ranking","consent lifecycle","evidence deletion","explanation validity","fallback"]},
+    {"file":"offline-labels.json","runner":"ml/gan_matching/tests/test_pipeline.py","coverage":["outcome maturity","recall","late worker","point-in-time","explicit negatives"]},
+    {"file":"../../../server/tests/matchingInterestScoring.test.cjs","runner":"node --test","coverage":["time decay","source caps","topic suppression"]}
+  ]
+}

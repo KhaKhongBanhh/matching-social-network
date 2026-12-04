@@ -1,0 +1,102 @@
+{
+  "taxonomy_version": 1,
+  "max_interest_tags": 5,
+  "goals": [
+    { "id": "long_term", "label": "Mối quan hệ lâu dài" },
+    { "id": "marriage", "label": "Hướng đến hôn nhân" },
+    { "id": "casual_dating", "label": "Hẹn hò thoải mái" },
+    { "id": "get_to_know", "label": "Tìm hiểu rồi tính tiếp" },
+    { "id": "friendship", "label": "Kết bạn" }
+  ],
+  "interest_groups": [
+    {
+      "id": "arts_media",
+      "label": "Nghệ thuật và giải trí",
+      "tags": [
+        { "id": "reading", "label": "Đọc sách" },
+        { "id": "movies", "label": "Xem phim" },
+        { "id": "music", "label": "Âm nhạc" },
+        { "id": "photography", "label": "Chụp ảnh" },
+        { "id": "painting", "label": "Vẽ tranh" },
+        { "id": "dancing", "label": "Nhảy múa" },
+        { "id": "crafts", "label": "Làm đồ thủ công" }
+      ]
+    },
+    {
+      "id": "food_drink",
+      "label": "Ẩm thực",
+      "tags": [
+        { "id": "cooking", "label": "Nấu ăn" },
+        { "id": "baking", "label": "Làm bánh" },
+        { "id": "coffee", "label": "Cà phê" },
+        { "id": "tea", "label": "Trà" },
+        { "id": "vietnamese_food", "label": "Món Việt" },
+        { "id": "street_food", "label": "Ẩm thực đường phố" },
+        { "id": "food_exploration", "label": "Khám phá quán ăn" }
+      ]
+    },
+    {
+      "id": "sports",
+      "label": "Thể thao và vận động",
+      "tags": [
+        { "id": "walking", "label": "Đi bộ" },
+        { "id": "running", "label": "Chạy bộ" },
+        { "id": "cycling", "label": "Đạp xe" },
+        { "id": "swimming", "label": "Bơi lội" },
+        { "id": "badminton", "label": "Cầu lông" },
+        { "id": "football", "label": "Bóng đá" },
+        { "id": "yoga", "label": "Yoga" }
+      ]
+    },
+    {
+      "id": "outdoors_travel",
+      "label": "Thiên nhiên và du lịch",
+      "tags": [
+        { "id": "travel", "label": "Du lịch" },
+        { "id": "trekking", "label": "Leo núi" },
+        { "id": "camping", "label": "Cắm trại" },
+        { "id": "gardening", "label": "Làm vườn" },
+        { "id": "beaches", "label": "Đi biển" },
+        { "id": "picnics", "label": "Dã ngoại" },
+        { "id": "nature", "label": "Khám phá thiên nhiên" }
+      ]
+    },
+    {
+      "id": "games_tech",
+      "label": "Trò chơi và công nghệ",
+      "tags": [
+        { "id": "board_games", "label": "Trò chơi bàn" },
+        { "id": "video_games", "label": "Trò chơi điện tử" },
+        { "id": "puzzles", "label": "Giải đố" },
+        { "id": "coding", "label": "Lập trình" },
+        { "id": "technology", "label": "Công nghệ" },
+        { "id": "science", "label": "Khoa học" },
+        { "id": "astronomy", "label": "Thiên văn học" }
+      ]
+    },
+    {
+      "id": "life_learning",
+      "label": "Đời sống và học hỏi",
+      "tags": [
+        { "id": "language_learning", "label": "Học ngoại ngữ" },
+        { "id": "podcasts", "label": "Nghe podcast" },
+        { "id": "volunteering", "label": "Tình nguyện" },
+        { "id": "museums", "label": "Tham quan bảo tàng" },
+        { "id": "fashion", "label": "Thời trang" },
+        { "id": "pets", "label": "Thú cưng" },
+        { "id": "home_decor", "label": "Trang trí nhà cửa" }
+      ]
+    }
+  ],
+  "goal_compatibility": {
+    "version": 1,
+    "missing_goal": "unknown",
+    "pairs": {
+      "long_term": { "long_term": "aligned", "marriage": "aligned", "casual_dating": "different", "get_to_know": "open", "friendship": "different" },
+      "marriage": { "long_term": "aligned", "marriage": "aligned", "casual_dating": "different", "get_to_know": "open", "friendship": "different" },
+      "casual_dating": { "long_term": "different", "marriage": "different", "casual_dating": "aligned", "get_to_know": "open", "friendship": "different" },
+      "get_to_know": { "long_term": "open", "marriage": "open", "casual_dating": "open", "get_to_know": "open", "friendship": "open" },
+      "friendship": { "long_term": "different", "marriage": "different", "casual_dating": "different", "get_to_know": "open", "friendship": "aligned" }
+    }
+  }
+}

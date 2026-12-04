@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "policy": "matching-v3",
+  "scenarios": [
+    {
+      "id": "opposite-verified-affinities",
+      "shared_declaration": "reading",
+      "viewers": [
+        { "id": "photo", "social_hashtag": "photography", "promotes": "photography" },
+        { "id": "music", "social_hashtag": "music", "promotes": "music" }
+      ],
+      "minimum_independent_posts": 3,
+      "candidates": ["photography", "music", "camping", "cooking"]
+    },
+    {
+      "id": "point-in-time-dating",
+      "positive_candidate_topics": ["coffee", "coffee"],
+      "edits_after_serve": ["running", "running"],
+      "left_candidate_topic": "trekking",
+      "expected_learned_topics": ["coffee"]
+    }
+  ]
+}

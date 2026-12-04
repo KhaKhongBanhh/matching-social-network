@@ -6,6 +6,10 @@ const { saveFiles, deleteFiles } = require('../../../utils/fileStorage');
 const NotificationService = require('../../notification/services/notification.service');
 const { publishPostReactionChange } = require('../helpers/postReactionEvents');
 const {
+  lockSocialActor, syncPublicPost, capturePublicSave, withdrawPostEvidence, withdrawSaveEvidence,
+} = require('../../ai_data/services/matchingSocialEvidence.service');
+const { socialTopics } = require('../../ai_data/services/matchingSocialTopics');
+const {
   USER_BASIC_ATTRIBUTES,
   areFriends,
   isBlockedEither,
@@ -130,14 +134,18 @@ class PostService {
 
     // Lưu file trước, nếu transaction lỗi sẽ xóa file
     const savedFiles = await saveFiles(files, 'posts');
+    const names = extractHashtags(text);
+    const selectedVisibility = visibility || 'PUBLIC';
 
     let postId;
     try {
       postId = await sequelize.transaction(async (transaction) => {
+        const capture = selectedVisibility === 'PUBLIC' && socialTopics(names).length > 0;
+        if (capture) await lockSocialActor(userId, transaction);
         const post = await Post.create({
           user_id: userId,
           content: text,
-          visibility: visibility || 'PUBLIC',
+          visibility: selectedVisibility,
         }, { transaction });
 
         if (savedFiles.length) {
@@ -149,9 +157,8 @@ class PostService {
           })), { transaction });
         }
 
-        if (text) {
-          await attachHashtags(post.post_id, extractHashtags(text), transaction);
-        }
+        if (names.length) await attachHashtags(post.post_id, names, transaction);
+        if (capture) await syncPublicPost(post, null, [], names, transaction);
 
         return post.post_id;
       });
@@ -185,6 +192,8 @@ class PostService {
     let mediaToRemove;
     try {
       mediaToRemove = await sequelize.transaction(async (transaction) => {
+        const updateSocialSource = data.content !== undefined || data.visibility !== undefined;
+        if (updateSocialSource) await lockSocialActor(userId, transaction);
         const post = await Post.findOne({ where: { post_id: postId, is_deleted: false },
           transaction, lock: transaction.LOCK.UPDATE });
         if (!post) throw ApiError.notFound('Bài viết không tồn tại');
@@ -196,6 +205,7 @@ class PostService {
           throw ApiError.badRequest(`Tối đa ${MAX_POST_MEDIA} hình ảnh/video cho mỗi bài viết`);
         }
         const contentChanged = data.content !== undefined;
+        const previousVisibility = post.visibility;
         const newContent = contentChanged
           ? (typeof data.content === 'string' && data.content.trim() ? data.content.trim() : null) : post.content;
         if (!newContent && remainingMedia.length + savedFiles.length === 0) {
@@ -229,16 +239,17 @@ class PostService {
         }
 
         // 4. Đồng bộ hashtag nếu content thay đổi
-        if (contentChanged) {
+        if (updateSocialSource) {
           const current = await getPostHashtags(postId, transaction);
           const currentNames = new Set(current.map((h) => h.name));
-          const nextNames = new Set(extractHashtags(newContent));
-
-          const toRemove = current.filter((h) => !nextNames.has(h.name)).map((h) => h.hashtag_id);
-          const toAdd = [...nextNames].filter((name) => !currentNames.has(name));
-
-          await detachHashtags(postId, toRemove, transaction);
-          await attachHashtags(postId, toAdd, transaction);
+          const nextNames = contentChanged ? new Set(extractHashtags(newContent)) : currentNames;
+          if (contentChanged) {
+            const toRemove = current.filter((h) => !nextNames.has(h.name)).map((h) => h.hashtag_id);
+            const toAdd = [...nextNames].filter((name) => !currentNames.has(name));
+            await detachHashtags(postId, toRemove, transaction);
+            await attachHashtags(postId, toAdd, transaction);
+          }
+          await syncPublicPost(post, previousVisibility, [...currentNames], [...nextNames], transaction);
         }
         return mediaToRemove;
       });
@@ -267,6 +278,7 @@ class PostService {
         throw ApiError.forbidden('Bạn không có quyền xóa bài viết này');
       }
       await post.update({ is_deleted: true }, { transaction });
+      if (post.visibility === 'PUBLIC') await withdrawPostEvidence(postId, transaction);
 
       // Giảm post_count cho các hashtag liên quan
       const links = await PostHashtag.findAll({
@@ -532,8 +544,9 @@ class PostService {
     return sequelize.transaction(async transaction => {
       const viewer = await User.findByPk(userId, { transaction, lock: transaction.LOCK.UPDATE });
       if (!viewer) throw ApiError.notFound('Không tìm thấy người dùng');
+      let post;
       if (desired !== false) {
-        const post = await Post.findOne({ where: { post_id: postId, is_deleted: false }, transaction, lock: transaction.LOCK.UPDATE });
+        post = await Post.findOne({ where: { post_id: postId, is_deleted: false }, transaction, lock: transaction.LOCK.UPDATE });
         if (!post || !(await canViewPost(post, userId, { transaction }))) {
           throw ApiError.notFound('Bài viết không tồn tại hoặc bạn không có quyền xem');
         }
@@ -541,8 +554,13 @@ class PostService {
       const where = { post_id: postId, user_id: userId };
       const rows = await SavedPost.findAll({ where, transaction, order: [['createdAt', 'DESC'], ['save_id', 'DESC']] });
       const saved = desired === null ? rows.length === 0 : desired;
-      if (!saved) await SavedPost.destroy({ where, transaction });
-      else if (!rows.length) await SavedPost.create(where, { transaction });
+      if (!saved) {
+        await SavedPost.destroy({ where, transaction });
+        if (rows.length) await withdrawSaveEvidence(postId, userId, transaction);
+      } else if (!rows.length) {
+        const row = await SavedPost.create(where, { transaction });
+        await capturePublicSave(post, userId, row.createdAt, transaction);
+      }
       else if (rows.length > 1) await SavedPost.destroy({ where: { ...where, save_id: { [Op.ne]: rows[0].save_id } }, transaction });
       return { post_id: postId, is_saved: saved };
     });

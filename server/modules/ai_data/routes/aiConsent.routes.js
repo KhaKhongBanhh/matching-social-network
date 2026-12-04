@@ -16,6 +16,10 @@ router.use(authenticate);
 
 router.get('/', aiConsentController.getConsent);
 router.put('/', updateConsentValidator, validate, aiConsentController.updateConsent);
+router.get('/scopes', aiConsentController.getMatchingScopes);
+router.put('/scopes', aiConsentController.updateMatchingScope);
+router.get('/interests', aiConsentController.getMatchingInterests);
+router.put('/interests', aiConsentController.updateMatchingInterest);
 
 module.exports = router;
 

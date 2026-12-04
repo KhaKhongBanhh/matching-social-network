@@ -5,6 +5,8 @@ import Icon from '../../components/ui/Icon.jsx'
 import { useAuth } from '../auth/useAuth.js'
 import { createSettingsService, passwordChangeErrors } from './settingsService.js'
 import './settings.css'
+import MatchingInterestsPanel from './MatchingInterestsPanel.jsx'
+import MatchingPrivacyPanel from './MatchingPrivacyPanel.jsx'
 import PreferencesPanel from './PreferencesPanel.jsx'
 
 const blankPasswords = { current_password: '', new_password: '', confirm_password: '' }
@@ -175,7 +177,13 @@ export default function SettingsPage() {
     </nav>
     {tab === 'password' ? <PasswordForm key={auth.account.account_id} service={service} logout={auth.logout} />
       : tab === 'sessions' ? <Sessions key={auth.account.account_id} service={service} />
-        : <PreferencesPanel key={auth.account.account_id + ':' + tab} kind={tab} request={auth.request}
-          reloadProfile={auth.reloadProfile} updatePrivacy={auth.updatePrivacy} />}
+        : <>
+            <PreferencesPanel key={auth.account.account_id + ':' + tab} kind={tab} request={auth.request}
+              reloadProfile={auth.reloadProfile} updatePrivacy={auth.updatePrivacy} />
+            {tab === 'privacy' && <>
+              <MatchingPrivacyPanel key={auth.account.account_id + ':matching-privacy'} request={auth.request} />
+              <MatchingInterestsPanel key={auth.account.account_id + ':matching-interests'} request={auth.request} />
+            </>}
+          </>}
   </section>
 }

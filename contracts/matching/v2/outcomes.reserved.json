@@ -1,0 +1,38 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:gan:matching:v2:reserved-outcomes",
+  "title": "Reserved M6 pair outcomes",
+  "description": "Design only. M5 intake, outbox and ledger accept none of these types. Future producers would derive outcomes from committed business actions with independent evaluation grants from both parties. A missing outcome is unlabeled.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "event_type", "event_id", "actor_key", "subject_key", "occurred_at", "available_at", "consent_scope", "consent_epoch", "subject_consent_epoch", "payload"],
+  "properties": {
+    "schema_version": { "const": 2 },
+    "event_id": { "type": "string", "format": "uuid" },
+    "event_type": { "enum": ["match_created", "human_message_sent", "unmatched", "blocked"] },
+    "actor_key": { "$ref": "#/definitions/key" },
+    "subject_key": { "$ref": "#/definitions/key" },
+    "occurred_at": { "type": "string", "format": "date-time" },
+    "available_at": { "type": "string", "format": "date-time" },
+    "consent_scope": { "const": "evaluation_training" },
+    "consent_epoch": { "type": "integer", "minimum": 1 },
+    "subject_consent_epoch": { "type": "integer", "minimum": 1 },
+    "payload": { "type": "object" }
+  },
+  "oneOf": [
+    { "properties": { "event_type": { "const": "match_created" }, "payload": {
+      "additionalProperties": false, "required": ["match_key", "preexisting_direct"],
+      "properties": { "match_key": { "$ref": "#/definitions/key" }, "preexisting_direct": { "type": "boolean" } }
+    } } },
+    { "properties": { "event_type": { "const": "human_message_sent" }, "payload": {
+      "description": "Future post-match human-authored message. Keys enable deduplication without a message body.",
+      "additionalProperties": false, "required": ["match_key", "message_key"],
+      "properties": { "match_key": { "$ref": "#/definitions/key" }, "message_key": { "$ref": "#/definitions/key" } }
+    } } },
+    { "properties": { "event_type": { "const": "unmatched" }, "payload": {
+      "additionalProperties": false, "required": ["match_key"], "properties": { "match_key": { "$ref": "#/definitions/key" } }
+    } } },
+    { "properties": { "event_type": { "const": "blocked" }, "payload": { "const": {} } } }
+  ],
+  "definitions": { "key": { "type": "string", "pattern": "^[a-f0-9]{64}$" } }
+}

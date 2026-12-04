@@ -1,4 +1,6 @@
 const { body, query } = require('express-validator');
+const { positiveDirections, suggestions } = require('../../../config/matchingPolicy');
+const { BATCH_TOKEN_PATTERN } = require('../helpers/matchingBatch');
 
 const optionalBoolean = (field, label) => body(field)
   .optional()
@@ -52,11 +54,13 @@ const swipeValidator = [
   body('direction')
     .exists({ values: 'falsy' }).withMessage('direction là bắt buộc')
     .bail()
-    .isIn(['LEFT', 'RIGHT', 'SUPER']).withMessage('direction phải là LEFT, RIGHT hoặc SUPER'),
+    .isIn(['LEFT', ...positiveDirections]).withMessage('direction phải là LEFT, RIGHT hoặc SUPER'),
 ];
 
 const suggestionsValidator = [
-  query('limit').optional().isInt({ min: 1, max: 30 }).withMessage('limit phải từ 1-30'),
+  query('limit').optional().isInt({ min: 1, max: suggestions.maxLimit }).withMessage(`limit phải từ 1-${suggestions.maxLimit}`),
+  query('batch').optional().custom(value => typeof value === 'string' && BATCH_TOKEN_PATTERN.test(value))
+    .withMessage('Lô gợi ý không hợp lệ'),
 ];
 
 const paginationValidator = [

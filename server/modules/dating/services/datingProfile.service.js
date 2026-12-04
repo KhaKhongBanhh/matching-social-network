@@ -4,6 +4,7 @@ const ApiError = require('../../../utils/ApiError');
 const { saveFiles, deleteFile, deleteFiles } = require('../../../utils/fileStorage');
 const { isBlockedEither, withUserPair } = require('../../friend/helpers/friend.helper');
 const { isRegionCode } = require('../helpers/datingRegions');
+const { datingCatalogPatch, formatDatingCatalogFields } = require('../helpers/datingCatalog');
 const {
   MAX_DATING_MEDIA, DEFAULT_PREFERENCES, DATING_USER_ATTRIBUTES, calculateAge,
   formatMedia, sortMedia, formatPreferences, formatDatingUser, requireDatingProfile,
@@ -34,6 +35,7 @@ async function fetchProfile(userId, transaction, publicView = false) {
     user: formatDatingUser(profile.user),
     age: calculateAge(profile.user.date_of_birth),
     media: sortMedia(profile.media).map(formatMedia),
+    ...formatDatingCatalogFields(profile),
     ...(!publicView && {
       region_code: profile.region_code ?? null,
       preferences: formatPreferences(profile.preference),
@@ -44,9 +46,11 @@ async function fetchProfile(userId, transaction, publicView = false) {
 }
 
 class DatingProfileService {
-  static async upsertProfile(userId, { bio, is_active: isActive, region_code: requestedRegion } = {}, files = []) {
+  static async upsertProfile(userId, fields = {}, files = []) {
+    const { bio, is_active: isActive, region_code: requestedRegion } = fields;
     const regionCode = requestedRegion === '' ? null : requestedRegion;
     if (regionCode != null && !isRegionCode(regionCode)) throw ApiError.badRequest('Khu vực Hẹn hò không hợp lệ.');
+    const catalogUpdates = datingCatalogPatch(fields);
     let savedFiles = [];
     try {
       await withUserPair(userId, userId, async transaction => {
@@ -58,9 +62,10 @@ class DatingProfileService {
         if (!profile) {
           profile = await DatingProfile.create({
             user_id: userId, bio: bio ?? null, is_active: isActive ?? true, region_code: regionCode ?? null,
+            ...catalogUpdates,
           }, { transaction });
         } else {
-          const updates = {};
+          const updates = { ...catalogUpdates };
           if (bio !== undefined) updates.bio = bio;
           if (isActive !== undefined) updates.is_active = isActive;
           if (regionCode !== undefined) updates.region_code = regionCode;
