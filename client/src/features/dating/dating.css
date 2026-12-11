@@ -337,3 +337,90 @@
 @media (prefers-reduced-motion: reduce) {
   .dating-page *, .dating-page *::before, .dating-page *::after { transition: none !important; }
 }
+
+/* ===== AI GRAPHRAG & NEO4J INSIGHT PANEL ===== */
+.dating-ai-rag {
+  margin: 14px 0;
+  padding: 13px 15px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #f3f7f2 0%, #fbf7ef 100%);
+  border: 1px solid #d5e2d2;
+  display: grid;
+  gap: 8px;
+}
+.dating-ai-rag--loading {
+  opacity: 0.8;
+  font-size: 12.5px;
+  color: #4f6454;
+}
+.dating-ai-rag-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.dating-ai-rag-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: #264833;
+}
+.dating-ai-rag-badges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.dating-ai-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+.dating-ai-pill--match {
+  background: #284b36;
+  color: #fff;
+}
+.dating-ai-pill--trust.is-high {
+  background: #e1f3e6;
+  color: #1b5e32;
+  border: 1px solid #b6dfc2;
+}
+.dating-ai-pill--trust.is-medium {
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #fde68a;
+}
+.dating-ai-pill--trust.is-low {
+  background: #fee2e2;
+  color: #991b1b;
+  border: 1px solid #fecaca;
+}
+.dating-ai-rag-summary {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #2f3b33;
+}
+.dating-ai-rag-highlights {
+  list-style: none;
+  margin: 2px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.dating-ai-rag-highlights li {
+  font-size: 11.5px;
+  padding: 3px 9px;
+  border-radius: 8px;
+  background: #ffffffcc;
+  border: 1px solid #dce5d9;
+  color: #36523f;
+}
+

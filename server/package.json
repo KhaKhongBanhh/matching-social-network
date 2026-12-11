@@ -21,7 +21,7 @@
     "test:profile-media:unit": "node --test tests/profileImage.test.cjs",
     "test:profile-details:unit": "node --test tests/profileDetails.test.cjs",
     "test:messages:unit": "node --test tests/textMessage.test.cjs tests/socketAuth.test.cjs tests/privateAttachments.test.cjs tests/aiModeration.test.cjs",
-    "test:ai:unit": "node --test tests/aiModeration.test.cjs",
+    "test:ai:unit": "node --test tests/aiModeration.test.cjs tests/aiGraphRag.test.cjs",
     "test:reactions:unit": "node --test tests/postReactionSocket.test.cjs",
     "test:matching:unit": "node --test tests/matchingContracts.test.cjs tests/discoveryEligibility.test.cjs tests/matchingConsent.test.cjs tests/datingCatalog.test.cjs tests/matchingRanking.test.cjs tests/matchingPresentation.test.cjs tests/matchingBehavioralEvents.test.cjs tests/matchingOutcome.test.cjs tests/matchingSocialTopics.test.cjs tests/matchingInterestScoring.test.cjs tests/matchingBehavioralRanking.test.cjs",
     "test:matching:qa": "node tests/fixtures/runMatchingApiQA.cjs",

@@ -75,7 +75,7 @@ services:
       JWT_REFRESH_EXPIRES_IN: 7d
       REDIS_HOST: redis
       REDIS_PORT: 6379
-      AI_SERVICE_URL: http://host.docker.internal:5001
+      AI_SERVICE_URL: ${AI_SERVICE_URL:-http://ai-service:5001}
       CLIENT_URL: http://localhost
     extra_hosts:
       - "host.docker.internal:host-gateway"
@@ -136,7 +136,31 @@ services:
     networks:
       - msn_network
 
-  # 7. AI SERVICE - PhoBERT Chat Moderation (Toxicity & Hate Speech)
+  # 7. GRAPH DATABASE - Neo4j 5 Community (Social Graph + Hybrid GraphRAG)
+  neo4j:
+    image: neo4j:5-community
+    container_name: msn_neo4j
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:7474:7474"
+      - "127.0.0.1:7687:7687"
+    environment:
+      NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:-neo4j_msn_2026}
+      NEO4J_server_memory_heap_initial__size: 256m
+      NEO4J_server_memory_heap_max__size: 512m
+      NEO4J_server_memory_pagecache_size: 256m
+      NEO4J_dbms_usage__report_enabled: "false"
+    volumes:
+      - neo4j_data:/data
+    networks:
+      - msn_network
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:7474 || exit 1"]
+      interval: 15s
+      timeout: 8s
+      retries: 8
+
+  # 8. UNIFIED AI SERVICE HUB - 3 Models (Chat Moderation, Emotion & Trust, E5 Bio) + GraphRAG
   ai-service:
     build:
       context: ./ai-service
@@ -144,13 +168,31 @@ services:
     container_name: msn_ai_service
     restart: unless-stopped
     ports:
-      - "5001:5001"
+      - "127.0.0.1:5001:5001"
     environment:
       HOST: 0.0.0.0
       PORT: 5001
       MODEL_PATH: /app/model
+      EMOTION_MODEL_PATH: /app/model_emotion_trust
+      E5_MODEL_DIR: /app/model_e5
+      AUTO_DOWNLOAD_E5_ONNX: ${AUTO_DOWNLOAD_E5_ONNX:-true}
+      NEO4J_URI: bolt://neo4j:7687
+      NEO4J_USER: neo4j
+      NEO4J_PASSWORD: ${NEO4J_PASSWORD:-neo4j_msn_2026}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:-matching_social_network}
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres123}
     volumes:
-      - ../AI_proj/AI_Phat/final_model_export:/app/model:ro
+      - ${PHOBERT_MODEL_DIR:-./ai-service/model}:/app/model:ro
+      - ${EMOTION_MODEL_DIR:-./ai-service/model_emotion_trust}:/app/model_emotion_trust:ro
+      - e5_model_data:/app/model_e5
+    depends_on:
+      neo4j:
+        condition: service_healthy
     networks:
       - msn_network
 
@@ -160,6 +202,10 @@ volumes:
   redis_data:
     driver: local
   uploads_data:
+    driver: local
+  neo4j_data:
+    driver: local
+  e5_model_data:
     driver: local
 
 networks:

@@ -9,6 +9,7 @@ const { ConversationMember, Message, MessageAttachment, User } = models;
 const { withAccess } = require('../helpers/conversationAccess');
 const { notifyConversation } = require('../helpers/conversationEvents');
 const AiModerationService = require('./aiModeration.service');
+const AiGraphRagService = require('../../ai_data/services/aiGraphRag.service');
 const { recordHumanMessage } = require('../../ai_data/services/matchingOutcome.service');
 const include = () => [
   { model: User, as: 'sender', attributes: USER_BASIC_ATTRIBUTES },
@@ -70,6 +71,15 @@ class TextMessageService {
               title: '{sender} đã gửi tin nhắn cho bạn', body: current.content.slice(0, 100),
               data: { conversation_id: id, message_id: result.data.message_id } });
           }
+          const primaryPeer = members[0]?.user_id || null;
+          AiGraphRagService.recordChatInteraction({
+            messageId: result.data.message_id,
+            senderId: userId,
+            senderName: result.data.sender?.full_name || null,
+            recipientId: primaryPeer,
+            content: current.content,
+            moderation,
+          }).catch(() => {});
         });
       } catch { /* Notification failure must not turn a committed send into a failure. */ }
     }

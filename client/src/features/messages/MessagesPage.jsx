@@ -14,6 +14,7 @@ import { useAuth } from '../auth/useAuth.js'
 import { createInboxReader } from './inboxReader.js'
 import { createMessageService, messagePath } from './messageService.js'
 import MessageComposer from './MessageComposer.jsx'
+import AiIcebreakerBar from './AiIcebreakerBar.jsx'
 import { messageDrafts } from './messageRuntime.js'
 import { createThreadReader } from './threadReader.js'
 import { createReadStatusReader } from './readStatusReader.js'
@@ -286,6 +287,18 @@ function Thread({ service, id, viewerId }) {
         {scrollState.newCount > 0 && <Button className="thread-new-messages" variant="secondary" onClick={() => scroll.latest(viewport.current)}>{scrollState.newCount} tin mới · Xem tin mới</Button>}
         {readOnly ? <p className="thread-dating-closed" role="status"><Icon name="lock" />Hai bạn đã hủy tương hợp. Hội thoại chỉ còn để xem lại.</p> : <>
           <TypingIndicator id={id} viewerId={viewerId} detail={state.detail} />
+          {state.detail?.type !== 'GROUP' && otherMember?.user_id && (
+            <AiIcebreakerBar
+              targetUserId={otherMember.user_id}
+              targetName={person.name}
+              isEmptyThread={state.items.length === 0}
+              onSelectText={sentence => draft.set({
+                content: sentence,
+                error: null,
+                notice: '✨ Đã điền gợi ý từ AI GraphRAG — bấm Enter để gửi!',
+              })}
+            />
+          )}
           <MessageComposer service={service} id={id} viewerId={viewerId} disabled={state.loadingMore} onConfirmed={reader.mergeConfirmed} />
         </>}
       </>}

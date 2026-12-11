@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { MapPin } from 'lucide-react'
 import Icon from '../../components/ui/Icon.jsx'
 import DatingMedia from './DatingMedia.jsx'
+import AiGraphRagPanel from './AiGraphRagPanel.jsx'
 import { describeDatingMatchReasons } from './datingMatchReasons.js'
 import { useCardObservation } from './useCardObservation.js'
 
@@ -112,6 +113,7 @@ export default function DatingProfileCard({ profile, catalog, incoming = false, 
     <div className="dating-card-info">
       <h3>Đôi điều về mình</h3>
       <p className="dating-bio">{bio || 'Chưa có lời giới thiệu.'}</p>
+      {!preview && user?.user_id && <AiGraphRagPanel targetUserId={user.user_id} />}
       {reasons.length > 0 && <ul className="dating-match-reasons" aria-label="Lý do gợi ý">
         {reasons.map(({ code, text }) => <li key={code}><Icon name={code === 'COMPATIBLE_GOALS' ? 'compass' : 'interests'} size={15} /><span>{text}</span></li>)}
       </ul>}
