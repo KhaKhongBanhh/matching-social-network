@@ -1,4 +1,6 @@
 const AiConsentService = require('../services/aiConsent.service');
+const MatchingConsentService = require('../services/matchingConsent.service');
+const { withMatchingInterests, updateInterestControl } = require('../services/matchingInterestProfile.service');
 const ApiResponse = require('../../../utils/ApiResponse');
 const asyncHandler = require('../../../utils/asyncHandler');
 
@@ -23,5 +25,29 @@ const updateConsent = asyncHandler(async (req, res) => {
   );
 });
 
-module.exports = { getConsent, updateConsent };
+const getMatchingScopes = asyncHandler(async (req, res) => {
+  const data = await MatchingConsentService.getScopes(req.user.userId);
+  res.set('Cache-Control', 'no-store');
+  return ApiResponse.success(res, 200, 'Success', data);
+});
+
+const updateMatchingScope = asyncHandler(async (req, res) => {
+  const data = await MatchingConsentService.updateScope(req.user.userId, req.body);
+  res.set('Cache-Control', 'no-store');
+  return ApiResponse.success(res, 200, 'Đã lưu quyền dữ liệu cho AI Matching.', data);
+});
+
+const getMatchingInterests = asyncHandler(async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  return withMatchingInterests(req.user.userId,
+    profile => ApiResponse.success(res, 200, 'Success', profile));
+});
+
+const updateMatchingInterest = asyncHandler(async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  const profile = await updateInterestControl(req.user.userId, req.body);
+  return ApiResponse.success(res, 200, 'Đã lưu lựa chọn sở thích.', profile);
+});
+
+module.exports = { getConsent, updateConsent, getMatchingScopes, updateMatchingScope, getMatchingInterests, updateMatchingInterest };
 

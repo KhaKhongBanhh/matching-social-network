@@ -1,0 +1,113 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:gan:matching:v1:events",
+  "title": "Dating evaluation event v1",
+  "description": "A proposed consented, directed event for evaluating Dating. No collection is enabled by this contract. The producer must authorize both parties for evaluation_training and supply different pseudonymous actor and peer keys. Retried delivery retains the same event_id.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "event_id", "event_type", "source_type", "occurred_at", "available_at", "actor_key", "peer_key", "actor_consent_epoch", "peer_consent_epoch", "data"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "event_id": { "$ref": "#/definitions/id" },
+    "event_type": { "enum": ["CARD_SERVED", "CARD_VIEWED", "SWIPE_RECORDED", "MATCH_CREATED", "HUMAN_MESSAGE_SENT", "UNMATCHED", "BLOCKED"] },
+    "source_type": { "enum": ["SYNTHETIC", "REAL"] },
+    "occurred_at": { "type": "string", "format": "date-time" },
+    "available_at": { "description": "When the event first became available to the consumer.", "type": "string", "format": "date-time" },
+    "actor_key": { "$ref": "#/definitions/key" },
+    "peer_key": { "$ref": "#/definitions/key" },
+    "actor_consent_epoch": { "type": "integer", "minimum": 1 },
+    "peer_consent_epoch": { "type": "integer", "minimum": 1 },
+    "data": { "type": "object" }
+  },
+  "oneOf": [
+    {
+      "description": "A server-selected card or an actually visible decision card. Join on impression_id. A prefetched card or an unopened incoming Likes tile is not a view.",
+      "properties": {
+        "event_type": { "enum": ["CARD_SERVED", "CARD_VIEWED"] },
+        "data": { "$ref": "#/definitions/exposure" }
+      }
+    },
+    {
+      "description": "One committed swipe. Null attribution means no observed source card could be linked. Rejected attempts and retries do not create new swipe outcomes.",
+      "properties": {
+        "event_type": { "const": "SWIPE_RECORDED" },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["swipe_key", "direction", "impression_id"],
+          "properties": {
+            "swipe_key": { "$ref": "#/definitions/key" },
+            "direction": { "enum": ["LEFT", "RIGHT", "SUPER"] },
+            "impression_id": { "anyOf": [{ "$ref": "#/definitions/id" }, { "type": "null" }] }
+          }
+        }
+      }
+    },
+    {
+      "properties": {
+        "event_type": { "const": "MATCH_CREATED" },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["match_key", "preexisting_direct"],
+          "properties": {
+            "match_key": { "$ref": "#/definitions/key" },
+            "preexisting_direct": { "type": "boolean" }
+          }
+        }
+      }
+    },
+    {
+      "description": "A participant-authored message in the pair's direct chat after this match. The producer excludes system messages and prior history.",
+      "properties": {
+        "event_type": { "const": "HUMAN_MESSAGE_SENT" },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["match_key", "message_key"],
+          "properties": {
+            "match_key": { "$ref": "#/definitions/key" },
+            "message_key": { "$ref": "#/definitions/key" }
+          }
+        }
+      }
+    },
+    {
+      "properties": {
+        "event_type": { "const": "UNMATCHED" },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["match_key"],
+          "properties": { "match_key": { "$ref": "#/definitions/key" } }
+        }
+      }
+    },
+    {
+      "properties": {
+        "event_type": { "const": "BLOCKED" },
+        "data": { "type": "object", "additionalProperties": false }
+      }
+    }
+  ],
+  "definitions": {
+    "id": { "type": "string", "format": "uuid", "minLength": 36, "maxLength": 36 },
+    "key": { "type": "string", "pattern": "^[a-f0-9]{64}$", "minLength": 64, "maxLength": 64 },
+    "exposure": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["request_id", "impression_id", "surface", "position", "policy_version"],
+      "properties": {
+        "request_id": { "$ref": "#/definitions/id" },
+        "impression_id": { "$ref": "#/definitions/id" },
+        "surface": { "enum": ["DISCOVER", "INCOMING_LIKES"] },
+        "position": { "type": "integer", "minimum": 1 },
+        "policy_version": { "const": "matching-v1" },
+        "selection_probability": {
+          "description": "If known, the probability under the logged policy of selecting this candidate at this position, including candidate generation.",
+          "type": "number", "exclusiveMinimum": 0, "maximum": 1
+        }
+      }
+    }
+  }
+}

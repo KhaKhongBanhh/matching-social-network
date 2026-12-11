@@ -4,4 +4,6 @@ npm-debug.log
 .env
 uploads/*
 !uploads/.gitkeep
+# Python AI service (PhoBERT, ~9.5 GB) - runs separately, keep out of the Node.js image
+modules/ai_service/emotion_trust
 

@@ -11,3 +11,5 @@ __pycache__/
 *.pyc
 ai-service/__pycache__/
 ai-service/model/
+# Local project notes
+/PROJECT_STATUS.md

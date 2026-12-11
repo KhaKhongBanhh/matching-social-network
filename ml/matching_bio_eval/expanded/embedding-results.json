@@ -1,0 +1,696 @@
+{
+  "weight": 1,
+  "development_trials": [],
+  "latencies": [
+    {
+      "viewer": "extended-01-q1",
+      "milliseconds": 312.5662
+    },
+    {
+      "viewer": "extended-01-q2",
+      "milliseconds": 34.68580000000003
+    },
+    {
+      "viewer": "extended-02-q1",
+      "milliseconds": 159.87310000000002
+    },
+    {
+      "viewer": "extended-02-q2",
+      "milliseconds": 28.04430000000002
+    },
+    {
+      "viewer": "extended-03-q1",
+      "milliseconds": 169.9819
+    },
+    {
+      "viewer": "extended-03-q2",
+      "milliseconds": 23.98249999999996
+    },
+    {
+      "viewer": "extended-04-q1",
+      "milliseconds": 157.17189999999994
+    },
+    {
+      "viewer": "extended-04-q2",
+      "milliseconds": 25.472499999999968
+    },
+    {
+      "viewer": "extended-05-q1",
+      "milliseconds": 160.97029999999995
+    },
+    {
+      "viewer": "extended-05-q2",
+      "milliseconds": 29.461199999999963
+    },
+    {
+      "viewer": "extended-06-q1",
+      "milliseconds": 176.4127000000001
+    },
+    {
+      "viewer": "extended-06-q2",
+      "milliseconds": 29.39370000000008
+    },
+    {
+      "viewer": "extended-07-q1",
+      "milliseconds": 173.077
+    },
+    {
+      "viewer": "extended-07-q2",
+      "milliseconds": 19.361700000000155
+    },
+    {
+      "viewer": "extended-08-q1",
+      "milliseconds": 164.8379
+    },
+    {
+      "viewer": "extended-08-q2",
+      "milliseconds": 24.191699999999855
+    },
+    {
+      "viewer": "extended-09-q1",
+      "milliseconds": 155.61189999999988
+    },
+    {
+      "viewer": "extended-09-q2",
+      "milliseconds": 29.84010000000012
+    },
+    {
+      "viewer": "extended-10-q1",
+      "milliseconds": 172.9928
+    },
+    {
+      "viewer": "extended-10-q2",
+      "milliseconds": 31.202200000000175
+    },
+    {
+      "viewer": "extended-11-q1",
+      "milliseconds": 174.1489999999999
+    },
+    {
+      "viewer": "extended-11-q2",
+      "milliseconds": 27.682999999999993
+    },
+    {
+      "viewer": "extended-12-q1",
+      "milliseconds": 144.88830000000007
+    },
+    {
+      "viewer": "extended-12-q2",
+      "milliseconds": 21.909400000000005
+    },
+    {
+      "viewer": "extended-13-q1",
+      "milliseconds": 208.55030000000033
+    },
+    {
+      "viewer": "extended-14-q1",
+      "milliseconds": 227.10849999999982
+    },
+    {
+      "viewer": "extended-15-q1",
+      "milliseconds": 231.96339999999964
+    },
+    {
+      "viewer": "extended-16-q1",
+      "milliseconds": 208.70190000000002
+    },
+    {
+      "viewer": "extended-17-q1",
+      "milliseconds": 224.03420000000006
+    },
+    {
+      "viewer": "extended-18-q1",
+      "milliseconds": 211.23739999999998
+    }
+  ],
+  "model": "multilingual-e5-small",
+  "fixtures_sha256": "dcdceb3006a16ee7049e226e995f69c68239ef5958d901392f16764a3ac521d4",
+  "labels_sha256": "4b7cd8a73eea1ec3342a4a540420552a6866f479da4473c42cbd770c8cd84fb8",
+  "splits": {
+    "check": {
+      "queries": 30,
+      "precision_at_5": 0.4600000000000002,
+      "ndcg_at_5": 0.8902486101977506
+    }
+  },
+  "per_query": [
+    {
+      "viewer": "extended-01-q1",
+      "split": "check",
+      "scenario": "Tập luyện buổi sáng",
+      "candidates": 9,
+      "precision_at_5": 0.6,
+      "ndcg_at_5": 1,
+      "order": [
+        "extended-01-c1",
+        "extended-01-c8",
+        "extended-01-c6",
+        "extended-01-c4",
+        "extended-01-c3",
+        "extended-01-c9",
+        "extended-01-c7",
+        "extended-01-c5",
+        "extended-01-c2"
+      ]
+    },
+    {
+      "viewer": "extended-01-q2",
+      "split": "check",
+      "scenario": "Tập luyện buổi sáng",
+      "candidates": 9,
+      "precision_at_5": 0.6,
+      "ndcg_at_5": 1,
+      "order": [
+        "extended-01-c2",
+        "extended-01-c9",
+        "extended-01-c5",
+        "extended-01-c4",
+        "extended-01-c6",
+        "extended-01-c3",
+        "extended-01-c8",
+        "extended-01-c1",
+        "extended-01-c7"
+      ]
+    },
+    {
+      "viewer": "extended-02-q1",
+      "split": "check",
+      "scenario": "Đọc và làm đồ thủ công",
+      "candidates": 8,
+      "precision_at_5": 0.4,
+      "ndcg_at_5": 0.9550337350142764,
+      "order": [
+        "extended-02-c1",
+        "extended-02-c5",
+        "extended-02-c7",
+        "extended-02-c3",
+        "extended-02-c4",
+        "extended-02-c8",
+        "extended-02-c2",
+        "extended-02-c6"
+      ]
+    },
+    {
+      "viewer": "extended-02-q2",
+      "split": "check",
+      "scenario": "Đọc và làm đồ thủ công",
+      "candidates": 8,
+      "precision_at_5": 0.6,
+      "ndcg_at_5": 0.9935774939007994,
+      "order": [
+        "extended-02-c2",
+        "extended-02-c6",
+        "extended-02-c4",
+        "extended-02-c7",
+        "extended-02-c8",
+        "extended-02-c3",
+        "extended-02-c1",
+        "extended-02-c5"
+      ]
+    },
+    {
+      "viewer": "extended-03-q1",
+      "split": "check",
+      "scenario": "Ẩm thực tại nhà",
+      "candidates": 8,
+      "precision_at_5": 0.6,
+      "ndcg_at_5": 0.9796808707575757,
+      "order": [
+        "extended-03-c3",
+        "extended-03-c6",
+        "extended-03-c7",
+        "extended-03-c1",
+        "extended-03-c4",
+        "extended-03-c5",
+        "extended-03-c2",
+        "extended-03-c8"
+      ]
+    },
+    {
+      "viewer": "extended-03-q2",
+      "split": "check",
+      "scenario": "Ẩm thực tại nhà",
+      "candidates": 8,
+      "precision_at_5": 0.4,
+      "ndcg_at_5": 0.8389776660073724,
+      "order": [
+        "extended-03-c5",
+        "extended-03-c6",
+        "extended-03-c2",
+        "extended-03-c8",
+        "extended-03-c3",
+        "extended-03-c1",
+        "extended-03-c7",
+        "extended-03-c4"
+      ]
+    },
+    {
+      "viewer": "extended-04-q1",
+      "split": "check",
+      "scenario": "Học cùng nhau",
+      "candidates": 8,
+      "precision_at_5": 0.4,
+      "ndcg_at_5": 0.8282809531097817,
+      "order": [
+        "extended-04-c5",
+        "extended-04-c1",
+        "extended-04-c7",
+        "extended-04-c3",
+        "extended-04-c8",
+        "extended-04-c2",
+        "extended-04-c4",
+        "extended-04-c6"
+      ]
+    },
+    {
+      "viewer": "extended-04-q2",
+      "split": "check",
+      "scenario": "Học cùng nhau",
+      "candidates": 8,
+      "precision_at_5": 0.4,
+      "ndcg_at_5": 1,
+      "order": [
+        "extended-04-c4",
+        "extended-04-c2",
+        "extended-04-c6",
+        "extended-04-c7",
+        "extended-04-c1",
+        "extended-04-c5",
+        "extended-04-c8",
+        "extended-04-c3"
+      ]
+    },
+    {
+      "viewer": "extended-05-q1",
+      "split": "check",
+      "scenario": "Chuyến đi gần",
+      "candidates": 8,
+      "precision_at_5": 0.6,
+      "ndcg_at_5": 0.78506356172312,
+      "order": [
+        "extended-05-c1",
+        "extended-05-c8",
+        "extended-05-c6",
+        "extended-05-c3",
+        "extended-05-c5",
+        "extended-05-c7",
+        "extended-05-c2",
+        "extended-05-c4"
+      ]
+    },
+    {
+      "viewer": "extended-05-q2",
+      "split": "check",
+      "scenario": "Chuyến đi gần",
+      "candidates": 8,
+      "precision_at_5": 0.4,
+      "ndcg_at_5": 0.9578347709816888,
+      "order": [
+        "extended-05-c6",
+        "extended-05-c7",
+        "extended-05-c2",
+        "extended-05-c4",
+        "extended-05-c1",
+        "extended-05-c3",
+        "extended-05-c8",
+        "extended-05-c5"
+      ]
+    },
+    {
+      "viewer": "extended-06-q1",
+      "split": "check",
+      "scenario": "Trò chơi cuối tuần",
+      "candidates": 8,
+      "precision_at_5": 0.4,
+      "ndcg_at_5": 1,
+      "order": [
+        "extended-06-c5",
+        "extended-06-c1",
+        "extended-06-c3",
+        "extended-06-c7",
+        "extended-06-c8",
+        "extended-06-c2",
+        "extended-06-c4",
+        "extended-06-c6"
+      ]
+    },
+    {
+      "viewer": "extended-06-q2",
+      "split": "check",
+      "scenario": "Trò chơi cuối tuần",
+      "candidates": 8,
+      "precision_at_5": 0.4,
+      "ndcg_at_5": 0.9514426589871553,
+      "order": [
+        "extended-06-c2",
+        "extended-06-c8",
+        "extended-06-c6",
+        "extended-06-c4",
+        "extended-06-c7",
+        "extended-06-c1",
+        "extended-06-c3",
+        "extended-06-c5"
+      ]
+    },
+    {
+      "viewer": "extended-07-q1",
+      "split": "check",
+      "scenario": "Chăm thú và hỗ trợ cộng đồng",
+      "candidates": 8,
+      "precision_at_5": 0.4,
+      "ndcg_at_5": 1,
+      "order": [
+        "extended-07-c7",
+        "extended-07-c1",
+        "extended-07-c3",
+        "extended-07-c6",
+        "extended-07-c5",
+        "extended-07-c2",
+        "extended-07-c8",
+        "extended-07-c4"
+      ]
+    },
+    {
+      "viewer": "extended-07-q2",
+      "split": "check",
+      "scenario": "Chăm thú và hỗ trợ cộng đồng",
+      "candidates": 8,
+      "precision_at_5": 0.4,
+      "ndcg_at_5": 0.9141404765548908,
+      "order": [
+        "extended-07-c5",
+        "extended-07-c2",
+        "extended-07-c8",
+        "extended-07-c4",
+        "extended-07-c3",
+        "extended-07-c7",
+        "extended-07-c6",
+        "extended-07-c1"
+      ]
+    },
+    {
+      "viewer": "extended-08-q1",
+      "split": "check",
+      "scenario": "Hoạt động nhẹ ngoài trời",
+      "candidates": 8,
+      "precision_at_5": 0.4,
+      "ndcg_at_5": 1,
+      "order": [
+        "extended-08-c1",
+        "extended-08-c5",
+        "extended-08-c3",
+        "extended-08-c8",
+        "extended-08-c2",
+        "extended-08-c6",
+        "extended-08-c7",
+        "extended-08-c4"
+      ]
+    },
+    {
+      "viewer": "extended-08-q2",
+      "split": "check",
+      "scenario": "Hoạt động nhẹ ngoài trời",
+      "candidates": 8,
+      "precision_at_5": 0.4,
+      "ndcg_at_5": 1,
+      "order": [
+        "extended-08-c2",
+        "extended-08-c6",
+        "extended-08-c4",
+        "extended-08-c7",
+        "extended-08-c8",
+        "extended-08-c3",
+        "extended-08-c1",
+        "extended-08-c5"
+      ]
+    },
+    {
+      "viewer": "extended-09-q1",
+      "split": "check",
+      "scenario": "Văn hóa địa phương",
+      "candidates": 8,
+      "precision_at_5": 0.4,
+      "ndcg_at_5": 1,
+      "order": [
+        "extended-09-c1",
+        "extended-09-c5",
+        "extended-09-c3",
+        "extended-09-c7",
+        "extended-09-c4",
+        "extended-09-c2",
+        "extended-09-c6",
+        "extended-09-c8"
+      ]
+    },
+    {
+      "viewer": "extended-09-q2",
+      "split": "check",
+      "scenario": "Văn hóa địa phương",
+      "candidates": 8,
+      "precision_at_5": 0.4,
+      "ndcg_at_5": 1,
+      "order": [
+        "extended-09-c6",
+        "extended-09-c2",
+        "extended-09-c4",
+        "extended-09-c8",
+        "extended-09-c3",
+        "extended-09-c7",
+        "extended-09-c1",
+        "extended-09-c5"
+      ]
+    },
+    {
+      "viewer": "extended-10-q1",
+      "split": "check",
+      "scenario": "Nghỉ ngơi cuối tuần",
+      "candidates": 8,
+      "precision_at_5": 0.4,
+      "ndcg_at_5": 0.8732175842103337,
+      "order": [
+        "extended-10-c1",
+        "extended-10-c3",
+        "extended-10-c7",
+        "extended-10-c5",
+        "extended-10-c8",
+        "extended-10-c4",
+        "extended-10-c6",
+        "extended-10-c2"
+      ]
+    },
+    {
+      "viewer": "extended-10-q2",
+      "split": "check",
+      "scenario": "Nghỉ ngơi cuối tuần",
+      "candidates": 8,
+      "precision_at_5": 0.4,
+      "ndcg_at_5": 0.9260446319296772,
+      "order": [
+        "extended-10-c2",
+        "extended-10-c6",
+        "extended-10-c5",
+        "extended-10-c1",
+        "extended-10-c8",
+        "extended-10-c7",
+        "extended-10-c3",
+        "extended-10-c4"
+      ]
+    },
+    {
+      "viewer": "extended-11-q1",
+      "split": "check",
+      "scenario": "Mục tiêu khác nhau",
+      "candidates": 8,
+      "precision_at_5": 0.4,
+      "ndcg_at_5": 0.8884862264047996,
+      "order": [
+        "extended-11-c1",
+        "extended-11-c8",
+        "extended-11-c5",
+        "extended-11-c6",
+        "extended-11-c7",
+        "extended-11-c2",
+        "extended-11-c3",
+        "extended-11-c4"
+      ]
+    },
+    {
+      "viewer": "extended-11-q2",
+      "split": "check",
+      "scenario": "Mục tiêu khác nhau",
+      "candidates": 8,
+      "precision_at_5": 0.4,
+      "ndcg_at_5": 0.9066151038296889,
+      "order": [
+        "extended-11-c6",
+        "extended-11-c2",
+        "extended-11-c8",
+        "extended-11-c7",
+        "extended-11-c5",
+        "extended-11-c1",
+        "extended-11-c4",
+        "extended-11-c3"
+      ]
+    },
+    {
+      "viewer": "extended-12-q1",
+      "split": "check",
+      "scenario": "Bio mơ hồ và tín hiệu gián tiếp",
+      "candidates": 9,
+      "precision_at_5": 0.4,
+      "ndcg_at_5": 0.7595063773744855,
+      "order": [
+        "extended-12-c3",
+        "extended-12-c8",
+        "extended-12-c1",
+        "extended-12-c5",
+        "extended-12-c9",
+        "extended-12-c2",
+        "extended-12-c7",
+        "extended-12-c6",
+        "extended-12-c4"
+      ]
+    },
+    {
+      "viewer": "extended-12-q2",
+      "split": "check",
+      "scenario": "Bio mơ hồ và tín hiệu gián tiếp",
+      "candidates": 9,
+      "precision_at_5": 0.4,
+      "ndcg_at_5": 0.9312254242647038,
+      "order": [
+        "extended-12-c6",
+        "extended-12-c9",
+        "extended-12-c4",
+        "extended-12-c2",
+        "extended-12-c7",
+        "extended-12-c8",
+        "extended-12-c1",
+        "extended-12-c3",
+        "extended-12-c5"
+      ]
+    },
+    {
+      "viewer": "extended-13-q1",
+      "split": "check",
+      "scenario": "Nhiều lựa chọn phù hợp và ứng viên gần giống",
+      "candidates": 10,
+      "precision_at_5": 0.4,
+      "ndcg_at_5": 0.6130840109067678,
+      "order": [
+        "extended-13-c10",
+        "extended-13-c3",
+        "extended-13-c5",
+        "extended-13-c4",
+        "extended-13-c9",
+        "extended-13-c7",
+        "extended-13-c1",
+        "extended-13-c6",
+        "extended-13-c8",
+        "extended-13-c2"
+      ]
+    },
+    {
+      "viewer": "extended-14-q1",
+      "split": "check",
+      "scenario": "Nhiều lựa chọn phù hợp và ứng viên gần giống",
+      "candidates": 10,
+      "precision_at_5": 0.4,
+      "ndcg_at_5": 0.5854902818327058,
+      "order": [
+        "extended-14-c10",
+        "extended-14-c7",
+        "extended-14-c1",
+        "extended-14-c8",
+        "extended-14-c3",
+        "extended-14-c4",
+        "extended-14-c5",
+        "extended-14-c6",
+        "extended-14-c2",
+        "extended-14-c9"
+      ]
+    },
+    {
+      "viewer": "extended-15-q1",
+      "split": "check",
+      "scenario": "Nhiều lựa chọn phù hợp và ứng viên gần giống",
+      "candidates": 10,
+      "precision_at_5": 0.6,
+      "ndcg_at_5": 0.8151510484299677,
+      "order": [
+        "extended-15-c9",
+        "extended-15-c3",
+        "extended-15-c8",
+        "extended-15-c10",
+        "extended-15-c6",
+        "extended-15-c2",
+        "extended-15-c5",
+        "extended-15-c4",
+        "extended-15-c1",
+        "extended-15-c7"
+      ]
+    },
+    {
+      "viewer": "extended-16-q1",
+      "split": "check",
+      "scenario": "Nhiều lựa chọn phù hợp và ứng viên gần giống",
+      "candidates": 10,
+      "precision_at_5": 0.6,
+      "ndcg_at_5": 0.7994765465672333,
+      "order": [
+        "extended-16-c10",
+        "extended-16-c8",
+        "extended-16-c3",
+        "extended-16-c6",
+        "extended-16-c1",
+        "extended-16-c7",
+        "extended-16-c5",
+        "extended-16-c2",
+        "extended-16-c9",
+        "extended-16-c4"
+      ]
+    },
+    {
+      "viewer": "extended-17-q1",
+      "split": "check",
+      "scenario": "Nhiều lựa chọn phù hợp và ứng viên gần giống",
+      "candidates": 10,
+      "precision_at_5": 0.4,
+      "ndcg_at_5": 0.5181822849033655,
+      "order": [
+        "extended-17-c5",
+        "extended-17-c1",
+        "extended-17-c3",
+        "extended-17-c6",
+        "extended-17-c9",
+        "extended-17-c7",
+        "extended-17-c8",
+        "extended-17-c4",
+        "extended-17-c2",
+        "extended-17-c10"
+      ]
+    },
+    {
+      "viewer": "extended-18-q1",
+      "split": "check",
+      "scenario": "Nhiều lựa chọn phù hợp và ứng viên gần giống",
+      "candidates": 10,
+      "precision_at_5": 0.8,
+      "ndcg_at_5": 0.8869465982421278,
+      "order": [
+        "extended-18-c6",
+        "extended-18-c9",
+        "extended-18-c3",
+        "extended-18-c4",
+        "extended-18-c8",
+        "extended-18-c2",
+        "extended-18-c5",
+        "extended-18-c1",
+        "extended-18-c10",
+        "extended-18-c7"
+      ]
+    }
+  ],
+  "model_sha256": "dd476dd0c2514e9b9be83aeb3853fac0763e0bdf4a71645407587d77c48a2d88",
+  "tokenizer_sha256": "0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39"
+}

@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "purpose": "Synthetic business examples for Discover, incoming Likes and swipe decisions. The expected results are manually specified. Order assertions compare only named pairs; ties may appear in either order.",
+  "viewer": { "age": 68, "gender": "MALE", "region": "01", "preferences": { "min_age": 72, "max_age": 74, "preferred_gender": "FEMALE", "distance_filter_enabled": true, "max_distance_km": 60 } },
+  "candidateDefaults": { "age": 73, "gender": "FEMALE", "region": "01", "preferences": { "min_age": 18, "max_age": 100, "preferred_gender": "ANY" } },
+  "discoverCases": [
+    { "id": "compatible", "given": {}, "expect": { "discover": true, "likes": null } },
+    { "id": "compatible-shared-friend", "given": { "sharedFriend": true, "region": "24" }, "expect": { "discover": true, "likes": null } },
+    { "id": "candidate-age-preference", "given": { "sharedFriend": true, "preferences": { "max_age": 40 } }, "expect": { "discover": true, "likes": null } },
+    { "id": "candidate-gender-preference", "given": { "preferences": { "preferred_gender": "FEMALE" } }, "expect": { "discover": true, "likes": null } },
+    { "id": "candidate-radius", "given": { "region": "24", "preferences": { "distance_filter_enabled": true, "max_distance_km": 1 } }, "expect": { "discover": true, "likes": null } },
+    { "id": "legacy-no-preference", "given": { "missingPreference": true }, "expect": { "discover": true, "likes": null } },
+    { "id": "already-passed-viewer", "given": { "reverse": "LEFT" }, "expect": { "discover": false, "likes": null } },
+    { "id": "already-liked-viewer", "given": { "reverse": "RIGHT" }, "expect": { "discover": true, "likes": "RIGHT" } },
+    { "id": "already-super-liked-viewer", "given": { "reverse": "SUPER" }, "expect": { "discover": true, "likes": "SUPER" } },
+    { "id": "incoming-outside-viewer-age", "given": { "age": 75, "reverse": "RIGHT" }, "expect": { "discover": false, "likes": "RIGHT" } },
+    { "id": "viewer-gender-preference", "given": { "gender": "OTHER" }, "expect": { "discover": false, "likes": null } },
+    { "id": "viewer-radius", "given": { "region": "79" }, "expect": { "discover": false, "likes": null } },
+    { "id": "no-region-with-radius", "given": { "region": null }, "expect": { "discover": false, "likes": null } },
+    { "id": "paused-profile", "given": { "paused": true, "reverse": "RIGHT" }, "expect": { "discover": false, "likes": null } },
+    { "id": "inactive-account", "given": { "inactiveAccount": true, "reverse": "RIGHT" }, "expect": { "discover": false, "likes": null } },
+    { "id": "underage-legacy-profile", "given": { "ageAfterOptIn": 17, "reverse": "RIGHT" }, "expect": { "discover": false, "likes": null } },
+    { "id": "blocked-by-viewer", "given": { "block": "viewer", "reverse": "RIGHT" }, "expect": { "discover": false, "likes": null } },
+    { "id": "blocked-by-candidate", "given": { "block": "candidate", "reverse": "SUPER" }, "expect": { "discover": false, "likes": null } },
+    { "id": "viewer-already-decided", "given": { "outgoing": "LEFT" }, "expect": { "discover": false, "likes": null } },
+    { "id": "already-matched", "given": { "previousMatch": "active" }, "expect": { "discover": false, "likes": null } },
+    { "id": "previously-unmatched", "given": { "previousMatch": "inactive" }, "expect": { "discover": false, "likes": null } }
+  ],
+  "rankBefore": [
+    ["compatible-shared-friend", "compatible"],
+    ["compatible", "candidate-age-preference"],
+    ["compatible", "candidate-gender-preference"],
+    ["compatible", "candidate-radius"],
+    ["compatible", "legacy-no-preference"]
+  ],
+  "discoverForbiddenKeys": ["like_direction", "reverse_direction", "reverse_swipe", "reciprocal_fit", "preferred_gender", "preferences", "min_age", "max_age", "max_distance_km", "distance_filter_enabled", "region_code", "lat", "lon", "date_of_birth"],
+  "reasonCases": [
+    { "id": "filter-reason-on-eligible-card", "candidate": "compatible", "surface": "DISCOVER", "expect": ["VIEWER_FILTERS_MET"] },
+    { "id": "shared-connections-support-a-reason", "candidate": "compatible-shared-friend", "surface": "DISCOVER", "expect": ["VIEWER_FILTERS_MET", "SHARED_CONNECTIONS"], "mutualFriends": 1 },
+    { "id": "reverse-pass-supports-no-reason", "candidate": "already-passed-viewer", "surface": "DISCOVER", "expect": [] },
+    { "id": "incoming-right-remains-private-on-discover", "candidate": "already-liked-viewer", "surface": "DISCOVER", "expect": ["VIEWER_FILTERS_MET"] },
+    { "id": "outside-filters-still-has-incoming-like", "candidate": "incoming-outside-viewer-age", "surface": "INCOMING_LIKES", "expect": ["RECEIVED_LIKE"] }
+  ],
+  "legacyViewer": { "id": "no-stored-filters", "expect": { "discover": true, "direction": "RIGHT", "match": false } },
+  "staleCases": [
+    { "id": "candidate-passes-after-render", "change": "reverse-left", "directions": ["LEFT", "RIGHT", "SUPER", "SUPER"], "expect": { "status": 404, "outgoingRows": 0, "matches": 0, "superSpent": 0 } },
+    { "id": "viewer-changes-age-after-render", "change": "viewer-narrows-age", "directions": ["RIGHT", "SUPER"], "expect": { "status": 404, "outgoingRows": 0, "matches": 0, "superSpent": 0 } },
+    { "id": "viewer-changes-gender-after-render", "change": "viewer-changes-gender", "directions": ["LEFT", "SUPER"], "expect": { "status": 404, "outgoingRows": 0, "matches": 0, "superSpent": 0 } },
+    { "id": "candidate-removes-region-after-render", "change": "remove-region", "directions": ["SUPER"], "expect": { "status": 404, "outgoingRows": 0, "matches": 0, "superSpent": 0 } },
+    { "id": "candidate-pauses-after-render", "change": "pause", "directions": ["SUPER"], "expect": { "status": 404, "outgoingRows": 0, "matches": 0, "superSpent": 0 } },
+    { "id": "candidate-blocks-after-render", "change": "block", "directions": ["SUPER"], "expect": { "status": 404, "outgoingRows": 0, "matches": 0, "superSpent": 0 } },
+    { "id": "candidate-now-underage", "change": "underage", "directions": ["SUPER"], "expect": { "status": 404, "outgoingRows": 0, "matches": 0, "superSpent": 0 } }
+  ],
+  "incomingDecisions": [
+    { "id": "like-back-outside-discovery", "reverse": "RIGHT", "outsideGender": true, "direction": "RIGHT", "expect": { "match": true, "outgoingRows": 1 } },
+    { "id": "pass-super-like-outside-discovery", "reverse": "SUPER", "outsideGender": true, "direction": "LEFT", "expect": { "match": false, "outgoingRows": 1 } }
+  ],
+  "viewerCases": [
+    { "id": "paused-viewer", "change": "pause", "expect": { "browseStatus": 403, "swipeStatuses": [403], "outgoingRows": 0 } },
+    { "id": "underage-viewer", "change": "underage", "expect": { "browseStatus": 403, "swipeStatuses": [403], "outgoingRows": 0 } },
+    { "id": "inactive-viewer", "change": "deactivate", "expect": { "browseStatus": 403, "swipeStatuses": [403, 404], "outgoingRows": 0 } }
+  ],
+  "exhaustedQuota": { "id": "already-spent-super-and-peer-passed", "expect": { "remaining": 0, "unavailableStatus": 404, "outgoingRows": 0, "matches": 0 } },
+  "rollback": { "id": "message-write-failure-after-match", "expect": { "outgoingRows": 0, "matches": 0, "superSpent": 0 } },
+  "race": {
+    "id": "opposing-pass-and-super",
+    "orders": ["pass-first", "super-first", "concurrent"],
+    "expect": {
+      "pass-first": { "outgoingSuper": 0, "superHttp": 404 },
+      "super-first": { "outgoingSuper": 1, "superHttp": 200 },
+      "all": { "passRows": 1, "matches": 0, "matchingNotifications": 0 }
+    }
+  }
+}

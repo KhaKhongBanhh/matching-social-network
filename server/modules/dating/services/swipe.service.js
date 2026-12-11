@@ -5,10 +5,16 @@ const { getOrCreateDirectLocked } = require('../../conversation/helpers/directCo
 const { notifyConversation } = require('../../conversation/helpers/conversationEvents');
 const { isBlockedEither, withUserPair } = require('../../friend/helpers/friend.helper');
 const NotificationService = require('../../notification/services/notification.service');
+const { positiveDirections } = require('../../../config/matchingPolicy');
+const { discoveryFilters, eligibleUser } = require('../helpers/discoveryEligibility');
 const { MATCH_USER_ATTRIBUTES, requireActiveProfile, orderedPair } = require('../helpers/dating.helper');
 const { getSuperLikeQuota } = require('../helpers/superLikeQuota');
+const { captureSwipe } = require('./behavioralTracking.service');
+const { recordMatch } = require('../../ai_data/services/matchingOutcome.service');
 
-const { DatingMatch, SwipeInteraction, Conversation, Message, User } = models;
+const { DatingMatch, DatingProfile, DatingPreference, SwipeInteraction, Conversation, Message, User } = models;
+
+const unavailable = () => ApiError.notFound('Hồ sơ Hẹn hò không khả dụng.');
 
 function findMatch(userId, targetId, transaction) {
   return DatingMatch.findOne({
@@ -23,16 +29,29 @@ function findMatch(userId, targetId, transaction) {
 function withDatingPair(userId, targetId, work) {
   if (userId === targetId) throw ApiError.badRequest('Bạn không thể thích hoặc bỏ qua chính mình.');
   return withUserPair(userId, targetId, async transaction => {
-    await requireActiveProfile(userId, { transaction });
-    if (await isBlockedEither(userId, targetId, { transaction })) throw ApiError.notFound('Hồ sơ Hẹn hò không khả dụng.');
+    const viewer = await requireActiveProfile(userId, { transaction });
+    if (await isBlockedEither(userId, targetId, { transaction })) throw unavailable();
     try {
       await requireActiveProfile(targetId, { transaction });
     } catch (error) {
-      if ([403, 404].includes(error.statusCode)) throw ApiError.notFound('Hồ sơ Hẹn hò không khả dụng.');
+      if ([403, 404].includes(error.statusCode)) throw unavailable();
       throw error;
     }
-    return work(transaction);
+    return work(transaction, viewer);
   }, true);
+}
+
+async function stillFitsDiscover(viewer, targetId, transaction) {
+  const preference = await DatingPreference.findOne({
+    where: { dating_profile_id: viewer.dating_profile_id }, transaction,
+  });
+  const { userWhere, profileWhere } = discoveryFilters({ preference, region_code: viewer.region_code });
+  return DatingProfile.findOne({
+    attributes: ['dating_profile_id'],
+    where: { user_id: targetId, is_active: true, ...profileWhere },
+    include: [eligibleUser('user', [], userWhere)],
+    transaction,
+  });
 }
 
 async function outcome(userId, targetId, direction, transaction, match, conversationId) {
@@ -61,8 +80,8 @@ class SwipeService {
     });
   }
 
-  static async swipe(userId, targetId, direction) {
-    const result = await withDatingPair(userId, targetId, async transaction => {
+  static async swipe(userId, targetId, direction, attribution) {
+    const result = await withDatingPair(userId, targetId, async (transaction, viewer) => {
       const where = { swiper_id: userId, swiped_id: targetId };
       const existing = await SwipeInteraction.findOne({ where, transaction });
       const previousMatch = await findMatch(userId, targetId, transaction);
@@ -70,7 +89,18 @@ class SwipeService {
         if (existing.direction !== direction) throw ApiError.conflict('Bạn đã chọn thao tác khác cho hồ sơ này.');
         return { data: await outcome(userId, targetId, direction, transaction, previousMatch) };
       }
-      if (previousMatch && !previousMatch.is_active) throw ApiError.notFound('Hồ sơ Hẹn hò không khả dụng.');
+      if (previousMatch) throw unavailable();
+
+      const reciprocal = await SwipeInteraction.findOne({
+        where: { swiper_id: targetId, swiped_id: userId },
+        attributes: ['direction'],
+        transaction,
+      });
+      if (reciprocal?.direction === 'LEFT') throw unavailable();
+      const incomingLike = positiveDirections.includes(reciprocal?.direction);
+      // Likes is a separate surface. A positive incoming swipe can be answered
+      // even if the sender is outside the viewer's current Discover filters.
+      if (!incomingLike && !await stillFitsDiscover(viewer, targetId, transaction)) throw unavailable();
 
       const swipe = { ...where, direction };
       if (direction === 'SUPER') {
@@ -84,19 +114,17 @@ class SwipeService {
           });
         }
       }
-      await SwipeInteraction.create(swipe, { transaction });
+      const committed = await SwipeInteraction.create(swipe, { transaction });
+      await captureSwipe(userId, targetId, committed, attribution, transaction);
       if (direction === 'LEFT') return { data: { direction, is_match: false } };
 
-      if (previousMatch) return { data: await outcome(userId, targetId, direction, transaction, previousMatch) };
-      const reciprocal = await SwipeInteraction.findOne({
-        where: { swiper_id: targetId, swiped_id: userId, direction: { [Op.in]: ['RIGHT', 'SUPER'] } },
-        transaction,
-      });
-      if (!reciprocal) return { data: { direction, is_match: false } };
+      if (!incomingLike) return { data: { direction, is_match: false } };
 
       const [id1, id2] = orderedPair(userId, targetId);
       const match = await DatingMatch.create({ user_id_1: id1, user_id_2: id2 }, { transaction });
-      const { conversationId } = await getOrCreateDirectLocked(userId, targetId, transaction, { datingMatchId: match.match_id });
+      const direct = await getOrCreateDirectLocked(userId, targetId, transaction, { datingMatchId: match.match_id });
+      const { conversationId } = direct;
+      await recordMatch(userId, targetId, match, direct, transaction);
       await Message.create({
         conversation_id: conversationId, sender_id: userId, type: 'SYSTEM',
         content: 'Hai bạn đã tương hợp! Hãy bắt đầu trò chuyện nào 💕',

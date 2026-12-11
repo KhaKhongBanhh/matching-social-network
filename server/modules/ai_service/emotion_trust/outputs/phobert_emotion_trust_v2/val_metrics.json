@@ -1,0 +1,11 @@
+{
+  "val_loss": 1.3090754747390747,
+  "val_accuracy": 0.6005830903790087,
+  "val_precision_macro": 0.5486122421745626,
+  "val_recall_macro": 0.5548000899618143,
+  "val_f1_macro": 0.5491632366124567,
+  "val_runtime": 17.7118,
+  "val_samples_per_second": 38.731,
+  "val_steps_per_second": 2.428,
+  "epoch": 5.0
+}

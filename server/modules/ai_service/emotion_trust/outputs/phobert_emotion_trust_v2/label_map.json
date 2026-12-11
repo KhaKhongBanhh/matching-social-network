@@ -1,0 +1,20 @@
+{
+  "label2id": {
+    "Other": 0,
+    "Enjoyment": 1,
+    "Sadness": 2,
+    "Anger": 3,
+    "Fear": 4,
+    "Surprise": 5,
+    "Disgust": 6
+  },
+  "id2label": {
+    "0": "Other",
+    "1": "Enjoyment",
+    "2": "Sadness",
+    "3": "Anger",
+    "4": "Fear",
+    "5": "Surprise",
+    "6": "Disgust"
+  }
+}

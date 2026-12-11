@@ -1,0 +1,100 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:gan:matching:v3:outcomes",
+  "title": "Matching outcomes ledger record",
+  "description": "Server-only metadata from committed operations. Both people must grant evaluation_training. occurrence_id identifies the business operation and event_id binds it to the authorization epochs.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "event_id", "occurrence_id", "event_type", "actor_id", "subject_id", "pair_id", "occurred_at", "received_at", "available_at", "expires_at", "consent_scope", "consent_epoch", "subject_consent_epoch", "event_data"],
+  "properties": {
+    "schema_version": { "const": 3 },
+    "event_id": { "$ref": "#/definitions/uuid" },
+    "occurrence_id": { "$ref": "#/definitions/uuid" },
+    "event_type": { "enum": ["match_created", "human_message_sent", "human_message_recalled", "unmatched", "blocked"] },
+    "actor_id": { "$ref": "#/definitions/id" },
+    "subject_id": { "$ref": "#/definitions/id" },
+    "pair_id": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "occurred_at": { "$ref": "#/definitions/time" },
+    "received_at": { "$ref": "#/definitions/time" },
+    "available_at": { "$ref": "#/definitions/time" },
+    "expires_at": { "$ref": "#/definitions/time" },
+    "consent_scope": { "const": "evaluation_training" },
+    "consent_epoch": { "$ref": "#/definitions/epoch" },
+    "subject_consent_epoch": { "$ref": "#/definitions/epoch" },
+    "event_data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["payload"],
+      "properties": { "payload": { "type": "object" } }
+    }
+  },
+  "oneOf": [
+    { "properties": {
+      "event_type": { "const": "match_created" },
+      "event_data": { "properties": { "payload": { "$ref": "#/definitions/match" } } }
+    } },
+    { "properties": {
+      "event_type": { "const": "human_message_sent" },
+      "event_data": { "properties": { "payload": {
+        "allOf": [{ "$ref": "#/definitions/message" }, { "properties": { "revision": { "const": 1 } } }]
+      } } }
+    } },
+    { "properties": {
+      "event_type": { "const": "human_message_recalled" },
+      "event_data": { "properties": { "payload": {
+        "allOf": [{ "$ref": "#/definitions/message" }, { "properties": { "revision": { "const": 2 } } }]
+      } } }
+    } },
+    { "properties": {
+      "event_type": { "const": "unmatched" },
+      "event_data": { "properties": { "payload": {
+        "type": "object", "additionalProperties": false, "required": ["revision", "match_id"],
+        "properties": { "revision": { "const": 1 }, "match_id": { "$ref": "#/definitions/id" } }
+      } } }
+    } },
+    { "properties": {
+      "event_type": { "const": "blocked" },
+      "event_data": { "properties": { "payload": {
+        "type": "object", "additionalProperties": false, "required": ["revision", "block_id"],
+        "properties": { "revision": { "const": 1 }, "block_id": { "$ref": "#/definitions/id" }, "match_id": { "$ref": "#/definitions/id" } }
+      } } }
+    } }
+  ],
+  "definitions": {
+    "uuid": { "type": "string", "format": "uuid" },
+    "id": { "type": "string", "minLength": 1, "maxLength": 50 },
+    "time": { "type": "string", "format": "date-time" },
+    "epoch": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
+    "match": {
+      "type": "object", "additionalProperties": false,
+      "required": ["match_id", "conversation_id", "conversation_origin", "revision"],
+      "dependencies": {
+        "matching_source": ["policy_version", "presentation_id", "introduction_at"],
+        "policy_version": ["matching_source", "presentation_id", "introduction_at"],
+        "presentation_id": ["matching_source", "policy_version", "introduction_at"],
+        "introduction_at": ["matching_source", "policy_version", "presentation_id"]
+      },
+      "properties": {
+        "match_id": { "$ref": "#/definitions/id" },
+        "conversation_id": { "$ref": "#/definitions/id" },
+        "conversation_origin": { "enum": ["new", "reused"] },
+        "matching_source": { "enum": ["DISCOVER", "INCOMING_LIKES_GRID", "INCOMING_LIKES_DETAIL"] },
+        "policy_version": { "enum": ["matching-v1", "matching-v2", "matching-v3", "incoming-v1"] },
+        "presentation_id": { "$ref": "#/definitions/uuid" },
+        "introduction_at": { "$ref": "#/definitions/time" },
+        "revision": { "const": 1 }
+      }
+    },
+    "message": {
+      "type": "object", "additionalProperties": false,
+      "required": ["match_id", "conversation_id", "message_id", "message_type", "revision"],
+      "properties": {
+        "match_id": { "$ref": "#/definitions/id" },
+        "conversation_id": { "$ref": "#/definitions/id" },
+        "message_id": { "$ref": "#/definitions/id" },
+        "message_type": { "enum": ["TEXT", "IMAGE", "VIDEO", "FILE", "AUDIO"] },
+        "revision": { "enum": [1, 2] }
+      }
+    }
+  }
+}

@@ -405,6 +405,7 @@ class FriendService {
         { where: { status: 'PENDING', ...requestPairWhere(userId, blockedId) }, transaction },
       );
 
+      await require('../../ai_data/services/matchingOutcome.service').recordBlock(userId, blockedId, created, transaction);
       return created;
     });
 

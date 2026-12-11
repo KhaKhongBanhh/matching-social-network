@@ -12,7 +12,9 @@ async function quotaMeta(data, userId) {
  */
 const swipe = asyncHandler(async (req, res) => {
   const { swiped_id: swipedId, direction } = req.body;
-  const data = await SwipeService.swipe(req.user.userId, swipedId, direction);
+  const data = await SwipeService.swipe(req.user.userId, swipedId, direction, {
+    presentation_id: req.body.presentation_id, surface: req.body.surface,
+  });
   return ApiResponse.success(res, 200, data.is_match ? 'Đã match!' : 'Đã ghi nhận.', data, await quotaMeta(data, req.user.userId));
 });
 

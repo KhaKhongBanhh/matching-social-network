@@ -2,6 +2,7 @@ import { ApiError } from '../../services/apiClient.js'
 import { buildPostForm } from './postValidation.js'
 import { buildPostEditForm } from './postEditValidation.js'
 import { isReactionType, validReactionState } from './reactions.js'
+import { notifyMatchingInterestChange } from '../settings/matchingInterestChanges.js'
 
 function postFrom(payload) {
   if (typeof payload?.data?.post_id !== 'string') {
@@ -29,11 +30,13 @@ export function createPostService(api) {
     async updatePost(id, draft, { signal } = {}) {
       const result = postFrom(await api.request(`/v1/posts/${encodeURIComponent(id)}`, { auth: true, method: 'PUT', body: buildPostEditForm(draft), signal }))
       if (result.post_id !== id) throw new ApiError('Chưa xác nhận được bài viết đã sửa.', { code: 'INVALID_RESPONSE' })
+      notifyMatchingInterestChange()
       return result
     },
     async deletePost(id, { signal } = {}) {
       const payload = await api.request(`/v1/posts/${encodeURIComponent(id)}`, { auth: true, method: 'DELETE', signal })
       if (payload?.data?.post_id !== id) throw new ApiError('Chưa xác nhận được kết quả xóa bài.', { code: 'INVALID_RESPONSE' })
+      notifyMatchingInterestChange()
       return payload.data
     },
     async getFeed({ cursor = null, limit = 10, signal } = {}) {
@@ -46,7 +49,9 @@ export function createPostService(api) {
       return { posts: payload.data, hasNext: payload.meta.has_next, cursor: payload.meta.next_cursor || null }
     },
     async createPost(draft, { signal } = {}) {
-      return postFrom(await api.request('/v1/posts', { auth: true, method: 'POST', body: buildPostForm(draft), signal }))
+      const post = postFrom(await api.request('/v1/posts', { auth: true, method: 'POST', body: buildPostForm(draft), signal }))
+      notifyMatchingInterestChange()
+      return post
     },
     async getPost(id, { signal } = {}) {
       const post = postFrom(await api.request(`/v1/posts/${encodeURIComponent(id)}`, { auth: true, signal }))

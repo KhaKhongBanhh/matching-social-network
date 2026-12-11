@@ -1,0 +1,32 @@
+{
+  "max_len": 256,
+  "labels": [
+    "Other",
+    "Enjoyment",
+    "Sadness",
+    "Anger",
+    "Fear",
+    "Surprise",
+    "Disgust"
+  ],
+  "label2id": {
+    "Other": 0,
+    "Enjoyment": 1,
+    "Sadness": 2,
+    "Anger": 3,
+    "Fear": 4,
+    "Surprise": 5,
+    "Disgust": 6
+  },
+  "id2label": {
+    "0": "Other",
+    "1": "Enjoyment",
+    "2": "Sadness",
+    "3": "Anger",
+    "4": "Fear",
+    "5": "Surprise",
+    "6": "Disgust"
+  },
+  "output_dir": "outputs/phobert_emotion_trust_v2",
+  "final_model_dir": "outputs/phobert_emotion_trust_v2/final_model"
+}

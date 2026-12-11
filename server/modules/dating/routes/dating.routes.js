@@ -23,6 +23,7 @@ router.use((_req, res, next) => {
 // ----- Dating profile -----
 router.get('/profile', datingProfileController.getMyProfile);
 router.get('/regions', datingProfileController.getRegions);
+router.get('/catalog', datingProfileController.getCatalog);
 router.put(
   '/profile',
   upload.array('media', 6),
@@ -42,6 +43,7 @@ router.put('/preferences', preferencesValidator, validate, datingProfileControll
 // ----- Suggestions / Swipe -----
 router.get('/suggestions', suggestionsValidator, validate, matchController.getSuggestions);
 router.get('/likes', paginationValidator, validate, matchController.getIncomingLikes);
+router.post('/events', matchController.recordObservation);
 router.post('/swipe', swipeValidator, validate, swipeController.swipe);
 router.get('/swipe/:userId', swipeController.status);
 

@@ -1,4 +1,6 @@
 const { body, query } = require('express-validator');
+const { positiveDirections, suggestions } = require('../../../config/matchingPolicy');
+const { BATCH_TOKEN_PATTERN } = require('../helpers/matchingBatch');
 
 const optionalBoolean = (field, label) => body(field)
   .optional()
@@ -14,6 +16,11 @@ const upsertProfileValidator = [
     .trim()
     .isLength({ max: 1000 }).withMessage('bio tối đa 1000 ký tự'),
   optionalBoolean('is_active', 'is_active'),
+  body('bio_gemini_consent').optional()
+    .custom(value => [true, false, 'true', 'false'].includes(value))
+    .withMessage('Lựa chọn gửi giới thiệu cho Gemini phải là true hoặc false.')
+    .bail()
+    .customSanitizer(value => value === true || value === 'true'),
 ];
 
 const preferencesValidator = [
@@ -52,11 +59,13 @@ const swipeValidator = [
   body('direction')
     .exists({ values: 'falsy' }).withMessage('direction là bắt buộc')
     .bail()
-    .isIn(['LEFT', 'RIGHT', 'SUPER']).withMessage('direction phải là LEFT, RIGHT hoặc SUPER'),
+    .isIn(['LEFT', ...positiveDirections]).withMessage('direction phải là LEFT, RIGHT hoặc SUPER'),
 ];
 
 const suggestionsValidator = [
-  query('limit').optional().isInt({ min: 1, max: 30 }).withMessage('limit phải từ 1-30'),
+  query('limit').optional().isInt({ min: 1, max: suggestions.maxLimit }).withMessage(`limit phải từ 1-${suggestions.maxLimit}`),
+  query('batch').optional().custom(value => typeof value === 'string' && BATCH_TOKEN_PATTERN.test(value))
+    .withMessage('Lô gợi ý không hợp lệ'),
 ];
 
 const paginationValidator = [

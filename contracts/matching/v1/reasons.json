@@ -1,0 +1,32 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:gan:matching:v1:reasons",
+  "title": "Public Dating card reason v1",
+  "description": "One structured reason for a card the viewer is currently allowed to see. Render localized copy from the code. An unavailable card has no reason. Recheck visibility before display.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "code", "surface"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "code": { "enum": ["VIEWER_FILTERS_MET", "SHARED_CONNECTIONS", "RECEIVED_LIKE"] },
+    "surface": { "enum": ["DISCOVER", "INCOMING_LIKES"] },
+    "mutual_friends_count": { "type": "integer", "minimum": 1 }
+  },
+  "oneOf": [
+    {
+      "description": "Only the viewer's applied filters, after checking the current card.",
+      "properties": { "code": { "const": "VIEWER_FILTERS_MET" }, "surface": { "const": "DISCOVER" } },
+      "not": { "required": ["mutual_friends_count"] }
+    },
+    {
+      "description": "The count must already be authorized for this viewer's card.",
+      "properties": { "code": { "const": "SHARED_CONNECTIONS" }, "surface": { "const": "DISCOVER" } },
+      "required": ["mutual_friends_count"]
+    },
+    {
+      "description": "The incoming Likes surface already discloses the peer's positive action.",
+      "properties": { "code": { "const": "RECEIVED_LIKE" }, "surface": { "const": "INCOMING_LIKES" } },
+      "not": { "required": ["mutual_friends_count"] }
+    }
+  ]
+}

@@ -1,0 +1,493 @@
+{
+  "version": 1,
+  "fixtures_sha256": "5cd55930a32070954bb49f53c26825a2dafbe392ff15dcc93cc14daee81cdab4",
+  "rubric": "Hồ sơ phù hợp khi có ít nhất một sở thích chung trong danh mục, thể hiện qua thẻ khai báo hoặc mô tả tích cực trong bio. Chấp nhận từ đồng nghĩa và ý muốn học hay tham gia. Không suy từ phủ định, hành vi của người khác hoặc chỉ cùng lịch, địa điểm. Mục tiêu và lịch riêng không làm mất sở thích chung trong phép đo này. Cặp ngoài các danh sách dương được chấm 0. Nhãn do trợ lý biên soạn trên dữ liệu mô phỏng, chưa được người dùng rà độc lập.",
+  "shared_by_query": {
+    "extended-01-q1": {
+      "running": [
+        "cau-long-06",
+        "cau-long-14",
+        "extended-01-c1",
+        "extended-01-c3",
+        "extended-01-c6",
+        "extended-01-c8",
+        "phuc-hoi-vai-03",
+        "phuc-hoi-vai-18",
+        "sang-khong-noi-07",
+        "sang-khong-noi-18",
+        "xe-buyt-do-an-09",
+        "xe-song-03"
+      ]
+    },
+    "extended-01-q2": {
+      "yoga": [
+        "extended-01-c2",
+        "extended-01-c5",
+        "extended-01-c9",
+        "phuc-hoi-vai-02",
+        "phuc-hoi-vai-04",
+        "phuc-hoi-vai-07",
+        "phuc-hoi-vai-08",
+        "phuc-hoi-vai-10",
+        "phuc-hoi-vai-14",
+        "phuc-hoi-vai-15",
+        "phuc-hoi-vai-17",
+        "phuc-hoi-vai-19",
+        "phuc-hoi-vai-21"
+      ]
+    },
+    "extended-02-q1": {
+      "reading": [
+        "extended-02-c1",
+        "extended-02-c3",
+        "extended-02-c5",
+        "extended-02-c7",
+        "extended-11-c6",
+        "pool-3-c09",
+        "pool-3-c10",
+        "tinh-nguyen-sach-06",
+        "tinh-nguyen-sach-13",
+        "viet-ket-truyen-01",
+        "viet-ket-truyen-05",
+        "viet-ket-truyen-14",
+        "viet-ket-truyen-17",
+        "viet-ket-truyen-21"
+      ]
+    },
+    "extended-02-q2": {
+      "crafts": [
+        "det-vai-03",
+        "det-vai-08",
+        "extended-02-c2",
+        "extended-02-c4",
+        "extended-02-c6",
+        "pool-4-c06",
+        "pool-4-c07",
+        "viet-ket-truyen-07",
+        "viet-ket-truyen-14",
+        "viet-ket-truyen-15"
+      ]
+    },
+    "extended-03-q1": {
+      "cooking": [
+        "extended-03-c1",
+        "extended-03-c3",
+        "extended-03-c6",
+        "extended-15-c10",
+        "extended-15-c4",
+        "extended-15-c6",
+        "extended-15-c8",
+        "mon-chay-07",
+        "mon-chay-14",
+        "pool-6-c10",
+        "pool-6-c12",
+        "sang-khong-noi-10"
+      ],
+      "vietnamese_food": [
+        "extended-03-c1",
+        "extended-03-c3",
+        "extended-15-c2",
+        "pool-6-c12"
+      ],
+      "food_exploration": [
+        "extended-03-c7",
+        "mon-chay-14"
+      ]
+    },
+    "extended-03-q2": {
+      "baking": [
+        "extended-03-c2",
+        "extended-03-c5",
+        "extended-03-c6",
+        "extended-15-c9",
+        "mon-chay-05",
+        "pool-2-c03",
+        "pool-2-c10",
+        "pool-2-c11",
+        "sang-khong-noi-22",
+        "xe-buyt-do-an-11"
+      ]
+    },
+    "extended-04-q1": {
+      "language_learning": [
+        "extended-04-c1",
+        "extended-04-c5",
+        "extended-04-c7",
+        "extended-14-c1",
+        "extended-14-c7",
+        "extended-14-c8",
+        "tieng-han-01",
+        "tieng-han-02",
+        "tieng-han-09",
+        "tieng-han-10",
+        "tieng-han-12",
+        "tieng-han-14",
+        "tieng-han-22"
+      ]
+    },
+    "extended-04-q2": {
+      "coding": [
+        "extended-04-c2",
+        "extended-04-c4",
+        "extended-04-c6"
+      ]
+    },
+    "extended-05-q1": {
+      "walking": [
+        "extended-01-c4",
+        "extended-05-c1",
+        "extended-05-c6",
+        "extended-05-c7",
+        "extended-16-c6",
+        "xe-buyt-do-an-02",
+        "xe-buyt-do-an-04"
+      ],
+      "travel": [
+        "extended-05-c1",
+        "extended-05-c3",
+        "extended-05-c5",
+        "extended-05-c6",
+        "extended-09-c5",
+        "extended-10-c8",
+        "extended-16-c6",
+        "pool-2-c09",
+        "xe-buyt-do-an-01",
+        "xe-buyt-do-an-06"
+      ]
+    },
+    "extended-05-q2": {
+      "walking": [
+        "extended-05-c1",
+        "extended-05-c6",
+        "extended-05-c7",
+        "extended-16-c10",
+        "extended-16-c8",
+        "pool-3-c02",
+        "xe-buyt-do-an-04",
+        "xe-buyt-do-an-10"
+      ],
+      "photography": [
+        "extended-05-c2",
+        "extended-05-c4",
+        "extended-05-c6",
+        "extended-16-c10",
+        "extended-16-c8",
+        "pool-3-c02",
+        "thien-van-01",
+        "thien-van-13",
+        "xe-buyt-do-an-10"
+      ]
+    },
+    "extended-06-q1": {
+      "board_games": [
+        "extended-06-c1",
+        "extended-06-c5",
+        "extended-06-c7",
+        "extended-17-c1",
+        "extended-17-c5",
+        "extended-17-c6",
+        "pool-5-c01",
+        "pool-5-c02",
+        "pool-5-c05"
+      ]
+    },
+    "extended-06-q2": {
+      "video_games": [
+        "extended-06-c2",
+        "extended-06-c4",
+        "extended-06-c6",
+        "extended-06-c8",
+        "extended-17-c10",
+        "pool-5-c11",
+        "pool-5-c12",
+        "tieng-han-20"
+      ]
+    },
+    "extended-07-q1": {
+      "pets": [
+        "chu-cong-vien-13",
+        "extended-07-c1",
+        "extended-07-c3",
+        "extended-07-c7"
+      ]
+    },
+    "extended-07-q2": {
+      "volunteering": [
+        "extended-07-c2",
+        "extended-07-c4",
+        "extended-07-c5",
+        "pool-6-c04",
+        "tinh-nguyen-sach-01",
+        "tinh-nguyen-sach-04",
+        "tinh-nguyen-sach-05",
+        "tinh-nguyen-sach-07",
+        "tinh-nguyen-sach-11"
+      ]
+    },
+    "extended-08-q1": {
+      "gardening": [
+        "extended-08-c1",
+        "extended-08-c3",
+        "extended-08-c5",
+        "extended-15-c5",
+        "mon-chay-01",
+        "mon-chay-02",
+        "mon-chay-04",
+        "mon-chay-10",
+        "mon-chay-16",
+        "mon-chay-17",
+        "mon-chay-21",
+        "pool-1-c01",
+        "pool-1-c12"
+      ]
+    },
+    "extended-08-q2": {
+      "cycling": [
+        "extended-01-c6",
+        "extended-08-c2",
+        "extended-08-c4",
+        "extended-08-c6",
+        "extended-18-c3",
+        "extended-18-c4",
+        "extended-18-c8",
+        "extended-18-c9",
+        "pool-4-c05",
+        "pool-4-c06",
+        "pool-4-c10"
+      ]
+    },
+    "extended-09-q1": {
+      "museums": [
+        "extended-05-c5",
+        "extended-09-c1",
+        "extended-09-c5",
+        "extended-16-c4",
+        "pool-3-c06",
+        "thien-van-13"
+      ]
+    },
+    "extended-09-q2": {
+      "music": [
+        "extended-09-c2",
+        "extended-09-c4",
+        "extended-09-c6",
+        "extended-12-c2",
+        "sang-khong-noi-20",
+        "sang-khong-noi-22",
+        "tieng-han-16",
+        "tieng-han-22"
+      ]
+    },
+    "extended-10-q1": {
+      "swimming": [
+        "extended-01-c4",
+        "extended-10-c1",
+        "extended-10-c7"
+      ],
+      "reading": [
+        "extended-10-c3",
+        "extended-10-c5",
+        "sang-khong-noi-06"
+      ],
+      "beaches": [
+        "extended-10-c1",
+        "extended-10-c3",
+        "extended-10-c5",
+        "thien-van-04"
+      ]
+    },
+    "extended-10-q2": {
+      "camping": [
+        "extended-10-c2",
+        "extended-10-c6",
+        "thien-van-12",
+        "thien-van-14"
+      ]
+    },
+    "extended-11-q1": {
+      "badminton": [
+        "extended-11-c1",
+        "extended-11-c3",
+        "extended-11-c5",
+        "extended-11-c8",
+        "extended-13-c1",
+        "extended-13-c10",
+        "extended-13-c3",
+        "extended-13-c5",
+        "extended-13-c7",
+        "pool-2-c08"
+      ]
+    },
+    "extended-11-q2": {
+      "coffee": [
+        "extended-09-c6",
+        "extended-11-c2",
+        "extended-11-c4",
+        "extended-11-c6",
+        "pool-2-c02",
+        "pool-2-c04",
+        "pool-3-c05",
+        "pool-5-c09",
+        "sang-khong-noi-05",
+        "sang-khong-noi-13",
+        "sang-khong-noi-16",
+        "tinh-nguyen-sach-09"
+      ]
+    },
+    "extended-12-q1": {
+      "astronomy": [
+        "extended-12-c1",
+        "extended-12-c3",
+        "extended-12-c5",
+        "extended-12-c8",
+        "thien-van-02",
+        "thien-van-03",
+        "thien-van-06",
+        "thien-van-09",
+        "thien-van-10",
+        "thien-van-12"
+      ]
+    },
+    "extended-12-q2": {
+      "dancing": [
+        "extended-12-c2",
+        "extended-12-c4",
+        "extended-12-c6",
+        "extended-12-c9"
+      ]
+    },
+    "extended-13-q1": {
+      "badminton": [
+        "cau-long-01",
+        "cau-long-05",
+        "cau-long-09",
+        "extended-11-c1",
+        "extended-11-c3",
+        "extended-13-c1",
+        "extended-13-c10",
+        "extended-13-c2",
+        "extended-13-c3",
+        "extended-13-c4",
+        "extended-13-c5",
+        "extended-13-c6",
+        "extended-13-c7",
+        "extended-13-c8"
+      ]
+    },
+    "extended-14-q1": {
+      "language_learning": [
+        "extended-04-c1",
+        "extended-14-c1",
+        "extended-14-c10",
+        "extended-14-c2",
+        "extended-14-c3",
+        "extended-14-c4",
+        "extended-14-c5",
+        "extended-14-c6",
+        "extended-14-c7",
+        "extended-14-c8",
+        "pool-5-c04",
+        "tieng-han-02",
+        "tieng-han-03",
+        "tieng-han-05"
+      ]
+    },
+    "extended-15-q1": {
+      "cooking": [
+        "extended-03-c3",
+        "extended-03-c6",
+        "extended-15-c1",
+        "extended-15-c10",
+        "extended-15-c3",
+        "extended-15-c4",
+        "extended-15-c5",
+        "extended-15-c6",
+        "extended-15-c8",
+        "extended-15-c9",
+        "mon-chay-02",
+        "mon-chay-14",
+        "mon-chay-15",
+        "mon-chay-21",
+        "pool-1-c01",
+        "pool-6-c09",
+        "sang-khong-noi-10"
+      ]
+    },
+    "extended-16-q1": {
+      "photography": [
+        "chu-cong-vien-03",
+        "extended-05-c6",
+        "extended-16-c1",
+        "extended-16-c10",
+        "extended-16-c2",
+        "extended-16-c3",
+        "extended-16-c4",
+        "extended-16-c5",
+        "extended-16-c6",
+        "extended-16-c8",
+        "extended-16-c9",
+        "pool-3-c02",
+        "pool-3-c06",
+        "pool-3-c11",
+        "thien-van-01",
+        "thien-van-13",
+        "xe-buyt-do-an-10"
+      ],
+      "walking": [
+        "extended-05-c6",
+        "extended-05-c7",
+        "extended-16-c10",
+        "extended-16-c2",
+        "extended-16-c4",
+        "extended-16-c6",
+        "extended-16-c7",
+        "extended-16-c8",
+        "pool-3-c02",
+        "pool-3-c11",
+        "xe-buyt-do-an-04",
+        "xe-buyt-do-an-10"
+      ]
+    },
+    "extended-17-q1": {
+      "board_games": [
+        "extended-06-c1",
+        "extended-06-c5",
+        "extended-06-c7",
+        "extended-17-c1",
+        "extended-17-c2",
+        "extended-17-c3",
+        "extended-17-c4",
+        "extended-17-c5",
+        "extended-17-c6",
+        "extended-17-c7",
+        "extended-17-c8",
+        "extended-17-c9",
+        "pool-5-c01",
+        "pool-5-c05",
+        "pool-5-c06",
+        "pool-5-c10"
+      ]
+    },
+    "extended-18-q1": {
+      "cycling": [
+        "extended-01-c6",
+        "extended-08-c2",
+        "extended-18-c1",
+        "extended-18-c10",
+        "extended-18-c2",
+        "extended-18-c3",
+        "extended-18-c4",
+        "extended-18-c5",
+        "extended-18-c6",
+        "extended-18-c8",
+        "extended-18-c9",
+        "pool-4-c09",
+        "pool-4-c12",
+        "xe-song-01",
+        "xe-song-11",
+        "xe-song-15",
+        "xe-song-17"
+      ]
+    }
+  }
+}

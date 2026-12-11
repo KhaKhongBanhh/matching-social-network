@@ -1,0 +1,117 @@
+{
+  "version": 1,
+  "queries": [
+    {
+      "id": "combined-01",
+      "viewer": { "name": "Mai", "bio": "Cuối tuần mình thích đi bộ leo núi, đọc tiểu thuyết và tự pha cà phê.", "interest_tags": ["trekking", "coffee"] },
+      "candidates": [
+        { "id": "phong", "name": "Phong", "bio": "Tối hay đọc truyện trinh thám, sáng tự pha cà phê bằng phin.", "interest_tags": ["coffee"] },
+        { "id": "diep", "name": "Diệp", "bio": "Mê trà hoa và thích dành cuối tuần để trồng rau.", "interest_tags": ["tea", "gardening"] },
+        { "id": "lam", "name": "Lam", "bio": "Hai tuần một lần mình đi trekking theo đường mòn lên đỉnh núi.", "interest_tags": [] },
+        { "id": "ngan", "name": "Ngân", "bio": "Mình không uống cà phê. Tối rảnh thường cầm tiểu thuyết lên đọc.", "interest_tags": [] },
+        { "id": "quoc", "name": "Quốc", "bio": "Mình thích chạy bộ quanh công viên và chơi cầu lông.", "interest_tags": ["running", "badminton"] },
+        { "id": "hao", "name": "Hảo", "bio": "Sáng hay ghé quán uống cà phê, chiều thích nấu ăn cùng bạn.", "interest_tags": ["cooking"] },
+        { "id": "vinh", "name": "Vinh", "bio": "Nghỉ lễ mình hay đi bộ lên núi. Buổi tối mình đọc truyện giả tưởng.", "interest_tags": ["reading"] },
+        { "id": "dao", "name": "Đào", "bio": "Mình thích xem phim và nghe nhạc. Hồi đi học từng leo núi một lần nhưng giờ không thích.", "interest_tags": ["movies", "music"] }
+      ]
+    },
+    {
+      "id": "combined-02",
+      "viewer": { "name": "Khôi", "bio": "Mình thích chạy bộ, nghe podcast và chơi cầu lông.", "interest_tags": ["running", "badminton"] },
+      "candidates": [
+        { "id": "nga", "name": "Nga", "bio": "Trên đường đi làm mình nghe podcast khoa học. Tối thích ra sân đánh cầu lông.", "interest_tags": ["badminton"] },
+        { "id": "son", "name": "Sơn", "bio": "Mình thích đi bộ thong thả và nghe nhạc khi về nhà.", "interest_tags": ["walking", "music"] },
+        { "id": "yen", "name": "Yến", "bio": "Mình tập chạy cự ly 5 km đều đặn, nhưng không chơi cầu lông.", "interest_tags": [] },
+        { "id": "hieu", "name": "Hiếu", "bio": "Thích nghe các tập podcast về lịch sử vào giờ nghỉ trưa.", "interest_tags": [] },
+        { "id": "nhi", "name": "Nhi", "bio": "Tối thứ ba đánh cầu lông, sáng thứ bảy chạy bộ ven sông.", "interest_tags": ["running"] },
+        { "id": "giao", "name": "Giao", "bio": "Mình hay đi bơi và đọc truyện trinh thám.", "interest_tags": ["swimming", "reading"] },
+        { "id": "tuan", "name": "Tuấn", "bio": "Mình tập chạy vào buổi sáng và bật podcast lúc chuẩn bị bữa tối.", "interest_tags": ["podcasts"] },
+        { "id": "ha", "name": "Hà", "bio": "Mình mê xem thi đấu bóng đá và có một chú chó.", "interest_tags": ["football", "pets"] }
+      ]
+    },
+    {
+      "id": "combined-03",
+      "viewer": { "name": "Nguyệt", "bio": "Mình thích tự làm bánh, trồng rau và chụp ảnh.", "interest_tags": ["gardening"] },
+      "candidates": [
+        { "id": "lan", "name": "Lan", "bio": "Mình mê ăn bánh ngọt ở tiệm, còn ở nhà thường vẽ màu nước.", "interest_tags": ["painting"] },
+        { "id": "nghia", "name": "Nghĩa", "bio": "Chủ nhật mình nhào bột nướng bánh mì, chiều chăm mấy chậu cà chua.", "interest_tags": [] },
+        { "id": "bich", "name": "Bích", "bio": "Cuối tuần mình mang máy ảnh đi chụp phố rồi về đọc sách.", "interest_tags": ["reading"] },
+        { "id": "tam", "name": "Tâm", "bio": "Mình hay tự làm bánh quy. Mỗi dịp đi chơi mình đều đem máy ảnh theo chụp hình.", "interest_tags": ["photography"] },
+        { "id": "kien", "name": "Kiên", "bio": "Mình thích chăm vườn rau và trồng hoa ngoài ban công.", "interest_tags": ["gardening"] },
+        { "id": "uyen", "name": "Uyên", "bio": "Mình hay đạp xe và xem phim. Chụp ảnh là việc của bạn mình.", "interest_tags": ["cycling", "movies"] },
+        { "id": "le", "name": "Lê", "bio": "Thường tự nướng bánh chuối để ăn sáng, tối thích nghe nhạc.", "interest_tags": ["music"] },
+        { "id": "ai", "name": "Ái", "bio": "Mình thích bơi và sưu tầm truyện tranh.", "interest_tags": ["swimming", "reading"] }
+      ]
+    },
+    {
+      "id": "combined-04",
+      "viewer": { "name": "Trí", "bio": "Mình thích đi bơi, xem phim và chăm thú cưng.", "interest_tags": ["movies", "pets"] },
+      "candidates": [
+        { "id": "hanh", "name": "Hạnh", "bio": "Nhà có hai mèo mình chăm mỗi ngày. Cuối tuần thích ra rạp xem phim.", "interest_tags": ["pets"] },
+        { "id": "nhu", "name": "Như", "bio": "Mình thích đi biển ngồi ngắm sóng, thường không xuống nước.", "interest_tags": ["beaches"] },
+        { "id": "dung", "name": "Dũng", "bio": "Mình tập bơi sải ở hồ mỗi sáng thứ ba và thứ năm.", "interest_tags": [] },
+        { "id": "loan", "name": "Loan", "bio": "Tối thứ sáu mình hay đi xem kịch sân khấu. Lúc ở nhà thì thích đọc truyện.", "interest_tags": ["reading"] },
+        { "id": "luan", "name": "Luân", "bio": "Thích tự pha trà và chăm mấy chậu rau.", "interest_tags": ["tea", "gardening"] },
+        { "id": "nhat", "name": "Nhật", "bio": "Sáng đi bơi, tối tắm và cho chú chó ở nhà ăn.", "interest_tags": ["swimming"] },
+        { "id": "thu", "name": "Thu", "bio": "Mình rất mê nuôi cá cảnh, ngày nào cũng cho cá ăn và ngắm bể.", "interest_tags": [] },
+        { "id": "khue", "name": "Khuê", "bio": "Mình tập yoga và tự nướng bánh mì mỗi tuần.", "interest_tags": ["yoga", "baking"] }
+      ]
+    },
+    {
+      "id": "combined-05",
+      "viewer": { "name": "Huyền", "bio": "Mình thích chơi board game, tự nấu ăn và đi cắm trại qua đêm.", "interest_tags": ["board_games", "cooking"] },
+      "candidates": [
+        { "id": "tu", "name": "Tú", "bio": "Mình thích trò chơi điện tử trên máy tính và xem bóng đá.", "interest_tags": ["video_games", "football"] },
+        { "id": "oanh", "name": "Oanh", "bio": "Cuối tuần mình hay rủ bạn chơi Catan. Ở nhà thì thử món mới trong bếp.", "interest_tags": ["cooking"] },
+        { "id": "dinh", "name": "Định", "bio": "Mình hay mang lều lên đồi ngủ qua đêm, còn bữa tối thường tự nấu.", "interest_tags": ["camping"] },
+        { "id": "an", "name": "An", "bio": "Mình thích ra công viên ngồi ăn trưa rồi về, chưa từng đi cắm trại.", "interest_tags": ["picnics"] },
+        { "id": "trang", "name": "Trang", "bio": "Thích chơi Ticket to Ride cùng nhóm bạn và thích đọc sách.", "interest_tags": ["reading"] },
+        { "id": "khang", "name": "Khang", "bio": "Thích tự nấu ăn mỗi tối, hay thử món từ các vùng khác nhau.", "interest_tags": [] },
+        { "id": "van", "name": "Vân", "bio": "Cuối tuần mình thích chụp ảnh phố và đi bảo tàng.", "interest_tags": ["photography", "museums"] },
+        { "id": "gia", "name": "Gia", "bio": "Mình thường dựng lều ngủ qua đêm ở bãi cỏ, không chơi board game.", "interest_tags": [] }
+      ]
+    },
+    {
+      "id": "combined-06",
+      "viewer": { "name": "Quỳnh", "bio": "Mình thích đạp xe, làm đồ thủ công và tham gia tình nguyện.", "interest_tags": ["cycling"] },
+      "candidates": [
+        { "id": "son", "name": "Sơn", "bio": "Sáng chủ nhật mình hay đạp xe đi chơi, tối tập làm móc khóa bằng tay.", "interest_tags": ["crafts"] },
+        { "id": "di", "name": "Di", "bio": "Mình hay chạy xe máy đi phượt và chụp ảnh phong cảnh.", "interest_tags": ["travel", "photography"] },
+        { "id": "loc", "name": "Lộc", "bio": "Thứ bảy mình đi dạy học miễn phí ở lớp của nhóm tình nguyện.", "interest_tags": [] },
+        { "id": "lien", "name": "Liên", "bio": "Tối thích tự đan túi len và nghe podcast.", "interest_tags": ["podcasts"] },
+        { "id": "chau", "name": "Châu", "bio": "Mình hay đi xe đạp ven hồ và phụ bếp cho chương trình phát cơm miễn phí.", "interest_tags": ["cycling", "volunteering"] },
+        { "id": "dinh", "name": "Đinh", "bio": "Mình thích mua đồ thủ công ở chợ phiên, còn lúc rảnh thì thích xem phim.", "interest_tags": ["movies"] },
+        { "id": "my", "name": "My", "bio": "Mình dành buổi tối để đi bơi và xem phim.", "interest_tags": ["swimming", "movies"] },
+        { "id": "nam", "name": "Nam", "bio": "Mình thích đi bộ đường dài với bạn. Mình có xe đạp nhưng không thích đi.", "interest_tags": [] }
+      ]
+    },
+    {
+      "id": "combined-07",
+      "viewer": { "name": "An Nhiên", "bio": "Sáng mình tập yoga, chiều hay nghe nhạc, cuối tuần thích đi chụp ảnh.", "interest_tags": ["yoga", "music", "photography"] },
+      "candidates": [
+        { "id": "bac", "name": "Bắc", "bio": "Tối thường đeo tai nghe nghe nhạc và cuối tuần mang máy ảnh đi chụp cảnh phố.", "interest_tags": ["music"] },
+        { "id": "trinh", "name": "Trinh", "bio": "Thích xem ảnh phong cảnh trên mạng, ra ngoài thì thường chạy bộ.", "interest_tags": ["running"] },
+        { "id": "van", "name": "Văn", "bio": "Mình tập yoga mỗi sáng, sau đó bật nhạc jazz để nghe.", "interest_tags": [] },
+        { "id": "sinh", "name": "Sinh", "bio": "Mình thích nghe podcast khoa học và hay chụp ảnh những bông hoa mình trồng.", "interest_tags": ["podcasts", "gardening"] },
+        { "id": "bao", "name": "Bảo", "bio": "Cuối tuần mình thích săn góc chụp ảnh hoàng hôn.", "interest_tags": ["photography"] },
+        { "id": "vy", "name": "Vy", "bio": "Mình thích nghe nhạc qua đĩa than, còn yoga thì đã thử rồi và không thích.", "interest_tags": [] },
+        { "id": "tai", "name": "Tài", "bio": "Thích tự nướng bánh và đọc truyện tranh.", "interest_tags": ["baking", "reading"] },
+        { "id": "man", "name": "Mẫn", "bio": "Sáng tập yoga tại nhà, cuối tuần đi chụp ảnh hoa và chim.", "interest_tags": ["yoga"] }
+      ]
+    },
+    {
+      "id": "combined-08",
+      "viewer": { "name": "Thanh", "bio": "Mình thích đi du lịch, vẽ tranh và ghé thăm bảo tàng.", "interest_tags": ["travel"] },
+      "candidates": [
+        { "id": "minh", "name": "Minh", "bio": "Thích xách ba lô khám phá các thành phố mới, đến đâu cũng ghé bảo tàng địa phương.", "interest_tags": [] },
+        { "id": "ly", "name": "Ly", "bio": "Tháng nào mình cũng tranh thủ đi khám phá một nơi mới. Ở nhà thì thích xem phim.", "interest_tags": ["movies"] },
+        { "id": "dai", "name": "Đại", "bio": "Buổi tối mình hay vẽ phong cảnh bằng màu nước, cuối tuần thì chăm cây.", "interest_tags": ["gardening"] },
+        { "id": "linh", "name": "Linh", "bio": "Mình thích lên kế hoạch đi du lịch nhiều nơi. Lúc rảnh hay lấy cọ ra vẽ tranh.", "interest_tags": ["painting"] },
+        { "id": "quan", "name": "Quân", "bio": "Mình thích bơi và nghe nhạc jazz.", "interest_tags": ["swimming", "music"] },
+        { "id": "tien", "name": "Tiên", "bio": "Mình hay đến bảo tàng xem hiện vật vào cuối tuần.", "interest_tags": ["museums"] },
+        { "id": "hoa", "name": "Hoa", "bio": "Mình thích nhìn tranh nhưng không vẽ. Sở thích chính là đi chạy và nấu ăn.", "interest_tags": ["running", "cooking"] },
+        { "id": "han", "name": "Hân", "bio": "Mình lên lịch đi chơi một tỉnh mới mỗi tháng và hay ghi lại cảnh bằng tranh màu nước.", "interest_tags": ["travel"] }
+      ]
+    }
+  ]
+}

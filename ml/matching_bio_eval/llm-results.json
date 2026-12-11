@@ -1,0 +1,372 @@
+{
+  "window": 10,
+  "timeout_ms": 2500,
+  "calls": [
+    {
+      "viewer": "pool-1-q1",
+      "split": "development",
+      "status": "llm",
+      "moved": 0,
+      "milliseconds": 1526.3673
+    },
+    {
+      "viewer": "pool-1-q2",
+      "split": "development",
+      "status": "llm",
+      "moved": 0,
+      "milliseconds": 1266.9384999999997
+    },
+    {
+      "viewer": "pool-2-q1",
+      "split": "development",
+      "status": "llm",
+      "moved": 0,
+      "milliseconds": 1398.5958
+    },
+    {
+      "viewer": "pool-2-q2",
+      "split": "development",
+      "status": "llm",
+      "moved": 0,
+      "milliseconds": 1369.0041
+    },
+    {
+      "viewer": "pool-3-q1",
+      "split": "development",
+      "status": "llm",
+      "moved": 0,
+      "milliseconds": 1273.8628000000008
+    },
+    {
+      "viewer": "pool-3-q2",
+      "split": "development",
+      "status": "llm",
+      "moved": 0,
+      "milliseconds": 1324.7277000000013
+    },
+    {
+      "viewer": "pool-4-q1",
+      "split": "check",
+      "status": "llm",
+      "moved": 0,
+      "milliseconds": 1282.9894000000004
+    },
+    {
+      "viewer": "pool-4-q2",
+      "split": "check",
+      "status": "llm",
+      "moved": 0,
+      "milliseconds": 1284.4585000000006
+    },
+    {
+      "viewer": "pool-5-q1",
+      "split": "check",
+      "status": "llm",
+      "moved": 0,
+      "milliseconds": 1426.7106999999996
+    },
+    {
+      "viewer": "pool-5-q2",
+      "split": "check",
+      "status": "llm",
+      "moved": 0,
+      "milliseconds": 1416.7789000000012
+    },
+    {
+      "viewer": "pool-6-q1",
+      "split": "check",
+      "status": "llm",
+      "moved": 0,
+      "milliseconds": 1315.7718000000004
+    },
+    {
+      "viewer": "pool-6-q2",
+      "split": "check",
+      "status": "llm",
+      "moved": 0,
+      "milliseconds": 1406.3858999999993
+    }
+  ],
+  "model": "embedding + Gemma 3 270M",
+  "fixtures_sha256": "79f36a019ebd72348e57a856682940009907e84254e1124682f5f6f185e683d3",
+  "labels_sha256": "d2199861cbbcf2557584527be150e1f45d01d93f2eb63aacd477e77a0d570f01",
+  "splits": {
+    "development": {
+      "queries": 6,
+      "precision_at_5": 0.6666666666666666,
+      "ndcg_at_5": 0.7866491802770422
+    },
+    "check": {
+      "queries": 6,
+      "precision_at_5": 0.6666666666666666,
+      "ndcg_at_5": 0.8212816646158344
+    }
+  },
+  "per_query": [
+    {
+      "viewer": "pool-1-q1",
+      "split": "development",
+      "scenario": "Đi núi và cây xanh",
+      "candidates": 12,
+      "precision_at_5": 0.6,
+      "ndcg_at_5": 0.5383491171892536,
+      "order": [
+        "pool-1-c06",
+        "pool-1-c08",
+        "pool-1-c07",
+        "pool-1-c11",
+        "pool-1-c02",
+        "pool-1-c03",
+        "pool-1-c12",
+        "pool-1-c01",
+        "pool-1-c04",
+        "pool-1-c05",
+        "pool-1-c09",
+        "pool-1-c10"
+      ]
+    },
+    {
+      "viewer": "pool-1-q2",
+      "split": "development",
+      "scenario": "Đi núi và cây xanh",
+      "candidates": 12,
+      "precision_at_5": 0.6,
+      "ndcg_at_5": 0.6992148198508501,
+      "order": [
+        "pool-1-c12",
+        "pool-1-c01",
+        "pool-1-c07",
+        "pool-1-c06",
+        "pool-1-c04",
+        "pool-1-c05",
+        "pool-1-c08",
+        "pool-1-c10",
+        "pool-1-c02",
+        "pool-1-c09",
+        "pool-1-c11",
+        "pool-1-c03"
+      ]
+    },
+    {
+      "viewer": "pool-2-q1",
+      "split": "development",
+      "scenario": "Làm bánh và khám phá quán",
+      "candidates": 12,
+      "precision_at_5": 0.6,
+      "ndcg_at_5": 0.8932868997079263,
+      "order": [
+        "pool-2-c11",
+        "pool-2-c03",
+        "pool-2-c02",
+        "pool-2-c05",
+        "pool-2-c01",
+        "pool-2-c08",
+        "pool-2-c10",
+        "pool-2-c06",
+        "pool-2-c09",
+        "pool-2-c12",
+        "pool-2-c04",
+        "pool-2-c07"
+      ]
+    },
+    {
+      "viewer": "pool-2-q2",
+      "split": "development",
+      "scenario": "Làm bánh và khám phá quán",
+      "candidates": 12,
+      "precision_at_5": 0.8,
+      "ndcg_at_5": 0.8869465982421278,
+      "order": [
+        "pool-2-c05",
+        "pool-2-c01",
+        "pool-2-c07",
+        "pool-2-c12",
+        "pool-2-c09",
+        "pool-2-c06",
+        "pool-2-c02",
+        "pool-2-c04",
+        "pool-2-c03",
+        "pool-2-c10",
+        "pool-2-c11",
+        "pool-2-c08"
+      ]
+    },
+    {
+      "viewer": "pool-3-q1",
+      "split": "development",
+      "scenario": "Nhiếp ảnh và đọc sách",
+      "candidates": 12,
+      "precision_at_5": 0.6,
+      "ndcg_at_5": 0.8151510484299677,
+      "order": [
+        "pool-3-c02",
+        "pool-3-c10",
+        "pool-3-c11",
+        "pool-3-c12",
+        "pool-3-c08",
+        "pool-3-c05",
+        "pool-3-c06",
+        "pool-3-c04",
+        "pool-3-c03",
+        "pool-3-c09",
+        "pool-3-c01",
+        "pool-3-c07"
+      ]
+    },
+    {
+      "viewer": "pool-3-q2",
+      "split": "development",
+      "scenario": "Nhiếp ảnh và đọc sách",
+      "candidates": 12,
+      "precision_at_5": 0.8,
+      "ndcg_at_5": 0.8869465982421278,
+      "order": [
+        "pool-3-c10",
+        "pool-3-c01",
+        "pool-3-c05",
+        "pool-3-c09",
+        "pool-3-c04",
+        "pool-3-c12",
+        "pool-3-c07",
+        "pool-3-c02",
+        "pool-3-c03",
+        "pool-3-c11",
+        "pool-3-c06",
+        "pool-3-c08"
+      ]
+    },
+    {
+      "viewer": "pool-4-q1",
+      "split": "check",
+      "scenario": "Đạp xe và sắp xếp không gian sống",
+      "candidates": 12,
+      "precision_at_5": 0.8,
+      "ndcg_at_5": 0.8573424901769816,
+      "order": [
+        "pool-4-c05",
+        "pool-4-c03",
+        "pool-4-c02",
+        "pool-4-c10",
+        "pool-4-c06",
+        "pool-4-c07",
+        "pool-4-c12",
+        "pool-4-c09",
+        "pool-4-c04",
+        "pool-4-c08",
+        "pool-4-c01",
+        "pool-4-c11"
+      ]
+    },
+    {
+      "viewer": "pool-4-q2",
+      "split": "check",
+      "scenario": "Đạp xe và sắp xếp không gian sống",
+      "candidates": 12,
+      "precision_at_5": 0.8,
+      "ndcg_at_5": 0.8869465982421278,
+      "order": [
+        "pool-4-c01",
+        "pool-4-c04",
+        "pool-4-c08",
+        "pool-4-c07",
+        "pool-4-c06",
+        "pool-4-c09",
+        "pool-4-c12",
+        "pool-4-c02",
+        "pool-4-c11",
+        "pool-4-c10",
+        "pool-4-c03",
+        "pool-4-c05"
+      ]
+    },
+    {
+      "viewer": "pool-5-q1",
+      "split": "check",
+      "scenario": "Tổ chức buổi chơi và luyện ngoại ngữ",
+      "candidates": 12,
+      "precision_at_5": 0.6,
+      "ndcg_at_5": 0.5599069317497283,
+      "order": [
+        "pool-5-c12",
+        "pool-5-c05",
+        "pool-5-c06",
+        "pool-5-c10",
+        "pool-5-c01",
+        "pool-5-c11",
+        "pool-5-c04",
+        "pool-5-c08",
+        "pool-5-c07",
+        "pool-5-c02",
+        "pool-5-c09",
+        "pool-5-c03"
+      ]
+    },
+    {
+      "viewer": "pool-5-q2",
+      "split": "check",
+      "scenario": "Tổ chức buổi chơi và luyện ngoại ngữ",
+      "candidates": 12,
+      "precision_at_5": 0.4,
+      "ndcg_at_5": 0.9213963208540731,
+      "order": [
+        "pool-5-c04",
+        "pool-5-c08",
+        "pool-5-c03",
+        "pool-5-c09",
+        "pool-5-c06",
+        "pool-5-c07",
+        "pool-5-c10",
+        "pool-5-c12",
+        "pool-5-c01",
+        "pool-5-c11",
+        "pool-5-c02",
+        "pool-5-c05"
+      ]
+    },
+    {
+      "viewer": "pool-6-q1",
+      "split": "check",
+      "scenario": "Ẩm thực gia đình và hoạt động cộng đồng",
+      "candidates": 12,
+      "precision_at_5": 0.8,
+      "ndcg_at_5": 0.9026211001048622,
+      "order": [
+        "pool-6-c01",
+        "pool-6-c06",
+        "pool-6-c12",
+        "pool-6-c05",
+        "pool-6-c10",
+        "pool-6-c08",
+        "pool-6-c09",
+        "pool-6-c07",
+        "pool-6-c04",
+        "pool-6-c11",
+        "pool-6-c03",
+        "pool-6-c02"
+      ]
+    },
+    {
+      "viewer": "pool-6-q2",
+      "split": "check",
+      "scenario": "Ẩm thực gia đình và hoạt động cộng đồng",
+      "candidates": 12,
+      "precision_at_5": 0.6,
+      "ndcg_at_5": 0.7994765465672333,
+      "order": [
+        "pool-6-c08",
+        "pool-6-c07",
+        "pool-6-c11",
+        "pool-6-c04",
+        "pool-6-c09",
+        "pool-6-c03",
+        "pool-6-c10",
+        "pool-6-c06",
+        "pool-6-c12",
+        "pool-6-c01",
+        "pool-6-c02",
+        "pool-6-c05"
+      ]
+    }
+  ],
+  "model_sha256": "0ef57d2c838458a1952664260dcba38e5bdda37494f3af732f06e4add24068e3"
+}
