@@ -165,20 +165,30 @@ CLUSTERS = [
     },
 ]
 
-SYNTHETIC_NAMES = [
-    ("Trần Minh Quân", "MALE"), ("Nguyễn Thảo Vy", "FEMALE"), ("Lê Quốc Bảo", "MALE"), ("Phạm Ngọc Ánh", "FEMALE"),
-    ("Hoàng Tuấn Kiệt", "MALE"), ("Vũ Minh Châu", "FEMALE"), ("Đặng Gia Huy", "MALE"), ("Bùi Khánh Linh", "FEMALE"),
-    ("Đỗ Đức Anh", "MALE"), ("Ngô Phương Thảo", "FEMALE"), ("Dương Hải Đăng", "MALE"), ("Lý Thanh Trúc", "FEMALE"),
-    ("Phan Quang Minh", "MALE"), ("Trương Bảo Ngọc", "FEMALE"), ("Võ Nhật Nam", "MALE"), ("Đinh Hà My", "FEMALE"),
-    ("Hồ Trọng Nghĩa", "MALE"), ("Mai Lan Anh", "FEMALE"), ("Tạ Khôi Nguyên", "MALE"), ("Chu Diệu Linh", "FEMALE"),
-    ("Lương Thế Vinh", "MALE"), ("Đoàn Minh Thư", "FEMALE"), ("Trịnh Hoàng Long", "MALE"), ("Cao Quỳnh Hương", "FEMALE"),
-    ("Nguyễn Anh Tuấn", "MALE"), ("Trần Khánh Vân", "FEMALE"), ("Lê Minh Khang", "MALE"), ("Phạm Thu Hà", "FEMALE"),
-    ("Hoàng Gia Bảo", "MALE"), ("Vũ Ngọc Hân", "FEMALE"), ("Đặng Minh Triết", "MALE"), ("Bùi Phương Nhi", "FEMALE"),
-    ("Đỗ Thành Đạt", "MALE"), ("Ngô Minh Ánh", "FEMALE"), ("Dương Quốc Khánh", "MALE"), ("Lý Bảo Trân", "FEMALE"),
-    ("Phan Tuấn Dũng", "MALE"), ("Trương Thanh Hà", "FEMALE"), ("Võ Minh Đức", "MALE"), ("Đinh Tuyết Nhi", "FEMALE"),
-    ("Hồ Đăng Khoa", "MALE"), ("Mai Ngọc Bích", "FEMALE"), ("Tạ Quang Huy", "MALE"), ("Chu Thanh Tâm", "FEMALE"),
-    ("Lương Minh Nhật", "MALE"), ("Đoàn Thảo Nguyên", "FEMALE"), ("Trịnh Quốc Việt", "MALE"), ("Cao Minh Ngọc", "FEMALE"),
+SYNTHETIC_FIRST_NAMES = [
+    "Nguyễn", "Trần", "Lê", "Phạm", "Hoàng", "Huỳnh", "Phan", "Vũ", "Võ", "Đặng",
+    "Bùi", "Đỗ", "Hồ", "Ngô", "Dương", "Lý", "Trương", "Đinh", "Mai", "Tạ",
 ]
+SYNTHETIC_MALE_GIVEN = [
+    "Minh Quân", "Quốc Bảo", "Tuấn Kiệt", "Gia Huy", "Đức Anh", "Hải Đăng",
+    "Quang Minh", "Nhật Nam", "Trọng Nghĩa", "Khôi Nguyên", "Thế Vinh", "Hoàng Long",
+    "Anh Tuấn", "Minh Khang", "Gia Bảo", "Minh Triết", "Thành Đạt", "Quốc Khánh",
+    "Tuấn Dũng", "Minh Đức", "Đăng Khoa", "Quang Huy", "Minh Nhật", "Quốc Việt",
+    "Trung Kiên", "Hữu Phước", "Bảo Lâm", "Xuân Trường", "Việt Hoàng", "Thanh Tùng",
+]
+SYNTHETIC_FEMALE_GIVEN = [
+    "Thảo Vy", "Ngọc Ánh", "Minh Châu", "Khánh Linh", "Phương Thảo", "Thanh Trúc",
+    "Bảo Ngọc", "Hà My", "Lan Anh", "Diệu Linh", "Minh Thư", "Quỳnh Hương",
+    "Khánh Vân", "Thu Hà", "Ngọc Hân", "Phương Nhi", "Minh Ánh", "Bảo Trân",
+    "Thanh Hà", "Tuyết Nhi", "Ngọc Bích", "Thanh Tâm", "Thảo Nguyên", "Minh Ngọc",
+    "Yến Nhi", "Tú Anh", "Gia Hân", "Kim Ngân", "Thùy Dương", "Nhã Phương",
+]
+SYNTHETIC_NAMES = []
+for _idx in range(60):
+    _ln_m = SYNTHETIC_FIRST_NAMES[(_idx * 3) % len(SYNTHETIC_FIRST_NAMES)]
+    _ln_f = SYNTHETIC_FIRST_NAMES[(_idx * 3 + 1) % len(SYNTHETIC_FIRST_NAMES)]
+    SYNTHETIC_NAMES.append((f"{_ln_m} {SYNTHETIC_MALE_GIVEN[_idx % len(SYNTHETIC_MALE_GIVEN)]}", "MALE"))
+    SYNTHETIC_NAMES.append((f"{_ln_f} {SYNTHETIC_FEMALE_GIVEN[_idx % len(SYNTHETIC_FEMALE_GIVEN)]}", "FEMALE"))
 
 SAMPLE_POST_TEMPLATES = [
     ("Sáng chủ nhật tìm được quán cà phê rang xay thơm nức trong con hẻm nhỏ, ngồi code mà thấy bình yên lạ!", "Enjoyment", 2, ["#caphecuoituan", "#techlife"]),
@@ -554,8 +564,8 @@ def run_sync_and_seed(target_total_users: int = 60) -> Dict[str, Any]:
                     u2=b_id,
                 )
 
-        # 7. Tạo 36 Bài viết (:Post), Chủ đề (:Hashtag) và lượt tương tác (:REACTED)
-        total_posts = 36
+        # 7. Tạo 60 Bài viết (:Post), Chủ đề (:Hashtag) và lượt tương tác (:REACTED)
+        total_posts = 60
         for p_idx in range(total_posts):
             author = all_users[(p_idx * 2) % len(all_users)]
             tpl_text, emotion, delta, tags = SAMPLE_POST_TEMPLATES[p_idx % len(SAMPLE_POST_TEMPLATES)]
@@ -608,7 +618,7 @@ def run_sync_and_seed(target_total_users: int = 60) -> Dict[str, Any]:
 
 
 if __name__ == "__main__":
-    result = run_sync_and_seed(target_total_users=60)
+    result = run_sync_and_seed(target_total_users=120)
     print("=== KẾT QUẢ ĐỒNG BỘ & SEED ĐỒ THỊ NEO4J ===")
     print(f"Tổng số Nodes         : {result.get('total_nodes')}")
     print(f"Tổng số Relationships : {result.get('total_relationships')}")
