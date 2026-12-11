@@ -18,6 +18,7 @@ module.exports = Object.freeze({
     dating_personalization: false,
     social_personalization: false,
     evaluation_training: false,
+    dating_bio_gemini: false,
   }),
   labelWindows: Object.freeze({
     matchDaysFromFirstView: 7,

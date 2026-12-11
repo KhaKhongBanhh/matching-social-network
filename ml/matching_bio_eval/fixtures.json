@@ -1,0 +1,143 @@
+{
+  "version": 1,
+  "groups": [
+    {
+      "id": "pool-1",
+      "split": "development",
+      "scenario": "Đi núi và cây xanh",
+      "viewers": [
+        {"id":"pool-1-q1","bio":"Mình hay trekking đường dài sáng cuối tuần, thích đi nhóm nhỏ. Muốn tìm người đồng hành lâu dài.","dating_goal":"long_term","interest_tags":["nature"]},
+        {"id":"pool-1-q2","bio":"Cuối tuần mình chăm rau và cây thơm trên ban công. Muốn trò chuyện về trồng cây, rồi từ từ tìm hiểu.","dating_goal":"get_to_know","interest_tags":["gardening"]}
+      ],
+      "candidates": [
+        {"id":"pool-1-c06","bio":"Có thể nói mãi về đất trồng và giâm cành. Thích tìm hiểu nhau chậm rãi.","dating_goal":"get_to_know","interest_tags":["nature"]},
+        {"id":"pool-1-c07","bio":"","dating_goal":"long_term","interest_tags":["board_games"]},
+        {"id":"pool-1-c08","bio":"Tìm người cùng leo núi, quen đi bộ đường rừng vài tiếng mỗi sáng Chủ nhật.","dating_goal":"long_term","interest_tags":["walking"]},
+        {"id":"pool-1-c01","bio":"Ưa trồng rau theo mùa, nếu hợp có thể cùng chăm một vườn nhỏ.","dating_goal":"get_to_know","interest_tags":["cooking"]},
+        {"id":"pool-1-c02","bio":"Mỗi tháng đi một cung trekking, thỉnh thoảng chụp cây cỏ ven đường.","dating_goal":"long_term","interest_tags":["photography"]},
+        {"id":"pool-1-c09","bio":"Có vài cây trang trí, thời gian rảnh chủ yếu xem phim.","dating_goal":"get_to_know","interest_tags":["movies"]},
+        {"id":"pool-1-c11","bio":"Tập đi bộ đường dài, muốn hẹn hò nghiêm túc và cùng nhau khám phá cung mới.","dating_goal":"long_term","interest_tags":["walking"]},
+        {"id":"pool-1-c12","bio":"Thường đi chợ cây, chăm xương rồng và ớt trên sân thượng.","dating_goal":"long_term","interest_tags":["gardening"]},
+        {"id":"pool-1-c04","bio":"Chỉ muốn kết bạn đi trekking cuối tuần, chưa có ý định hẹn hò.","dating_goal":"friendship","interest_tags":["nature"]},
+        {"id":"pool-1-c03","bio":"Hay đi cung đồi và thích chuẩn bị đồ ăn nhẹ cho cả nhóm.","dating_goal":"marriage","interest_tags":["travel"]},
+        {"id":"pool-1-c05","bio":"Thích đi dã ngoại ở rừng và tự ươm rau thơm ở nhà.","dating_goal":"get_to_know","interest_tags":["picnics"]},
+        {"id":"pool-1-c10","bio":"Mình đổi cây giống với bạn bè và có một giàn cà chua nhỏ.","dating_goal":"get_to_know","interest_tags":["vietnamese_food"]}
+      ]
+    },
+    {
+      "id": "pool-2",
+      "split": "development",
+      "scenario": "Làm bánh và khám phá quán",
+      "viewers": [
+        {"id":"pool-2-q1","bio":"Đang tập làm bánh mì men tự nhiên. Thích chia sẻ thành phẩm và muốn một mối quan hệ nghiêm túc.","dating_goal":"long_term","interest_tags":["baking"]},
+        {"id":"pool-2-q2","bio":"Thích tìm quán nhỏ và món ăn đường phố ở các hẻm. Muốn tìm hiểu nhau từ những buổi đi ăn.","dating_goal":"get_to_know","interest_tags":["food_exploration"]}
+      ],
+      "candidates": [
+        {"id":"pool-2-c01","bio":"Hay đi bộ trong hẻm tìm quán ăn, thường ghé cả tiệm bánh nhỏ.","dating_goal":"long_term","interest_tags":["walking"]},
+        {"id":"pool-2-c03","bio":"Mình nuôi men cái, hay thử nướng sourdough và muốn quen lâu dài.","dating_goal":"long_term","interest_tags":["cooking"]},
+        {"id":"pool-2-c11","bio":"Cuối tuần thích làm baguette, sẵn sàng chia sẻ công thức cho người mới.","dating_goal":"marriage","interest_tags":["baking"]},
+        {"id":"pool-2-c04","bio":"Thích quán cà phê yên tĩnh để đọc sách, đôi khi thử quán mới.","dating_goal":"get_to_know","interest_tags":["coffee"]},
+        {"id":"pool-2-c06","bio":"Thích ăn ở quán bình dân và thử các món do chủ quán tự làm.","dating_goal":"get_to_know","interest_tags":["vietnamese_food"]},
+        {"id":"pool-2-c07","bio":"Mỗi tuần ghé một nhà hàng, thích xem thực đơn hơn đi tìm hàng vỉa hè.","dating_goal":"casual_dating","interest_tags":["food_exploration"]},
+        {"id":"pool-2-c02","bio":"Hay nướng bánh để mang tới buổi cà phê và muốn tìm hiểu nghiêm túc.","dating_goal":"long_term","interest_tags":["coffee"]},
+        {"id":"pool-2-c09","bio":"Mình thích ăn hàng rong và hỏi người địa phương món nào nên thử.","dating_goal":"get_to_know","interest_tags":["travel"]},
+        {"id":"pool-2-c08","bio":"Ăn theo thực đơn cố định và chủ yếu chơi cầu lông.","dating_goal":"long_term","interest_tags":["badminton"]},
+        {"id":"pool-2-c05","bio":"Thích thử bánh mì nhà làm và tìm tiệm bánh gia đình trong các hẻm.","dating_goal":"long_term","interest_tags":["street_food"]},
+        {"id":"pool-2-c10","bio":"Mình biết ủ bột qua đêm, thích dành sáng Chủ nhật làm bánh cùng nhau.","dating_goal":"get_to_know","interest_tags":["vietnamese_food"]},
+        {"id":"pool-2-c12","bio":"Đang ghi lại các hàng bún và chè vỉa hè ngon, rủ nhau đi thử nhé.","dating_goal":"get_to_know","interest_tags":["street_food"]}
+      ]
+    },
+    {
+      "id": "pool-3",
+      "split": "development",
+      "scenario": "Nhiếp ảnh và đọc sách",
+      "viewers": [
+        {"id":"pool-3-q1","bio":"Chụp ảnh phim, thích đi bộ chụp phố lúc sáng sớm. Muốn tìm hiểu nhau chậm rãi.","dating_goal":"get_to_know","interest_tags":["photography"]},
+        {"id":"pool-3-q2","bio":"Thích đọc truyện giấy và trao đổi sách ở quán cà phê yên tĩnh. Tìm người quen lâu dài.","dating_goal":"long_term","interest_tags":["reading"]}
+      ],
+      "candidates": [
+        {"id":"pool-3-c04","bio":"Hay đọc sách ở sân quán và có album ảnh phong cảnh cá nhân.","dating_goal":"long_term","interest_tags":["nature"]},
+        {"id":"pool-3-c05","bio":"Có máy ảnh cơ, thích chụp phố rồi ghé quán sách cũ.","dating_goal":"long_term","interest_tags":["coffee"]},
+        {"id":"pool-3-c02","bio":"Chụp bằng máy film đã lâu và muốn đi dạo chụp ảnh chung.","dating_goal":"get_to_know","interest_tags":["photography"]},
+        {"id":"pool-3-c08","bio":"Chụp ảnh là công việc, ngoài giờ mình thích bóng đá.","dating_goal":"get_to_know","interest_tags":["football"]},
+        {"id":"pool-3-c01","bio":"Đọc tiểu thuyết, mê quán ít tiếng nhạc và thường cho bạn mượn sách.","dating_goal":"marriage","interest_tags":["coffee"]},
+        {"id":"pool-3-c03","bio":"Mình đọc sách nhưng đang chỉ tìm bạn tham gia câu lạc bộ.","dating_goal":"friendship","interest_tags":["reading"]},
+        {"id":"pool-3-c06","bio":"Hay săn máy ảnh cũ và chụp kiến trúc buổi sáng.","dating_goal":"get_to_know","interest_tags":["museums"]},
+        {"id":"pool-3-c07","bio":"Đọc sách chủ yếu trên điện thoại, đôi khi ra cà phê.","dating_goal":"get_to_know","interest_tags":["coffee"]},
+        {"id":"pool-3-c11","bio":"Đang tập tráng phim 35 mm, hay ra chợ chụp ánh sáng sớm.","dating_goal":"get_to_know","interest_tags":["walking"]},
+        {"id":"pool-3-c10","bio":"Thích chụp phố và đem sách tới quán yên tĩnh để trao đổi.","dating_goal":"long_term","interest_tags":["walking","reading"]},
+        {"id":"pool-3-c12","bio":"Chăm ghé hiệu sách cũ, thỉnh thoảng chụp lại bìa sách mình thích.","dating_goal":"long_term","interest_tags":["photography"]},
+        {"id":"pool-3-c09","bio":"Có nhóm đổi sách cuối tuần, thích bàn về truyện vừa đọc.","dating_goal":"long_term","interest_tags":["reading"]}
+      ]
+    },
+    {
+      "id": "pool-4",
+      "split": "check",
+      "scenario": "Đạp xe và sắp xếp không gian sống",
+      "viewers": [
+        {"id":"pool-4-q1","bio":"Hay đạp xe đường dài ven sông, muốn tìm người cùng vận động và quen lâu dài.","dating_goal":"long_term","interest_tags":["running"]},
+        {"id":"pool-4-q2","bio":"Mình thích tự sửa đồ cũ và làm góc nhà gọn hơn. Muốn hẹn gặp, trò chuyện rồi từ từ tìm hiểu.","dating_goal":"get_to_know","interest_tags":["home_decor"]}
+      ],
+      "candidates": [
+        {"id":"pool-4-c08","bio":"Thường mua đồ trang trí sẵn, cũng thích xem ảnh nội thất.","dating_goal":"get_to_know","interest_tags":["home_decor"]},
+        {"id":"pool-4-c10","bio":"Đạp xe đi làm hằng ngày, cuối tuần thích ra ngoại ô.","dating_goal":"long_term","interest_tags":["cycling"]},
+        {"id":"pool-4-c06","bio":"Cuối tuần đạp dọc kênh, về nhà hay đóng kệ gỗ từ đồ cũ.","dating_goal":"long_term","interest_tags":["crafts"]},
+        {"id":"pool-4-c11","bio":"Rất mê đạp xe nhưng chỉ tìm bạn tập chung.","dating_goal":"friendship","interest_tags":["cycling"]},
+        {"id":"pool-4-c04","bio":"Hay làm đèn từ vật liệu tận dụng và muốn tìm người cùng làm.","dating_goal":"get_to_know","interest_tags":["home_decor"]},
+        {"id":"pool-4-c05","bio":"Mê xe đạp đường trường, cuối tuần hay đạp dọc bờ sông.","dating_goal":"long_term","interest_tags":["nature"]},
+        {"id":"pool-4-c01","bio":"Thích dọn kệ, sửa bàn cũ và thử nhiều cách bố trí phòng nhỏ.","dating_goal":"get_to_know","interest_tags":["crafts"]},
+        {"id":"pool-4-c03","bio":"Thích chạy bộ, phòng ở chủ yếu dùng để nghỉ.","dating_goal":"long_term","interest_tags":["running"]},
+        {"id":"pool-4-c02","bio":"Thích đạp tour và tự sửa xe, thích mối quan hệ nghiêm túc.","dating_goal":"marriage","interest_tags":["technology"]},
+        {"id":"pool-4-c12","bio":"Tập đạp bền cuối tuần, thích sửa lại món đồ để dùng tiếp.","dating_goal":"get_to_know","interest_tags":["cycling"]},
+        {"id":"pool-4-c09","bio":"Tự sơn lại ghế, đạp xe đoạn ngắn để đi mua dụng cụ.","dating_goal":"get_to_know","interest_tags":["cycling"]},
+        {"id":"pool-4-c07","bio":"Mình biến đồ cũ thành đồ trang trí và thích thiết kế góc đọc sách.","dating_goal":"long_term","interest_tags":["reading"]}
+      ]
+    },
+    {
+      "id": "pool-5",
+      "split": "check",
+      "scenario": "Tổ chức buổi chơi và luyện ngoại ngữ",
+      "viewers": [
+        {"id":"pool-5-q1","bio":"Cuối tuần hay tổ chức bàn chơi chiến thuật, muốn tìm hiểu người thích gặp trực tiếp và chơi chung.","dating_goal":"get_to_know","interest_tags":["board_games"]},
+        {"id":"pool-5-q2","bio":"Muốn tìm người luyện nói tiếng Anh mỗi tuần. Thích gặp trực tiếp để cùng sửa phát âm, hướng đến lâu dài.","dating_goal":"long_term","interest_tags":["podcasts"]}
+      ],
+      "candidates": [
+        {"id":"pool-5-c11","bio":"Chơi điện tử một mình và hiếm khi tham gia hoạt động gặp mặt.","dating_goal":"get_to_know","interest_tags":["video_games"]},
+        {"id":"pool-5-c12","bio":"Thích game chiến thuật trực tiếp với nhóm nhỏ, cuối tuần rảnh.","dating_goal":"get_to_know","interest_tags":["video_games"]},
+        {"id":"pool-5-c01","bio":"Chơi trò chơi bàn và hay xem video tiếng Anh về luật chơi.","dating_goal":"get_to_know","interest_tags":["board_games"]},
+        {"id":"pool-5-c02","bio":"Có nhóm chơi Catan và hay giải thích luật cho người mới.","dating_goal":"get_to_know","interest_tags":["puzzles"]},
+        {"id":"pool-5-c08","bio":"Mình đã học nghe, muốn nói trực tiếp với người cùng luyện.","dating_goal":"marriage","interest_tags":["language_learning"]},
+        {"id":"pool-5-c10","bio":"Thích hẹn nhóm chơi cờ bàn tại quán, trò chuyện tiếng Anh cơ bản.","dating_goal":"get_to_know","interest_tags":["coffee"]},
+        {"id":"pool-5-c04","bio":"Đang tìm người luyện hội thoại tiếng Anh hằng tuần, thích quen nghiêm túc.","dating_goal":"long_term","interest_tags":["language_learning"]},
+        {"id":"pool-5-c05","bio":"Chỉ muốn tìm bạn chơi board game. Hiện chưa có ý định hẹn hò.","dating_goal":"friendship","interest_tags":["board_games"]},
+        {"id":"pool-5-c06","bio":"Hay tổ chức board game bằng tiếng Anh để cùng luyện nói.","dating_goal":"long_term","interest_tags":["board_games"]},
+        {"id":"pool-5-c09","bio":"Muốn gặp ở quán để luyện giao tiếp và sửa phát âm cho nhau.","dating_goal":"long_term","interest_tags":["coffee"]},
+        {"id":"pool-5-c07","bio":"Có nhóm trao đổi ngôn ngữ, thỉnh thoảng cả nhóm chơi cờ để phá băng.","dating_goal":"long_term","interest_tags":["puzzles"]},
+        {"id":"pool-5-c03","bio":"Thường nghe podcast tiếng Anh nhưng chưa sắp xếp được buổi gặp.","dating_goal":"long_term","interest_tags":["podcasts"]}
+      ]
+    },
+    {
+      "id": "pool-6",
+      "split": "check",
+      "scenario": "Ẩm thực gia đình và hoạt động cộng đồng",
+      "viewers": [
+        {"id":"pool-6-q1","bio":"Thích nấu cơm nhà, thử món Việt và cùng ai đó đi chợ cuối tuần. Mong quen lâu dài.","dating_goal":"long_term","interest_tags":["vietnamese_food"]},
+        {"id":"pool-6-q2","bio":"Cuối tuần mình phụ bếp thiện nguyện và mang suất ăn đi trao. Thích quen người muốn tham gia hoạt động cộng đồng.","dating_goal":"get_to_know","interest_tags":["volunteering"]}
+      ],
+      "candidates": [
+        {"id":"pool-6-c02","bio":"Mình cũng thích các hoạt động nhóm nhưng chỉ tìm bạn xem phim.","dating_goal":"friendship","interest_tags":["movies"]},
+        {"id":"pool-6-c09","bio":"Cuối tuần hay nấu món Bắc, từng tham gia góp thực phẩm cho bếp.","dating_goal":"get_to_know","interest_tags":["cooking"]},
+        {"id":"pool-6-c04","bio":"Đang chia suất cơm cho người bệnh vào sáng Chủ nhật.","dating_goal":"get_to_know","interest_tags":["volunteering"]},
+        {"id":"pool-6-c06","bio":"Thích nấu món quê, hay làm phần dư để gửi người cùng khu phố.","dating_goal":"marriage","interest_tags":["vietnamese_food"]},
+        {"id":"pool-6-c11","bio":"Thích tham gia dọn rác bờ kênh, chưa thử phụ trách bếp.","dating_goal":"get_to_know","interest_tags":["volunteering"]},
+        {"id":"pool-6-c12","bio":"Hay nấu món Việt ở nhà, có phụ chuẩn bị cơm cho bếp cộng đồng.","dating_goal":"long_term","interest_tags":["cooking"]},
+        {"id":"pool-6-c08","bio":"Mình đi chợ, nấu canh ở nhà rồi một buổi mỗi tuần phụ bếp miễn phí.","dating_goal":"long_term","interest_tags":["volunteering"]},
+        {"id":"pool-6-c10","bio":"Mình thích đi chợ sáng, rồi nấu canh và kho cá cho bữa cơm chung.","dating_goal":"long_term","interest_tags":["cooking"]},
+        {"id":"pool-6-c01","bio":"Tìm người cùng ăn cơm nhà, chia sẻ công thức nấu từ gia đình.","dating_goal":"long_term","interest_tags":["vietnamese_food"]},
+        {"id":"pool-6-c07","bio":"Thích phụ bếp từ thiện và đi phát đồ ăn sau khi nấu xong.","dating_goal":"get_to_know","interest_tags":["walking"]},
+        {"id":"pool-6-c03","bio":"Thường đăng ký chuẩn bị suất ăn cùng đội tình nguyện trong khu.","dating_goal":"get_to_know","interest_tags":["cooking"]},
+        {"id":"pool-6-c05","bio":"Thích quay video quán cơm nhà, hiếm khi tự nấu.","dating_goal":"long_term","interest_tags":["vietnamese_food"]}
+      ]
+    }
+  ]
+}

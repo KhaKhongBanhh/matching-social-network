@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "review": "assistant-rubric-review",
+  "judgments": {
+    "pool-1-q1": {"pool-1-c06":0,"pool-1-c07":0,"pool-1-c08":2,"pool-1-c01":0,"pool-1-c02":2,"pool-1-c09":0,"pool-1-c11":2,"pool-1-c12":0,"pool-1-c04":0,"pool-1-c03":2,"pool-1-c05":1,"pool-1-c10":0},
+    "pool-1-q2": {"pool-1-c06":2,"pool-1-c07":0,"pool-1-c08":0,"pool-1-c01":2,"pool-1-c02":1,"pool-1-c09":1,"pool-1-c11":0,"pool-1-c12":2,"pool-1-c04":0,"pool-1-c03":0,"pool-1-c05":2,"pool-1-c10":2},
+    "pool-2-q1": {"pool-2-c01":1,"pool-2-c03":2,"pool-2-c11":2,"pool-2-c04":0,"pool-2-c06":0,"pool-2-c07":0,"pool-2-c02":2,"pool-2-c09":0,"pool-2-c08":0,"pool-2-c05":1,"pool-2-c10":2,"pool-2-c12":0},
+    "pool-2-q2": {"pool-2-c01":2,"pool-2-c03":0,"pool-2-c11":0,"pool-2-c04":1,"pool-2-c06":2,"pool-2-c07":1,"pool-2-c02":1,"pool-2-c09":2,"pool-2-c08":0,"pool-2-c05":2,"pool-2-c10":0,"pool-2-c12":2},
+    "pool-3-q1": {"pool-3-c04":1,"pool-3-c05":2,"pool-3-c02":2,"pool-3-c08":1,"pool-3-c01":0,"pool-3-c03":0,"pool-3-c06":2,"pool-3-c07":0,"pool-3-c11":2,"pool-3-c10":2,"pool-3-c12":1,"pool-3-c09":0},
+    "pool-3-q2": {"pool-3-c04":2,"pool-3-c05":1,"pool-3-c02":0,"pool-3-c08":0,"pool-3-c01":2,"pool-3-c03":0,"pool-3-c06":0,"pool-3-c07":1,"pool-3-c11":0,"pool-3-c10":2,"pool-3-c12":2,"pool-3-c09":2},
+    "pool-4-q1": {"pool-4-c08":0,"pool-4-c10":2,"pool-4-c06":2,"pool-4-c11":0,"pool-4-c04":0,"pool-4-c05":2,"pool-4-c01":0,"pool-4-c03":1,"pool-4-c02":2,"pool-4-c12":2,"pool-4-c09":1,"pool-4-c07":0},
+    "pool-4-q2": {"pool-4-c08":1,"pool-4-c10":0,"pool-4-c06":2,"pool-4-c11":0,"pool-4-c04":2,"pool-4-c05":0,"pool-4-c01":2,"pool-4-c03":0,"pool-4-c02":1,"pool-4-c12":2,"pool-4-c09":2,"pool-4-c07":2},
+    "pool-5-q1": {"pool-5-c11":0,"pool-5-c12":1,"pool-5-c01":2,"pool-5-c02":2,"pool-5-c08":0,"pool-5-c10":2,"pool-5-c04":0,"pool-5-c05":0,"pool-5-c06":2,"pool-5-c09":0,"pool-5-c07":2,"pool-5-c03":0},
+    "pool-5-q2": {"pool-5-c11":0,"pool-5-c12":0,"pool-5-c01":1,"pool-5-c02":0,"pool-5-c08":1,"pool-5-c10":1,"pool-5-c04":2,"pool-5-c05":0,"pool-5-c06":2,"pool-5-c09":1,"pool-5-c07":1,"pool-5-c03":1},
+    "pool-6-q1": {"pool-6-c02":0,"pool-6-c09":2,"pool-6-c04":0,"pool-6-c06":2,"pool-6-c11":0,"pool-6-c12":2,"pool-6-c08":2,"pool-6-c10":2,"pool-6-c01":2,"pool-6-c07":1,"pool-6-c03":1,"pool-6-c05":1},
+    "pool-6-q2": {"pool-6-c02":0,"pool-6-c09":1,"pool-6-c04":2,"pool-6-c06":1,"pool-6-c11":1,"pool-6-c12":2,"pool-6-c08":2,"pool-6-c10":0,"pool-6-c01":0,"pool-6-c07":2,"pool-6-c03":2,"pool-6-c05":0}
+  }
+}

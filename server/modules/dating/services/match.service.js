@@ -15,7 +15,9 @@ const { presentCards, hybridEvidence } = require('./behavioralTracking.service')
 const { recordUnmatch } = require('../../ai_data/services/matchingOutcome.service');
 const { demoAccountEnabled, demoEnabled, observeShadow, rerankDemo } = require('../../ai_data/services/matchingShadow');
 const { createMatchingBatch } = require('../helpers/matchingBatch');
-const { rankCandidates, explainMatch } = require('../helpers/matchingRanker');
+const { rankCandidates, selectRankedCandidates, explainMatch } = require('../helpers/matchingRanker');
+const { bioEmbeddingEnabled, localEmbeddingEnabled, rerankFixtureBios } = require('./bioEmbeddingQA.service');
+const { bioInterestPilotEnabled, rankFixtureInterests } = require('./bioInterestPilot.service');
 const { buildBehavioralScorer } = require('../helpers/behavioralRanking');
 const {
   DATING_USER_ATTRIBUTES, MATCH_USER_ATTRIBUTES, calculateAge,
@@ -167,13 +169,17 @@ class MatchService {
   }
 
   static async presentSuggestionResult(userId, result, { batchToken }, sessionId, transaction) {
-    const { evidence, rankedAt, policyVersion, ...batchResult } = result;
+    const { evidence, rankedAt, policyVersion, embeddingStatus, embeddingMethod, ...batchResult } = result;
     const batch = result.batch ?? createMatchingBatch(userId, { token: batchToken }).batch;
     const demo = demoEnabled(userId);
     const demoItems = demo ? await rerankDemo(userId, result) : null;
+    if (embeddingStatus) batchResult.matchingAiStatus = embeddingStatus;
+    if (embeddingMethod) batchResult.matchingAiMethod = embeddingMethod;
     if (demoAccountEnabled(userId)) batchResult.matchingAiStatus = demoItems ? 'applied' : 'default';
-    // The fixture preview has no policy-attributed presentations or events.
-    batchResult.items = demoItems ?? await presentCards(userId, result.items, {
+    // Fixture-only previews do not write production policy-attributed events.
+    const fixtureOrder = embeddingStatus === 'applied' || embeddingMethod === 'declared-interests';
+    const fixtureItems = demoItems ?? (fixtureOrder ? result.items : null);
+    batchResult.items = fixtureItems ?? await presentCards(userId, result.items, {
       batch, sessionId, rankedAt, evidence, surface: 'DISCOVER', taxonomyVersion: datingCatalog.taxonomy_version,
       policyVersion: policyVersion ?? legacy.version,
     }, transaction);
@@ -200,15 +206,46 @@ class MatchService {
     const batch = createMatchingBatch(userId, { token: batchToken, seed });
     const profile = await discoveryViewer(userId);
     const { distances, where, bind, preference, userWhere } = candidateQuery(userId, profile);
+    const localRanker = localEmbeddingEnabled(userId);
+    const interestPilot = !behavioralScorer && bioInterestPilotEnabled(userId);
     // Full eligible pool, with only the fields needed for scoring. In particular
     // a random pre-limit cannot discard high-signal declarations.
     const candidates = await DatingProfile.findAll({
-      attributes: ['dating_profile_id', 'dating_goal', 'interest_tags', [reciprocalEvidence, 'reciprocal_fit']],
+      attributes: ['dating_profile_id', 'dating_goal', 'interest_tags', [reciprocalEvidence, 'reciprocal_fit'],
+        ...(interestPilot ? ['user_id'] : [])],
       bind, where, raw: true,
       include: [eligibleUser('user', [], userWhere), preference],
     });
     const rankedAt = new Date();
-    const { ranked, selected, baselineRanked } = rankCandidates(profile, candidates, { limit, seed: batch.seed, behavioralScorer });
+    const options = { limit, seed: batch.seed, behavioralScorer };
+    let { ranked, selected, baselineRanked } = rankCandidates(profile, candidates, options);
+    let embeddingStatus, embeddingMethod;
+    if (!behavioralScorer && bioEmbeddingEnabled(userId)) {
+      let semanticOrder = !interestPilot || localRanker
+        ? await rerankFixtureBios(profile, ranked, DatingProfile)
+        : null;
+      if (interestPilot && !semanticOrder?.waiting) {
+        const refined = await rankFixtureInterests(profile, semanticOrder?.order ?? ranked, (ids, transaction) => DatingProfile.findAll({
+          attributes: ['dating_profile_id', 'user_id', 'bio'], bind,
+          where: { ...where, dating_profile_id: { [Op.in]: ids } },
+          include: [eligibleUser('user', [], userWhere)], raw: true, transaction,
+        }));
+        if (semanticOrder?.method !== 'embedding') {
+          semanticOrder = refined ?? semanticOrder;
+        } else if (refined?.method === 'gemini-interests') {
+          semanticOrder = { ...refined, method: 'embedding-gemini-interests' };
+        } else if (refined?.waiting) {
+          semanticOrder = { ...semanticOrder, waiting: true };
+        }
+      }
+      embeddingStatus = semanticOrder && semanticOrder.method !== 'declared-interests' ? 'applied' : 'default';
+      if (semanticOrder) {
+        if (semanticOrder.waiting) embeddingStatus = 'pending';
+        ranked = semanticOrder.order;
+        embeddingMethod = semanticOrder.method;
+        selected = selectRankedCandidates(ranked, options);
+      }
+    }
     const selectedIds = selected.map(({ candidate }) => candidate.dating_profile_id);
     // Recheck eligibility while fetching the display payload, including any
     // reverse rejection or block committed since the ranked read.
@@ -234,7 +271,7 @@ class MatchService {
       returned: rowsById.has(entry.candidate.dating_profile_id),
     }));
     const policyVersion = behavioralScorer ? behavioral.version : hybrid.version;
-    const result = { items, batch: batch.batch, nextBatch: batch.nextBatch, selection, policyVersion };
+    const result = { items, batch: batch.batch, nextBatch: batch.nextBatch, selection, policyVersion, embeddingStatus, embeddingMethod };
     if (!inspect) {
       const exploration = selected.find(entry => entry.selection.kind === 'exploration')?.selection;
       const returned = selected.filter(entry => rowsById.has(entry.candidate.dating_profile_id));

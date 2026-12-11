@@ -251,6 +251,7 @@ function DatingBrowse({ view, onMatch, onProfile, preferences, catalog, session,
   const { result, revalidating, reload } = useDatingData(load, page)
   const currentBatch = result?.value?.batch
   const matchingAiStatus = discovery ? result?.value?.matchingAiStatus : null
+  const combinesE5AndGemini = result?.value?.matchingAiMethod === 'embedding-gemini-interests'
   const nextBatch = () => {
     if (view !== 'matches' && result?.value) session.setBatch(view, result.value.nextBatch)
     reload()
@@ -262,6 +263,11 @@ function DatingBrowse({ view, onMatch, onProfile, preferences, catalog, session,
   useEffect(() => {
     if (discovery) return listenForMatchingInterestChanges(() => reload(true))
   }, [discovery, reload])
+  useEffect(() => {
+    if (matchingAiStatus !== 'pending' || revalidating || busy || pending) return
+    const timer = window.setTimeout(() => { if (!lock.current) reload(true) }, 700)
+    return () => window.clearTimeout(timer)
+  }, [matchingAiStatus, revalidating, busy, pending, reload])
   useEffect(() => {
     if (!discovery || revalidating || !result?.value?.batch || !result.value.items.some(hasMatchReasons)) return
     const timer = window.setTimeout(() => { if (!document.hidden) reload(true) }, reasonRefreshMs)
@@ -369,7 +375,8 @@ function DatingBrowse({ view, onMatch, onProfile, preferences, catalog, session,
         {distanceRadius && <span className="dating-radius-summary">Trong {distanceRadius} km</span>}
       </> : <><Icon name={matches ? 'message' : 'heart'} size={16} />{matches ? 'Những người đã tương hợp' : 'Những người muốn tìm hiểu bạn'}</>}</div>
       {matchingAiStatus && <p className="dating-list-context" role="status">
-        {matchingAiStatus === 'applied' ? 'AI Matching đang xếp hạng gợi ý' : 'Đang dùng xếp hạng mặc định'}
+        {matchingAiStatus === 'applied' ? (combinesE5AndGemini ? 'AI Matching đang xếp hạng bằng E5 và Gemini' : 'AI Matching đang xếp hạng gợi ý')
+          : matchingAiStatus === 'pending' ? 'Đang cập nhật gợi ý từ bio' : 'Đang dùng xếp hạng mặc định'}
       </p>}</div>
       <div className="dating-list-tools">
         {discovery && <button type="button" className="dating-filter-button" aria-label="Bộ lọc" onClick={onProfile}><Icon name="settings" size={18} /><span>Bộ lọc</span></button>}

@@ -11,6 +11,8 @@ const purposes = [
     'Dùng chủ đề từ bài viết công khai bạn đăng hoặc lưu để điều chỉnh gợi ý Hẹn hò.'],
   ['evaluation_training', 'Đóng góp dữ liệu để đánh giá và huấn luyện AI',
     'Cho phép Gần dùng dữ liệu hoạt động đủ điều kiện để đánh giá và huấn luyện mô hình gợi ý.'],
+  ['dating_bio_gemini', 'Phân tích giới thiệu Hẹn hò bằng Google Gemini',
+    'Rút quyền để Gần ngừng gửi phần giới thiệu Hẹn hò của bạn đến Gemini.'],
 ]
 
 export default function MatchingPrivacyPanel({ request }) {
@@ -67,11 +69,13 @@ export default function MatchingPrivacyPanel({ request }) {
     void run(kind, label, update)
   }
 
+  const availablePurposes = scopes ? purposes.filter(([key]) =>
+    Object.hasOwn(scopes, key) && (key !== 'dating_bio_gemini' || scopes[key].granted)) : []
   let summary = 'Đang tải các quyền…'
   if (needsRead && busy !== 'read') summary = 'Chưa xác nhận được trạng thái quyền'
   else if (scopes && !needsRead) {
-    const enabled = purposes.filter(([key]) => scopes[key].granted).length
-    summary = `Đã bật ${enabled} trong ${purposes.length} quyền`
+    const enabled = availablePurposes.filter(([key]) => scopes[key].granted).length
+    summary = `Đã bật ${enabled} trong ${availablePurposes.length} quyền`
   }
 
   return <section id="matching-privacy" className="settings-card matching-privacy-panel" aria-labelledby={title}>
@@ -92,9 +96,9 @@ export default function MatchingPrivacyPanel({ request }) {
       <Button variant="secondary" disabled={Boolean(busy)} onClick={() => start('read')}>Tải lại trạng thái</Button>
     </div>}
     <div id={title + '-details'} hidden={!expanded}>
-      <p className="settings-muted">Bạn có thể rút từng quyền bất cứ lúc nào. Khám phá cơ bản vẫn dùng được khi tắt cả ba quyền.</p>
+      <p className="settings-muted">Bạn có thể rút từng quyền bất cứ lúc nào. Khám phá cơ bản vẫn dùng được khi tắt các quyền này.</p>
       {scopes && !needsRead && <ul className="matching-privacy-list">
-      {purposes.map(([key, label, description]) => {
+      {availablePurposes.map(([key, label, description]) => {
         const { granted, epoch } = scopes[key]
         return <li key={key} className="matching-privacy-row">
           <div>

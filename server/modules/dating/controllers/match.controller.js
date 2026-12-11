@@ -12,7 +12,7 @@ const { observeCard } = require('../services/behavioralTracking.service');
 const getSuggestions = asyncHandler(async (req, res) => {
   const limit = Math.min(parseInt(req.query.limit, 10) || suggestions.defaultLimit, suggestions.maxLimit);
   const super_like_quota = await getSuperLikeQuota(req.user.userId);
-  const { items, batch, nextBatch, presentationBatch, matchingAiStatus } = await MatchService.getSuggestionBatch(req.user.userId, {
+  const { items, batch, nextBatch, presentationBatch, matchingAiStatus, matchingAiMethod } = await MatchService.getSuggestionBatch(req.user.userId, {
     limit, batchToken: req.query.batch, sessionId: req.get('X-Matching-Session'),
   });
   res.set('Cache-Control', 'private, no-store');
@@ -22,6 +22,7 @@ const getSuggestions = asyncHandler(async (req, res) => {
     ...(batch && { batch, next_batch: nextBatch }),
     ...(presentationBatch && { presentation_batch: presentationBatch }),
     ...(matchingAiStatus && { matching_ai_status: matchingAiStatus }),
+    ...(matchingAiMethod && { matching_ai_method: matchingAiMethod }),
   });
 });
 

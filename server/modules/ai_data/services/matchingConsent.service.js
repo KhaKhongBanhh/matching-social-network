@@ -4,11 +4,13 @@ const { consentDefaults } = require('../../../config/matchingPolicy');
 const { readMatchingRetention } = require('../../../config/matchingRetention');
 const { withUserPair } = require('../../friend/helpers/friend.helper');
 const { revokeMatchingData } = require('./matchingDeletion.service');
+const { bioInterestConsentAvailable } = require('../../dating/helpers/bioEmbeddingRanking');
 
 const { MatchingConsent } = models;
 const scopes = Object.freeze(Object.keys(consentDefaults));
 const maxEpoch = 2_147_483_647;
 const apiVersion = 1;
+const bioScope = 'dating_bio_gemini';
 
 function validateScopeChange(body) {
   const { scope, granted, expected_epoch: expectedEpoch } = body || {};
@@ -23,14 +25,40 @@ function scopeState(row, scope) {
   return row ? { granted: row.granted, epoch: row.epoch } : { granted: consentDefaults[scope], epoch: 0 };
 }
 
+async function canOfferBioConsentOnCreation(userId) {
+  if (!bioInterestConsentAvailable(userId)) return false;
+  const [profileCount, choiceCount] = await Promise.all([
+    models.DatingProfile.count({ where: { user_id: userId } }),
+    MatchingConsent.count({ where: { user_id: userId, scope: bioScope } }),
+  ]);
+  return profileCount === 0 && choiceCount === 0;
+}
+
+async function recordBioConsentOnCreation(userId, granted, transaction) {
+  if (!bioInterestConsentAvailable(userId)) {
+    if (granted) throw ApiError.forbidden('Quyền gửi phần giới thiệu Hẹn hò hiện chỉ có trong đợt thử nghiệm.');
+    return;
+  }
+  // The profile creation already holds the user's lock, shared with consent updates.
+  await MatchingConsent.findOrCreate({
+    where: { user_id: userId, scope: bioScope },
+    defaults: { granted, epoch: 1, granted_at: granted ? new Date() : null },
+    transaction,
+  });
+}
+
 async function getScopes(userId, transaction) {
   const rows = await MatchingConsent.findAll({ where: { user_id: userId }, transaction });
   const byScope = new Map(rows.map(row => [row.scope, row]));
-  return { version: apiVersion, scopes: Object.fromEntries(scopes.map(scope => [scope, scopeState(byScope.get(scope), scope)])) };
+  const available = scopes.filter(scope => scope !== bioScope || byScope.get(scope)?.granted || bioInterestConsentAvailable(userId));
+  return { version: apiVersion, scopes: Object.fromEntries(available.map(scope => [scope, scopeState(byScope.get(scope), scope)])) };
 }
 
 async function updateScope(userId, body) {
   const { scope, granted, expectedEpoch } = validateScopeChange(body);
+  if (scope === bioScope && granted && !bioInterestConsentAvailable(userId)) {
+    throw ApiError.forbidden('Quyền gửi bio Hẹn hò hiện chỉ có trong đợt thử nghiệm.');
+  }
   return withUserPair(userId, userId, async transaction => {
     const key = { user_id: userId, scope };
     const row = await MatchingConsent.findOne({ where: key, transaction });
@@ -78,4 +106,5 @@ async function withAuthorizedUse({ scope, actor, subject, occurredAt }, work) {
   }, true);
 }
 
-module.exports = { getScopes, updateScope, withAuthorizedUse, validateScopeChange };
+module.exports = { getScopes, updateScope, withAuthorizedUse, validateScopeChange,
+  canOfferBioConsentOnCreation, recordBioConsentOnCreation };

@@ -1,0 +1,307 @@
+{
+  "version": 1,
+  "groups": [
+    {
+      "id": "extended-01", "split": "check", "scenario": "Tập luyện buổi sáng",
+      "viewers": [
+        {"id":"extended-01-q1","bio":"Tôi mới chạy được 3 km, muốn tìm người tập chậm vào sáng thứ bảy.","dating_goal":"get_to_know","interest_tags":["running"]},
+        {"id":"extended-01-q2","bio":"Tôi thích yoga nhẹ ở nhà để thả lỏng vai, muốn cùng tập đều đặn.","dating_goal":"get_to_know","interest_tags":["yoga"]}
+      ],
+      "candidates": [
+        {"id":"extended-01-c1","bio":"Thứ bảy tôi chạy chậm quanh hồ, mới bắt đầu cự ly 3 km.","dating_goal":"get_to_know","interest_tags":["walking"]},
+        {"id":"extended-01-c2","bio":"Tôi theo các bài thở và yoga phục hồi vai ở nhà.","dating_goal":"get_to_know","interest_tags":["yoga"]},
+        {"id":"extended-01-c3","bio":"Tôi chỉ tập nước rút trên sân và tối nào cũng có giáo án riêng.","dating_goal":"get_to_know","interest_tags":["running"]},
+        {"id":"extended-01-c4","bio":"Cuối tuần tôi rủ bạn vận động nhẹ, đi bộ hoặc duỗi người sau khi bơi.","dating_goal":"get_to_know","interest_tags":["swimming"]},
+        {"id":"extended-01-c5","bio":"Hay tập chuỗi yoga chậm theo video, có thể hẹn trực tuyến.","dating_goal":"get_to_know","interest_tags":["yoga"]},
+        {"id":"extended-01-c6","bio":"Tôi luân phiên đạp xe và chạy bộ nhẹ sáng cuối tuần.","dating_goal":"get_to_know","interest_tags":["cycling"]},
+        {"id":"extended-01-c7","bio":"Thích tìm hiểu đồng hồ đo nhịp chạy nhưng hiện chủ yếu chơi game.","dating_goal":"get_to_know","interest_tags":["technology"]},
+        {"id":"extended-01-c8","bio":"Sẵn sàng chạy xen đi bộ cùng người mới, miễn kết thúc trước 8 giờ.","dating_goal":"get_to_know","interest_tags":["running"]},
+        {"id":"extended-01-c9","bio":"Tôi hay duỗi cơ và tập yoga nhẹ trước giờ đi bộ.","dating_goal":"get_to_know","interest_tags":["walking"]}
+      ]
+    },
+    {
+      "id": "extended-02", "split": "check", "scenario": "Đọc và làm đồ thủ công",
+      "viewers": [
+        {"id":"extended-02-q1","bio":"Thích truyện trinh thám Việt, muốn có người trao đổi giả thuyết trước khi đọc đoạn kết.","dating_goal":"long_term","interest_tags":["reading"]},
+        {"id":"extended-02-q2","bio":"Tôi hay tự đóng sổ tay bằng giấy tái chế, muốn tìm bạn làm cùng.","dating_goal":"long_term","interest_tags":["crafts"]}
+      ],
+      "candidates": [
+        {"id":"extended-02-c1","bio":"Hay đọc trinh thám trong nước rồi lập bảng nghi phạm vui.","dating_goal":"long_term","interest_tags":["reading"]},
+        {"id":"extended-02-c2","bio":"Tôi đóng sổ khâu chỉ, thích làm bìa từ hộp giấy cũ.","dating_goal":"long_term","interest_tags":["crafts"]},
+        {"id":"extended-02-c3","bio":"Mê phim phá án, đôi lúc tìm nguyên tác để đọc thêm.","dating_goal":"long_term","interest_tags":["movies"]},
+        {"id":"extended-02-c4","bio":"Thích minh họa sổ tay, chưa biết đóng gáy nhưng muốn học.","dating_goal":"long_term","interest_tags":["painting"]},
+        {"id":"extended-02-c5","bio":"Đọc sách tâm lý, tò mò về truyện phá án nhưng hiếm đọc.","dating_goal":"long_term","interest_tags":["reading"]},
+        {"id":"extended-02-c6","bio":"Cuối tuần tôi tổ chức đổi giấy vụn và dạy làm sổ nhỏ.","dating_goal":"long_term","interest_tags":["crafts"]},
+        {"id":"extended-02-c7","bio":"Tôi tham gia câu lạc bộ đọc án bí ẩn và giải câu đố cốt truyện.","dating_goal":"long_term","interest_tags":["puzzles"]},
+        {"id":"extended-02-c8","bio":"Thích đánh giá các mẫu sổ dán nhãn thời trang trên mạng.","dating_goal":"long_term","interest_tags":["fashion"]}
+      ]
+    },
+    {
+      "id": "extended-03", "split": "check", "scenario": "Ẩm thực tại nhà",
+      "viewers": [
+        {"id":"extended-03-q1","bio":"Tôi thích thử các món chay miền Trung, thích nấu chung ở nhà.","dating_goal":"get_to_know","interest_tags":["cooking"]},
+        {"id":"extended-03-q2","bio":"Muốn học làm bánh mì men tự nhiên và trao đổi cách nuôi men.","dating_goal":"get_to_know","interest_tags":["baking"]}
+      ],
+      "candidates": [
+        {"id":"extended-03-c1","bio":"Tôi tự làm mì Quảng chay và hay thử rau củ địa phương.","dating_goal":"get_to_know","interest_tags":["vietnamese_food"]},
+        {"id":"extended-03-c2","bio":"Tôi nuôi men cái từ năm ngoái và hay hướng dẫn lần ủ đầu.","dating_goal":"get_to_know","interest_tags":["baking"]},
+        {"id":"extended-03-c3","bio":"Hay nấu món nhà miền Trung, có thể đổi sang nguyên liệu chay.","dating_goal":"get_to_know","interest_tags":["cooking"]},
+        {"id":"extended-03-c4","bio":"Ưa đồ nướng cay ngoài hàng, ở nhà ít khi dùng bếp.","dating_goal":"get_to_know","interest_tags":["street_food"]},
+        {"id":"extended-03-c5","bio":"Tôi bán bánh kem, thỉnh thoảng muốn thử bánh mì có men chua.","dating_goal":"get_to_know","interest_tags":["baking"]},
+        {"id":"extended-03-c6","bio":"Ngày nào cũng nấu chay, đang học các kiểu làm bánh mì lên men.","dating_goal":"get_to_know","interest_tags":["cooking"]},
+        {"id":"extended-03-c7","bio":"Tôi hay đánh giá quán buffet chay nhưng không tự nấu.","dating_goal":"get_to_know","interest_tags":["food_exploration"]},
+        {"id":"extended-03-c8","bio":"Thích uống cà phê với bánh mì, chưa từng nướng bánh.","dating_goal":"get_to_know","interest_tags":["coffee"]}
+      ]
+    },
+    {
+      "id": "extended-04", "split": "check", "scenario": "Học cùng nhau",
+      "viewers": [
+        {"id":"extended-04-q1","bio":"Muốn luyện nói tiếng Nhật 20 phút sau giờ làm, sai thì sửa nhẹ nhàng.","dating_goal":"friendship","interest_tags":["language_learning"]},
+        {"id":"extended-04-q2","bio":"Tôi mới học Python, cần người ghép cặp làm dự án xử lý bảng chi tiêu.","dating_goal":"friendship","interest_tags":["coding"]}
+      ],
+      "candidates": [
+        {"id":"extended-04-c1","bio":"Học N4, tối thường trao đổi hội thoại và sửa câu cho nhau.","dating_goal":"friendship","interest_tags":["language_learning"]},
+        {"id":"extended-04-c2","bio":"Tôi thích dạy Python qua dự án phân loại thu chi CSV.","dating_goal":"friendship","interest_tags":["coding"]},
+        {"id":"extended-04-c3","bio":"Xem anime hằng ngày nhưng thích nghe hơn là tập nói.","dating_goal":"friendship","interest_tags":["movies"]},
+        {"id":"extended-04-c4","bio":"Tôi làm phân tích bảng dữ liệu, có thể ghép cặp làm script nhỏ.","dating_goal":"friendship","interest_tags":["technology"]},
+        {"id":"extended-04-c5","bio":"Tôi muốn luyện tiếng Hàn, mới biết vài câu tiếng Nhật.","dating_goal":"friendship","interest_tags":["language_learning"]},
+        {"id":"extended-04-c6","bio":"Tôi viết ứng dụng game bằng C++, Python chỉ biết sơ.","dating_goal":"friendship","interest_tags":["coding"]},
+        {"id":"extended-04-c7","bio":"Tôi ghi âm hội thoại tiếng Nhật ngắn để luyện nói cùng bạn.","dating_goal":"friendship","interest_tags":["podcasts"]},
+        {"id":"extended-04-c8","bio":"Hay giải Sudoku một mình và không thích gọi điện.","dating_goal":"friendship","interest_tags":["puzzles"]}
+      ]
+    },
+    {
+      "id": "extended-05", "split": "check", "scenario": "Chuyến đi gần",
+      "viewers": [
+        {"id":"extended-05-q1","bio":"Muốn đi tàu cuối tuần đến một thị trấn gần, ưu tiên tiết kiệm và đi bộ.","dating_goal":"casual_dating","interest_tags":["travel"]},
+        {"id":"extended-05-q2","bio":"Thích chụp phố lúc sáng sớm, muốn đi bộ tìm ánh sáng cùng nhau.","dating_goal":"casual_dating","interest_tags":["photography"]}
+      ],
+      "candidates": [
+        {"id":"extended-05-c1","bio":"Hay đi tàu chặng ngắn rồi khám phá trung tâm bằng chân.","dating_goal":"casual_dating","interest_tags":["walking"]},
+        {"id":"extended-05-c2","bio":"Tôi hay dậy trước 6 giờ để chụp chợ sáng bằng máy ảnh nhỏ.","dating_goal":"casual_dating","interest_tags":["photography"]},
+        {"id":"extended-05-c3","bio":"Chuyên du lịch nghỉ dưỡng bằng máy bay, thường ngủ dậy trễ.","dating_goal":"casual_dating","interest_tags":["travel"]},
+        {"id":"extended-05-c4","bio":"Chụp studio tối, hiếm khi mang máy ra ngoài.","dating_goal":"casual_dating","interest_tags":["photography"]},
+        {"id":"extended-05-c5","bio":"Thích thăm bảo tàng tỉnh bằng tàu, hay canh vé rẻ.","dating_goal":"casual_dating","interest_tags":["museums"]},
+        {"id":"extended-05-c6","bio":"Thường chụp phố buổi sáng ở ga nhỏ rồi đi bộ sang khu cũ.","dating_goal":"casual_dating","interest_tags":["travel"]},
+        {"id":"extended-05-c7","bio":"Tôi thích đi bộ sáng trong công viên, chưa quen chụp ảnh phố.","dating_goal":"casual_dating","interest_tags":["walking"]},
+        {"id":"extended-05-c8","bio":"Cuối tuần hay đi trung tâm thương mại mua quần áo.","dating_goal":"casual_dating","interest_tags":["fashion"]}
+      ]
+    },
+    {
+      "id": "extended-06", "split": "check", "scenario": "Trò chơi cuối tuần",
+      "viewers": [
+        {"id":"extended-06-q1","bio":"Thích trò bàn hợp tác, nhóm nhỏ và có thể giải thích luật cho người mới.","dating_goal":"friendship","interest_tags":["board_games"]},
+        {"id":"extended-06-q2","bio":"Tôi muốn chơi co-op trực tuyến tối chủ nhật, tránh chế độ cạnh tranh.","dating_goal":"friendship","interest_tags":["video_games"]}
+      ],
+      "candidates": [
+        {"id":"extended-06-c1","bio":"Tôi hay rủ nhóm bốn chơi giải đố chung và chỉ luật từ đầu.","dating_goal":"friendship","interest_tags":["board_games"]},
+        {"id":"extended-06-c2","bio":"Tối chủ nhật hay chơi game co-op không xếp hạng.","dating_goal":"friendship","interest_tags":["video_games"]},
+        {"id":"extended-06-c3","bio":"Thích escape room theo đội, chưa chơi nhiều trò bàn.","dating_goal":"friendship","interest_tags":["puzzles"]},
+        {"id":"extended-06-c4","bio":"Chỉ chơi đấu hạng solo, mục tiêu lên bảng xếp hạng.","dating_goal":"friendship","interest_tags":["video_games"]},
+        {"id":"extended-06-c5","bio":"Thường mang bộ trò hợp tác dễ học tới quán và ghép đội.","dating_goal":"friendship","interest_tags":["board_games"]},
+        {"id":"extended-06-c6","bio":"Tôi lập phòng co-op tối chủ nhật và giúp người mới kết nối.","dating_goal":"friendship","interest_tags":["technology"]},
+        {"id":"extended-06-c7","bio":"Tôi mê cờ đối kháng và coi trọng chiến thắng.","dating_goal":"friendship","interest_tags":["board_games"]},
+        {"id":"extended-06-c8","bio":"Thích game phối hợp nhưng chỉ online tối thứ tư.","dating_goal":"friendship","interest_tags":["video_games"]}
+      ]
+    },
+    {
+      "id": "extended-07", "split": "check", "scenario": "Chăm thú và hỗ trợ cộng đồng",
+      "viewers": [
+        {"id":"extended-07-q1","bio":"Tôi nuôi mèo già, thích gặp người quan tâm việc chăm mèo lớn tuổi.","dating_goal":"get_to_know","interest_tags":["pets"]},
+        {"id":"extended-07-q2","bio":"Muốn đi tình nguyện phân loại sách cho trẻ em vào cuối tuần.","dating_goal":"get_to_know","interest_tags":["volunteering"]}
+      ],
+      "candidates": [
+        {"id":"extended-07-c1","bio":"Tôi từng nuôi hai mèo trên 12 tuổi và học chỉnh chỗ leo để an toàn.","dating_goal":"get_to_know","interest_tags":["pets"]},
+        {"id":"extended-07-c2","bio":"Tôi soạn sách thiếu nhi cho tủ sách cộng đồng mỗi chủ nhật.","dating_goal":"get_to_know","interest_tags":["reading"]},
+        {"id":"extended-07-c3","bio":"Tôi nuôi chó con, có thể chia sẻ kinh nghiệm cho thú uống thuốc.","dating_goal":"get_to_know","interest_tags":["pets"]},
+        {"id":"extended-07-c4","bio":"Hay hỗ trợ bếp cộng đồng vào tối thứ hai.","dating_goal":"get_to_know","interest_tags":["volunteering"]},
+        {"id":"extended-07-c5","bio":"Tôi nhận sách quyên góp, lọc theo độ tuổi và giao vào thứ bảy.","dating_goal":"get_to_know","interest_tags":["volunteering"]},
+        {"id":"extended-07-c6","bio":"Tôi thích ngắm chim và cần nhà không có thú cưng.","dating_goal":"get_to_know","interest_tags":["nature"]},
+        {"id":"extended-07-c7","bio":"Đang chăm mèo lớn tuổi tại trạm cứu hộ, thích trò chuyện về dinh dưỡng.","dating_goal":"get_to_know","interest_tags":["pets"]},
+        {"id":"extended-07-c8","bio":"Thích sưu tập sách hiếm và không cho mượn bộ sách.","dating_goal":"get_to_know","interest_tags":["reading"]}
+      ]
+    },
+    {
+      "id": "extended-08", "split": "check", "scenario": "Hoạt động nhẹ ngoài trời",
+      "viewers": [
+        {"id":"extended-08-q1","bio":"Tôi muốn trồng rau trên ban công nhỏ, thích trao đổi hạt hoặc mẹo tưới.","dating_goal":"long_term","interest_tags":["gardening"]},
+        {"id":"extended-08-q2","bio":"Tôi đạp xe thư thả ngày chủ nhật, thích tuyến bằng phẳng dọc sông.","dating_goal":"long_term","interest_tags":["cycling"]}
+      ],
+      "candidates": [
+        {"id":"extended-08-c1","bio":"Tôi có thùng rau nhỏ ở chung cư, thường chia hạt giống với hàng xóm.","dating_goal":"long_term","interest_tags":["gardening"]},
+        {"id":"extended-08-c2","bio":"Tôi đạp chậm mỗi chủ nhật trên đường ven sông ít dốc.","dating_goal":"long_term","interest_tags":["cycling"]},
+        {"id":"extended-08-c3","bio":"Tôi chăm cây cảnh trong phòng và đang tìm hiểu cách tưới.","dating_goal":"long_term","interest_tags":["nature"]},
+        {"id":"extended-08-c4","bio":"Thích leo dốc bằng xe đường trường và tập theo tốc độ mục tiêu.","dating_goal":"long_term","interest_tags":["cycling"]},
+        {"id":"extended-08-c5","bio":"Tự chế tưới nhỏ giọt cho dãy rau trên ban công.","dating_goal":"long_term","interest_tags":["gardening"]},
+        {"id":"extended-08-c6","bio":"Tôi đạp xe chậm tới bờ kè rồi nghỉ ăn sáng ngày cuối tuần.","dating_goal":"long_term","interest_tags":["picnics"]},
+        {"id":"extended-08-c7","bio":"Hay đi ven sông, không có xe nhưng thích các cung đường phẳng.","dating_goal":"long_term","interest_tags":["walking"]},
+        {"id":"extended-08-c8","bio":"Tôi hay xem video xe đạp và làm vườn, chủ yếu giải trí trong nhà.","dating_goal":"long_term","interest_tags":["technology"]}
+      ]
+    },
+    {
+      "id": "extended-09", "split": "check", "scenario": "Văn hóa địa phương",
+      "viewers": [
+        {"id":"extended-09-q1","bio":"Tôi thích bảo tàng lịch sử địa phương, thường đọc kỹ chú thích hiện vật.","dating_goal":"get_to_know","interest_tags":["museums"]},
+        {"id":"extended-09-q2","bio":"Muốn đi nghe nhạc acoustic ở quán nhỏ có thể nói chuyện.","dating_goal":"get_to_know","interest_tags":["music"]}
+      ],
+      "candidates": [
+        {"id":"extended-09-c1","bio":"Tôi đi bảo tàng lịch sử quận và ghi chép chuyện đằng sau hiện vật.","dating_goal":"get_to_know","interest_tags":["museums"]},
+        {"id":"extended-09-c2","bio":"Tôi thích đêm guitar mộc lúc quán ít khách.","dating_goal":"get_to_know","interest_tags":["music"]},
+        {"id":"extended-09-c3","bio":"Đọc hồi ký về phố cũ nhưng hiếm đi bảo tàng.","dating_goal":"get_to_know","interest_tags":["reading"]},
+        {"id":"extended-09-c4","bio":"Hay đi sân vận động nghe rock lớn, thích đứng gần loa.","dating_goal":"get_to_know","interest_tags":["music"]},
+        {"id":"extended-09-c5","bio":"Tôi ưu tiên các bảo tàng vùng và thích xin hướng dẫn viên giải thích.","dating_goal":"get_to_know","interest_tags":["travel"]},
+        {"id":"extended-09-c6","bio":"Tôi hay tìm quán nhỏ có ban acoustic nhẹ để trò chuyện.","dating_goal":"get_to_know","interest_tags":["coffee"]},
+        {"id":"extended-09-c7","bio":"Thích chụp mặt tiền bảo tàng rồi đi tiếp vì không thích đọc bảng.","dating_goal":"get_to_know","interest_tags":["photography"]},
+        {"id":"extended-09-c8","bio":"Chỉ nghe phỏng vấn nghệ sĩ qua podcast, ít ra ngoài.","dating_goal":"get_to_know","interest_tags":["podcasts"]}
+      ]
+    },
+    {
+      "id": "extended-10", "split": "check", "scenario": "Nghỉ ngơi cuối tuần",
+      "viewers": [
+        {"id":"extended-10-q1","bio":"Muốn đi biển lúc ít người, bơi nông hoặc ngồi đọc sáng sớm.","dating_goal":"casual_dating","interest_tags":["beaches"]},
+        {"id":"extended-10-q2","bio":"Tôi muốn cắm trại một đêm gần thành phố, thích chuẩn bị tối giản.","dating_goal":"casual_dating","interest_tags":["camping"]}
+      ],
+      "candidates": [
+        {"id":"extended-10-c1","bio":"Tôi hay bơi sát bờ lúc bình minh và tránh bãi đông.","dating_goal":"casual_dating","interest_tags":["beaches"]},
+        {"id":"extended-10-c2","bio":"Tôi có lều nhỏ cho một đêm ở bãi cách phố khoảng một giờ.","dating_goal":"casual_dating","interest_tags":["camping"]},
+        {"id":"extended-10-c3","bio":"Tôi thích đọc ở quán yên, có thể mang sách ra bờ biển.","dating_goal":"casual_dating","interest_tags":["reading"]},
+        {"id":"extended-10-c4","bio":"Chuyên đi xuyên rừng ba ngày, mang nhiều dụng cụ sinh tồn.","dating_goal":"casual_dating","interest_tags":["trekking"]},
+        {"id":"extended-10-c5","bio":"Tôi hay mang ghế và sách ra bãi vắng từ sáng sớm.","dating_goal":"casual_dating","interest_tags":["picnics"]},
+        {"id":"extended-10-c6","bio":"Tò mò thử cắm trại qua đêm gần thành phố, có túi ngủ nhẹ.","dating_goal":"casual_dating","interest_tags":["nature"]},
+        {"id":"extended-10-c7","bio":"Luyện bơi trong hồ vào giờ đông người.","dating_goal":"casual_dating","interest_tags":["swimming"]},
+        {"id":"extended-10-c8","bio":"Thích resort có tiệc tối và không muốn ngủ lều.","dating_goal":"casual_dating","interest_tags":["travel"]}
+      ]
+    },
+    {
+      "id": "extended-11", "split": "check", "scenario": "Mục tiêu khác nhau",
+      "viewers": [
+        {"id":"extended-11-q1","bio":"Tìm mối quan hệ lâu dài và muốn đánh cầu lông đôi mỗi tuần.","dating_goal":"long_term","interest_tags":["badminton"]},
+        {"id":"extended-11-q2","bio":"Tôi mong gắn bó lâu dài và thích khám phá các quán cà phê yên.","dating_goal":"long_term","interest_tags":["coffee"]}
+      ],
+      "candidates": [
+        {"id":"extended-11-c1","bio":"Muốn quen nghiêm túc, chơi cầu lông đôi sau giờ làm.","dating_goal":"long_term","interest_tags":["badminton"]},
+        {"id":"extended-11-c2","bio":"Tìm người gắn bó, mê thử quán nhỏ có góc yên.","dating_goal":"long_term","interest_tags":["coffee"]},
+        {"id":"extended-11-c3","bio":"Có thể đánh đôi đều nhưng tôi chỉ muốn tìm bạn chơi.","dating_goal":"friendship","interest_tags":["badminton"]},
+        {"id":"extended-11-c4","bio":"Khám phá quán yên hằng tuần, hiện chỉ muốn hẹn hò thoải mái.","dating_goal":"casual_dating","interest_tags":["coffee"]},
+        {"id":"extended-11-c5","bio":"Tôi muốn ổn định, thích vận động nhẹ và sẵn sàng học cầu lông đôi.","dating_goal":"long_term","interest_tags":["walking"]},
+        {"id":"extended-11-c6","bio":"Mong tìm hiểu lâu dài, hay thử quán cà phê yên để đọc sách.","dating_goal":"long_term","interest_tags":["tea"]},
+        {"id":"extended-11-c7","bio":"Mong cưới sớm, chủ yếu xem bóng đá ở quán đông.","dating_goal":"marriage","interest_tags":["football"]},
+        {"id":"extended-11-c8","bio":"Thích chơi cầu lông đơn và không thích ngồi quán lâu.","dating_goal":"long_term","interest_tags":["badminton"]}
+      ]
+    },
+    {
+      "id": "extended-12", "split": "check", "scenario": "Bio mơ hồ và tín hiệu gián tiếp",
+      "viewers": [
+        {"id":"extended-12-q1","bio":"Muốn quan sát bầu trời đêm ở nơi ít đèn, tôi chưa biết dùng kính.","dating_goal":"get_to_know","interest_tags":["astronomy"]},
+        {"id":"extended-12-q2","bio":"Muốn học nhảy salsa từ đầu, ưu tiên lớp nhẹ nhàng cho người mới.","dating_goal":"get_to_know","interest_tags":["dancing"]}
+      ],
+      "candidates": [
+        {"id":"extended-12-c1","bio":"Tôi hay ra bãi tối nhìn sao, có thể chỉ bạn dùng ống nhòm.","dating_goal":"get_to_know","interest_tags":["science"]},
+        {"id":"extended-12-c2","bio":"Tôi học nhịp Latin và hay rủ người mới tới buổi tập salsa chậm.","dating_goal":"get_to_know","interest_tags":["music"]},
+        {"id":"extended-12-c3","bio":"Tôi bán đồ trang trí chủ đề vũ trụ, tối thường ở nhà.","dating_goal":"get_to_know","interest_tags":["astronomy"]},
+        {"id":"extended-12-c4","bio":"Chỉ nhận luyện vũ đạo biểu diễn cho người đã học lâu.","dating_goal":"get_to_know","interest_tags":["dancing"]},
+        {"id":"extended-12-c5","bio":"Tôi chụp dải Ngân Hà ở vùng ít đèn và sẵn lòng hướng dẫn.","dating_goal":"get_to_know","interest_tags":["nature"]},
+        {"id":"extended-12-c6","bio":"Tôi đi lớp salsa nhập môn, thích cùng bạn tập từng động tác.","dating_goal":"get_to_know","interest_tags":["dancing"]},
+        {"id":"extended-12-c7","bio":"Thích phim về tàu vũ trụ hoặc xem video nhảy.","dating_goal":"get_to_know","interest_tags":["movies"]},
+        {"id":"extended-12-c8","bio":"","dating_goal":"get_to_know","interest_tags":["astronomy"]},
+        {"id":"extended-12-c9","bio":"","dating_goal":"get_to_know","interest_tags":["dancing"]}
+      ]
+    },
+    {
+      "id": "extended-13", "split": "check", "scenario": "Nhiều lựa chọn phù hợp và ứng viên gần giống",
+      "viewers": [{"id":"extended-13-q1","bio":"Tập cầu lông đôi cuối tuần với người mới, mục tiêu chơi vui chứ không thi đấu.","dating_goal":"get_to_know","interest_tags":["badminton"]}],
+      "candidates": [
+        {"id":"extended-13-c1","bio":"Tôi chỉ nhận bạn đánh đôi trình độ giải quận, các trận cuối tuần.","dating_goal":"get_to_know","interest_tags":["badminton"]},
+        {"id":"extended-13-c2","bio":"Tôi chơi đánh đôi nhẹ vào thứ bảy và thích hướng dẫn người mới.","dating_goal":"get_to_know","interest_tags":["walking"]},
+        {"id":"extended-13-c3","bio":"Tập đánh đơn kỹ thuật thứ hai và thứ tư, không chơi cuối tuần.","dating_goal":"get_to_know","interest_tags":["badminton"]},
+        {"id":"extended-13-c4","bio":"Tối chủ nhật tôi đi sân nhóm nhỏ, có thể chia đội cho ai vừa tập.","dating_goal":"get_to_know","interest_tags":["badminton"]},
+        {"id":"extended-13-c5","bio":"Thích cầu lông đôi cuối tuần và luôn tính điểm để tuyển đội thi đấu.","dating_goal":"get_to_know","interest_tags":["badminton"]},
+        {"id":"extended-13-c6","bio":"Sáng thứ bảy thường chơi đôi giải trí, tôi có dư vợt cho bạn mới.","dating_goal":"get_to_know","interest_tags":["yoga"]},
+        {"id":"extended-13-c7","bio":"Thường tổ chức giải cầu lông đôi cuối tuần, chủ yếu làm trọng tài.","dating_goal":"get_to_know","interest_tags":["badminton"]},
+        {"id":"extended-13-c8","bio":"Hay đổi giữa bơi và đánh cầu đôi nhóm bạn vào sáng chủ nhật, không phân trình.","dating_goal":"get_to_know","interest_tags":["swimming"]},
+        {"id":"extended-13-c9","bio":"Chơi bóng đá sân bảy sáng thứ bảy, không biết đánh cầu lông.","dating_goal":"get_to_know","interest_tags":["football"]},
+        {"id":"extended-13-c10","bio":"Vừa học giao cầu, muốn tìm bạn mới chơi nhẹ nhàng cuối tuần.","dating_goal":"get_to_know","interest_tags":["badminton"]}
+      ]
+    },
+    {
+      "id": "extended-14", "split": "check", "scenario": "Nhiều lựa chọn phù hợp và ứng viên gần giống",
+      "viewers": [{"id":"extended-14-q1","bio":"Tìm bạn luyện nói tiếng Anh qua cuộc gọi ngắn vào tối ngày thường, ưu tiên sửa lỗi cho nhau.","dating_goal":"get_to_know","interest_tags":["language_learning"]}],
+      "candidates": [
+        {"id":"extended-14-c1","bio":"Dạy tiếng Anh buổi tối nhưng chỉ nhận lớp luyện đọc theo giáo trình.","dating_goal":"get_to_know","interest_tags":["language_learning"]},
+        {"id":"extended-14-c2","bio":"Tối ngày thường tôi gọi 15 phút để kể chuyện bằng tiếng Anh và góp ý phát âm.","dating_goal":"get_to_know","interest_tags":["podcasts"]},
+        {"id":"extended-14-c3","bio":"Tôi thích trò chuyện bằng tiếng Anh cả buổi sáng thứ bảy.","dating_goal":"get_to_know","interest_tags":["language_learning"]},
+        {"id":"extended-14-c4","bio":"Tôi hay hẹn gọi mười phút sau bữa tối để sửa câu tiếng Anh cùng bạn.","dating_goal":"get_to_know","interest_tags":["technology"]},
+        {"id":"extended-14-c5","bio":"Tối nào tôi cũng học tiếng Anh trên app, hiện tránh cuộc gọi.","dating_goal":"get_to_know","interest_tags":["language_learning"]},
+        {"id":"extended-14-c6","bio":"Có thể nói tiếng Anh hai đoạn ngắn tối thứ ba và gửi nhận xét cho nhau.","dating_goal":"get_to_know","interest_tags":["reading"]},
+        {"id":"extended-14-c7","bio":"Thường gọi tối để luyện hội thoại tiếng Tây Ban Nha, hiện không luyện tiếng Anh.","dating_goal":"get_to_know","interest_tags":["language_learning"]},
+        {"id":"extended-14-c8","bio":"Luyện phản xạ tiếng Anh 20 phút các tối trong tuần và muốn trao đổi góp ý.","dating_goal":"get_to_know","interest_tags":["language_learning"]},
+        {"id":"extended-14-c9","bio":"Thích nghe podcast tiếng Anh trên đường về nhưng ít khi trò chuyện.","dating_goal":"get_to_know","interest_tags":["podcasts"]},
+        {"id":"extended-14-c10","bio":"Hẹn nói tiếng Anh qua điện thoại 15 phút sau 8 giờ tối trong tuần, có thể sửa lỗi lẫn nhau.","dating_goal":"get_to_know","interest_tags":["coffee"]}
+      ]
+    },
+    {
+      "id": "extended-15", "split": "check", "scenario": "Nhiều lựa chọn phù hợp và ứng viên gần giống",
+      "viewers": [{"id":"extended-15-q1","bio":"Thích tự làm bữa chay nhanh từ đậu và rau tươi, cần người cùng nấu thay vì chỉ đi ăn ngoài.","dating_goal":"get_to_know","interest_tags":["cooking"]}],
+      "candidates": [
+        {"id":"extended-15-c1","bio":"Tôi nấu cùng bạn món đậu phụ rau củ trong một chảo, tầm hai mươi phút.","dating_goal":"get_to_know","interest_tags":["cooking"]},
+        {"id":"extended-15-c2","bio":"Thích món chay nhưng chỉ đi ăn ở quán, không vào bếp.","dating_goal":"get_to_know","interest_tags":["vietnamese_food"]},
+        {"id":"extended-15-c3","bio":"Hay rủ cùng chuẩn bị bữa chay ngày thường bằng đậu phụ và rau mùa.","dating_goal":"get_to_know","interest_tags":["food_exploration"]},
+        {"id":"extended-15-c4","bio":"Nấu món nhiều thịt và muốn mọi người thử công thức nguyên bản.","dating_goal":"get_to_know","interest_tags":["cooking"]},
+        {"id":"extended-15-c5","bio":"Rau trồng ở nhà thường đem xào cùng đậu hũ nhanh, thích đổi công thức khi cùng nấu.","dating_goal":"get_to_know","interest_tags":["gardening"]},
+        {"id":"extended-15-c6","bio":"Tôi làm mâm cỗ chay cầu kỳ mất nửa ngày, muốn tự chuẩn bị.","dating_goal":"get_to_know","interest_tags":["cooking"]},
+        {"id":"extended-15-c7","bio":"Thích các quầy đồ chay để mua đồ ăn sẵn mang về.","dating_goal":"get_to_know","interest_tags":["street_food"]},
+        {"id":"extended-15-c8","bio":"Cuối ngày tôi thích cùng bạn luộc rau, làm đậu sốt và dọn nhanh trong nửa giờ.","dating_goal":"get_to_know","interest_tags":["cooking"]},
+        {"id":"extended-15-c9","bio":"Rủ bạn tự nấu món đậu và rau ít bước khi không có nhiều thời gian.","dating_goal":"get_to_know","interest_tags":["baking"]},
+        {"id":"extended-15-c10","bio":"Sưu tầm món chay trên mạng và hiếm khi nấu.","dating_goal":"get_to_know","interest_tags":["cooking"]}
+      ]
+    },
+    {
+      "id": "extended-16", "split": "check", "scenario": "Nhiều lựa chọn phù hợp và ứng viên gần giống",
+      "viewers": [{"id":"extended-16-q1","bio":"Muốn chụp ảnh kiến trúc buổi sáng sớm ở phố cũ, đi bộ và tập bố cục.","dating_goal":"get_to_know","interest_tags":["photography"]}],
+      "candidates": [
+        {"id":"extended-16-c1","bio":"Tôi chỉ chụp ảnh kiến trúc bằng drone lúc trưa.","dating_goal":"get_to_know","interest_tags":["photography"]},
+        {"id":"extended-16-c2","bio":"Hay đi ngõ cổ lúc sáu giờ, tìm đường nét nhà cũ để luyện bố cục ảnh.","dating_goal":"get_to_know","interest_tags":["walking"]},
+        {"id":"extended-16-c3","bio":"Chụp đường phố buổi tối và ưu tiên chân dung người qua đường.","dating_goal":"get_to_know","interest_tags":["photography"]},
+        {"id":"extended-16-c4","bio":"Thường rủ bạn đi bộ ngắm nhà cổ đầu ngày và thử góc chụp đường nét.","dating_goal":"get_to_know","interest_tags":["museums"]},
+        {"id":"extended-16-c5","bio":"Tôi chỉnh ảnh kiến trúc trong studio, không ra chụp.","dating_goal":"get_to_know","interest_tags":["photography"]},
+        {"id":"extended-16-c6","bio":"Đi bộ buổi sớm ở khu phố lâu đời, hay tập chụp cửa vòm và mặt tiền.","dating_goal":"get_to_know","interest_tags":["travel"]},
+        {"id":"extended-16-c7","bio":"Chạy ở phố cũ trước giờ làm, thường không dừng chụp.","dating_goal":"get_to_know","interest_tags":["walking"]},
+        {"id":"extended-16-c8","bio":"Thích tìm góc đối xứng của các công trình cũ lúc bình minh khi đi bộ.","dating_goal":"get_to_know","interest_tags":["photography"]},
+        {"id":"extended-16-c9","bio":"Chụp mẫu ở trung tâm mua sắm mới vào buổi tối.","dating_goal":"get_to_know","interest_tags":["fashion"]},
+        {"id":"extended-16-c10","bio":"Muốn đi bộ qua khu nhà cổ sáng sớm và trao đổi cách đóng khung từng mặt tiền.","dating_goal":"get_to_know","interest_tags":["photography"]}
+      ]
+    },
+    {
+      "id": "extended-17", "split": "check", "scenario": "Nhiều lựa chọn phù hợp và ứng viên gần giống",
+      "viewers": [{"id":"extended-17-q1","bio":"Muốn chơi board game hợp tác 45 phút hoặc ngắn hơn, có người mới và tránh đấu loại.","dating_goal":"get_to_know","interest_tags":["board_games"]}],
+      "candidates": [
+        {"id":"extended-17-c1","bio":"Chuyên tổ chức board game hợp tác theo chiến dịch kéo dài ba tiếng.","dating_goal":"get_to_know","interest_tags":["board_games"]},
+        {"id":"extended-17-c2","bio":"Thích trò bàn giải đố cùng nhau 30 phút, có thể hướng dẫn từ đầu.","dating_goal":"get_to_know","interest_tags":["puzzles"]},
+        {"id":"extended-17-c3","bio":"Chơi nhanh 30 phút nhưng có luật loại từng người.","dating_goal":"get_to_know","interest_tags":["board_games"]},
+        {"id":"extended-17-c4","bio":"Cuối tuần mang trò hợp tác 40 phút đến quán, chỉ luật cho người mới.","dating_goal":"get_to_know","interest_tags":["coffee"]},
+        {"id":"extended-17-c5","bio":"Dạy board game hợp tác cho tân thủ nhưng buổi nào cũng kéo dài hai tiếng.","dating_goal":"get_to_know","interest_tags":["board_games"]},
+        {"id":"extended-17-c6","bio":"Rủ nhóm thử trò hợp tác tầm nửa tiếng, cả nhóm chơi đến cuối.","dating_goal":"get_to_know","interest_tags":["board_games"]},
+        {"id":"extended-17-c7","bio":"Thường thi đấu loại trực tiếp theo bảng xếp hạng câu lạc bộ.","dating_goal":"get_to_know","interest_tags":["board_games"]},
+        {"id":"extended-17-c8","bio":"Tôi tự làm bộ trò bàn hợp tác dễ học, mỗi ván khoảng 35 phút.","dating_goal":"get_to_know","interest_tags":["crafts"]},
+        {"id":"extended-17-c9","bio":"Hay giải trò bàn chung chừng 40 phút và chia gợi ý cho từng người mới.","dating_goal":"get_to_know","interest_tags":["puzzles"]},
+        {"id":"extended-17-c10","bio":"Chỉ chơi game online, thường tham gia giải đấu.","dating_goal":"get_to_know","interest_tags":["video_games"]}
+      ]
+    },
+    {
+      "id": "extended-18", "split": "check", "scenario": "Nhiều lựa chọn phù hợp và ứng viên gần giống",
+      "viewers": [{"id":"extended-18-q1","bio":"Rủ đạp xe nhẹ 10–15 km dọc sông chủ nhật, hợp với người mới đi đường dài.","dating_goal":"get_to_know","interest_tags":["cycling"]}],
+      "candidates": [
+        {"id":"extended-18-c1","bio":"Chủ nhật leo đèo tập 60 km, chỉ đi theo nhóm tốc độ cao.","dating_goal":"get_to_know","interest_tags":["cycling"]},
+        {"id":"extended-18-c2","bio":"Thường đưa người mới đạp 12 km dọc bờ kè sáng chủ nhật.","dating_goal":"get_to_know","interest_tags":["walking"]},
+        {"id":"extended-18-c3","bio":"Đạp xe ven sông chủ nhật nhưng chạy liên tục 50 km.","dating_goal":"get_to_know","interest_tags":["cycling"]},
+        {"id":"extended-18-c4","bio":"Tôi đạp khoảng 10 km dọc sông rồi ăn sáng, đi rất chậm vào chủ nhật.","dating_goal":"get_to_know","interest_tags":["picnics"]},
+        {"id":"extended-18-c5","bio":"Thích cung đường bằng và đi chậm nhưng chỉ rảnh trong tuần.","dating_goal":"get_to_know","interest_tags":["cycling"]},
+        {"id":"extended-18-c6","bio":"Hay dẫn nhóm mới đi vòng 15 km đường sông chủ nhật và nghỉ giữa đường.","dating_goal":"get_to_know","interest_tags":["cycling"]},
+        {"id":"extended-18-c7","bio":"Chạy bộ ven sông cuối tuần, hiện không có xe.","dating_goal":"get_to_know","interest_tags":["running"]},
+        {"id":"extended-18-c8","bio":"Sáng chủ nhật tôi ghé bờ sông bằng xe đạp, vòng đi khoảng 13 km và không tính thời gian.","dating_goal":"get_to_know","interest_tags":["nature"]},
+        {"id":"extended-18-c9","bio":"Chủ nhật sẵn lòng đi cùng người mới trên đoạn đường sông bằng khoảng 12 km.","dating_goal":"get_to_know","interest_tags":["cycling"]},
+        {"id":"extended-18-c10","bio":"Chủ nhật đạp trong nhà bằng máy và tập theo công suất.","dating_goal":"get_to_know","interest_tags":["cycling"]}
+      ]
+    }
+  ]
+}

@@ -16,6 +16,11 @@ const upsertProfileValidator = [
     .trim()
     .isLength({ max: 1000 }).withMessage('bio tối đa 1000 ký tự'),
   optionalBoolean('is_active', 'is_active'),
+  body('bio_gemini_consent').optional()
+    .custom(value => [true, false, 'true', 'false'].includes(value))
+    .withMessage('Lựa chọn gửi giới thiệu cho Gemini phải là true hoặc false.')
+    .bail()
+    .customSanitizer(value => value === true || value === 'true'),
 ];
 
 const preferencesValidator = [

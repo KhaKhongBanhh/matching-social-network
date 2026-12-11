@@ -6,9 +6,13 @@ const ApiResponse = require('../../../utils/ApiResponse');
 const asyncHandler = require('../../../utils/asyncHandler');
 const { regionOptions } = require('../helpers/datingRegions');
 const { datingCatalog } = require('../helpers/datingCatalog');
+const { canOfferBioConsentOnCreation } = require('../../ai_data/services/matchingConsent.service');
 
 const getRegions = (_req, res) => ApiResponse.success(res, 200, 'Success', regionOptions);
-const getCatalog = (_req, res) => ApiResponse.success(res, 200, 'Success', datingCatalog);
+const getCatalog = asyncHandler(async (req, res) => {
+  const offer = await canOfferBioConsentOnCreation(req.user.userId);
+  return ApiResponse.success(res, 200, 'Success', datingCatalog, offer ? { offer_bio_gemini_consent: true } : null);
+});
 
 /**
  * GET /api/v1/dating/profile

@@ -27,6 +27,7 @@ function PendingPhoto({ file, disabled, onRemove }) {
 export default function DatingProfileEditor({ profile, user, catalogResult, reloadCatalog, onChange, mode = 'profile' }) {
   const [preview, setPreview] = useState(false)
   const [bio, setBio] = useState(profile?.bio ?? '')
+  const [bioGeminiConsent, setBioGeminiConsent] = useState(false)
   const [regionCode, setRegionCode] = useState(profile?.region_code ?? '')
   const [goalDraft, setGoalDraft] = useState()
   const [tagsDraft, setTagsDraft] = useState()
@@ -48,6 +49,8 @@ export default function DatingProfileEditor({ profile, user, catalogResult, relo
   const changedGoal = goal !== savedGoal
   const changedTags = tags.length !== savedTags.length || tags.some((id, index) => id !== savedTags[index])
   const catalog = catalogResult?.value
+  const offerBioGeminiConsent = !profile && catalog?.offerBioGeminiConsent
+  const waitingForCatalog = !profile && !catalogResult
   useEffect(() => {
     const controller = new AbortController()
     dating.regions(controller.signal).then(items => {
@@ -102,12 +105,14 @@ export default function DatingProfileEditor({ profile, user, catalogResult, relo
 
   const saveProfile = event => {
     event.preventDefault()
+    if (waitingForCatalog) return
     void run(async () => {
       const latest = await dating.saveProfile({
         bio, active: profile ? undefined : true, files,
         regionCode: regionCode !== (profile?.region_code ?? '') ? regionCode : undefined,
         datingGoal: changedGoal ? goal : undefined,
         interestTags: changedTags ? tags : undefined,
+        bioGeminiConsent: offerBioGeminiConsent ? bioGeminiConsent : undefined,
       })
       onChange(latest)
       setBio(latest.bio ?? '')
@@ -201,6 +206,11 @@ export default function DatingProfileEditor({ profile, user, catalogResult, relo
           <label htmlFor="dating-bio">Giới thiệu</label>
           <textarea id="dating-bio" rows={3} maxLength={1000} value={bio} onChange={event => setBio(event.target.value)} disabled={disabled} placeholder="Một điều bạn muốn người khác biết về mình…" />
         </div>
+        {offerBioGeminiConsent && <label className="dating-bio-consent">
+          <input type="checkbox" checked={bioGeminiConsent} disabled={disabled}
+            onChange={event => setBioGeminiConsent(event.target.checked)} />
+          <span>Cho phép Gần sử dụng thông tin phần giới thiệu để cải thiện gợi ý</span>
+        </label>}
         {catalog ? <DatingProfileFields catalog={catalog} goal={goal} tags={tags} onGoal={setGoalDraft} onTags={setTagsDraft} disabled={disabled} />
           : catalogResult?.error ? <div className="dating-draft-recovery">
             <p className="dating-error" role="alert">Chưa tải được danh mục mục tiêu và sở thích.</p>
@@ -217,7 +227,7 @@ export default function DatingProfileEditor({ profile, user, catalogResult, relo
           <p id="dating-region-hint" className="dating-muted">Gần dùng điểm đại diện của khu vực để ước tính khoảng cách.</p>
           {regionsError && <Button variant="secondary" onClick={() => { setRegionsError(false); setRegionRequest(attempt => attempt + 1) }}>Tải lại danh sách khu vực</Button>}
         </div>
-        <Button type="submit" disabled={disabled || (profile && bio.trim() === (profile.bio ?? '') &&
+        <Button type="submit" disabled={disabled || waitingForCatalog || (profile && bio.trim() === (profile.bio ?? '') &&
           regionCode === (profile.region_code ?? '') && !files.length && !changedGoal && !changedTags)}>
           {profile ? 'Lưu hồ sơ' : 'Bật hồ sơ Hẹn hò'}
         </Button>

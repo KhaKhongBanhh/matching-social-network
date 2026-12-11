@@ -86,13 +86,15 @@ export const dating = {
     return data
   },
   async catalog(signal) {
-    return parseDatingCatalog((await request('/catalog', { signal })).data)
+    const { data, meta } = await request('/catalog', { signal })
+    return { ...parseDatingCatalog(data), offerBioGeminiConsent: meta?.offer_bio_gemini_consent === true }
   },
-  async saveProfile({ bio, active, files = [], regionCode, datingGoal, interestTags }) {
+  async saveProfile({ bio, active, files = [], regionCode, datingGoal, interestTags, bioGeminiConsent }) {
     const body = new FormData()
     if (bio !== undefined) body.set('bio', bio.trim())
     if (active !== undefined) body.set('is_active', String(active))
     if (regionCode !== undefined) body.set('region_code', regionCode ?? '')
+    if (bioGeminiConsent !== undefined) body.set('bio_gemini_consent', String(bioGeminiConsent))
     addDatingFields(body, { datingGoal, interestTags })
     for (const file of files) body.append('media', file)
     const profile = parseOwnProfile((await request('/profile', { method: 'PUT', body })).data)
@@ -110,8 +112,9 @@ export const dating = {
     const superLikeQuota = parseQuota(meta?.super_like_quota)
     if (!Array.isArray(data)) throw invalid()
     const aiStatus = meta?.matching_ai_status
-    const matchingAiStatus = aiStatus === 'applied' || aiStatus === 'default' ? aiStatus : null
+    const matchingAiStatus = ['applied', 'default', 'pending'].includes(aiStatus) ? aiStatus : null
     return { items: data.map(parseProfile), hasNext: false, superLikeQuota, matchingAiStatus,
+      matchingAiMethod: meta?.matching_ai_method,
       ...parseSuggestionBatch(meta), clock: presentationClock(meta) }
   },
   likes: (number, signal, batch, sessionId) => page('/likes', number, parseProfile, signal, batch, sessionId),

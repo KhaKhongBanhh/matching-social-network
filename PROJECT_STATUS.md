@@ -1,5 +1,11 @@
 # PROJECT STATUS — Matching Social Network
 
+## 2026-12-11 — Bản thử E5 + Gemini cho Khám phá
+
+- Thêm E5 cục bộ, Gemini nhận diện sở thích trong phần giới thiệu, xếp hạng tối đa 7 ứng viên, retry và E5 dự phòng. Thêm lựa chọn quyền lúc tạo hồ sơ và thu hồi trong cài đặt. Hai nhánh hiện giới hạn ở dữ liệu và tài khoản thử nghiệm.
+- Web Preview cục bộ đã xác nhận E5 khi bỏ chọn và Gemini thật xử lý 7/7 ứng viên khi đồng ý từ lúc tạo hồ sơ. Trên bản tích hợp với main đã build frontend và chạy 28 kiểm thử matching thành công. Bước tiếp theo là chuẩn bị môi trường staging Ubuntu tách riêng trên VPS.
+
+
 Cập nhật **2026-12-11** — AI Chấm điểm cảm xúc & độ tin cậy (PhoBERT) đã được
 copy vào `server/modules/ai_service/emotion_trust/` (nguồn:
 `../AI_cham_diem_cam_xuc`, giữ nguyên bản gốc). Đã kiểm chứng: 372/372 file,

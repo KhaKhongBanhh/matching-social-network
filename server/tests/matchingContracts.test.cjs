@@ -44,7 +44,7 @@ test('v1 policy keeps viewer filters hard, reciprocal preferences ranked and dat
     fallbackRadiusKm: 100, viewerPreferences: 'HARD', reversePreferences: 'RANK_ONLY',
   });
   assert.deepEqual(policy.consentDefaults, {
-    dating_personalization: false, social_personalization: false, evaluation_training: false,
+    dating_personalization: false, social_personalization: false, evaluation_training: false, dating_bio_gemini: false,
   });
   assert.deepEqual(policy.labelWindows, { matchDaysFromFirstView: 7, conversationDaysFromMatch: 7 });
 });

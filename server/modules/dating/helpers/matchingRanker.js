@@ -69,6 +69,11 @@ function rankCandidates(viewer, candidates, { limit, seed, enrichFeatures, score
     }).sort(compare);
     ranked.forEach((entry, index) => { entry.behaviorPromoted = index < entry.baselineIndex; });
   }
+  const selected = selectRankedCandidates(ranked, { limit, seed });
+  return { ranked, selected, ...(behavioralScorer && { baselineRanked }) };
+}
+
+function selectRankedCandidates(ranked, { limit, seed }) {
   const reserved = limit >= hybrid.exploration.minimumLimit && ranked.length > limit ? hybrid.exploration.slots : 0;
   const exploitCount = limit - reserved;
   const selected = ranked.slice(0, exploitCount).map(entry => ({
@@ -81,7 +86,7 @@ function rankCandidates(viewer, candidates, { limit, seed, enrichFeatures, score
       selection: { kind: 'exploration', conditionalProbability: 1 / tailSize, poolSize: tailSize },
     });
   }
-  return { ranked, selected, ...(behavioralScorer && { baselineRanked }) };
+  return selected;
 }
 
 function explainMatch(entry) {
@@ -104,4 +109,4 @@ function explainMatch(entry) {
   return reasons.slice(0, hybrid.maximumReasons);
 }
 
-module.exports = { rankCandidates, scoreDeclaredMatching, explainMatch };
+module.exports = { rankCandidates, scoreDeclaredMatching, selectRankedCandidates, explainMatch };

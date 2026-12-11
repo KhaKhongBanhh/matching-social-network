@@ -3,6 +3,7 @@ const { models } = require('../../../utils/modelRegistry');
 const ApiError = require('../../../utils/ApiError');
 const { saveFiles, deleteFile, deleteFiles } = require('../../../utils/fileStorage');
 const { isBlockedEither, withUserPair } = require('../../friend/helpers/friend.helper');
+const { recordBioConsentOnCreation } = require('../../ai_data/services/matchingConsent.service');
 const { isRegionCode } = require('../helpers/datingRegions');
 const { datingCatalogPatch, formatDatingCatalogFields } = require('../helpers/datingCatalog');
 const {
@@ -47,7 +48,7 @@ async function fetchProfile(userId, transaction, publicView = false) {
 
 class DatingProfileService {
   static async upsertProfile(userId, fields = {}, files = []) {
-    const { bio, is_active: isActive, region_code: requestedRegion } = fields;
+    const { bio, is_active: isActive, region_code: requestedRegion, bio_gemini_consent: bioGeminiConsent } = fields;
     const regionCode = requestedRegion === '' ? null : requestedRegion;
     if (regionCode != null && !isRegionCode(regionCode)) throw ApiError.badRequest('Khu vực Hẹn hò không hợp lệ.');
     const catalogUpdates = datingCatalogPatch(fields);
@@ -64,6 +65,9 @@ class DatingProfileService {
             user_id: userId, bio: bio ?? null, is_active: isActive ?? true, region_code: regionCode ?? null,
             ...catalogUpdates,
           }, { transaction });
+          if (typeof bioGeminiConsent === 'boolean') {
+            await recordBioConsentOnCreation(userId, bioGeminiConsent, transaction);
+          }
         } else {
           const updates = { ...catalogUpdates };
           if (bio !== undefined) updates.bio = bio;

@@ -189,7 +189,9 @@
 .dating-age-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 14px; }
 .dating-age-fields input { margin-top: 8px; }
 .dating-distance-toggle { display: flex; align-items: center; gap: 10px; padding-top: 15px; margin-top: 10px; border-top: 1px solid var(--line); }
-.dating-form .dating-distance-toggle input { width: 17px; height: 17px; accent-color: var(--accent); flex: none; }
+.dating-form .dating-distance-toggle input, .dating-form .dating-bio-consent input { width: 17px; height: 17px; accent-color: var(--accent); flex: none; }
+.dating-bio-consent { display: flex; align-items: flex-start; gap: 10px; }
+.dating-bio-consent input { margin: 3px 0 0; }
 .dating-form input[type='range'] { display: block; padding: 8px 0; border: 0; accent-color: var(--accent); cursor: pointer; margin-top: 12px; }
 .dating-distance-value { float: right; color: var(--accent); font-weight: 650; }
 .dating-range-labels { display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; font-weight: 400; }
