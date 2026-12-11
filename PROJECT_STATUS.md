@@ -1,5 +1,21 @@
 # PROJECT STATUS — Matching Social Network
 
+Cập nhật **2026-12-11** — AI Chấm điểm cảm xúc & độ tin cậy (PhoBERT) đã được
+copy vào `server/modules/ai_service/emotion_trust/` (nguồn:
+`../AI_cham_diem_cam_xuc`, giữ nguyên bản gốc). Đã kiểm chứng: 372/372 file,
+10,152,432,999 byte, SHA-256 khớp 100% trước khi chỉnh sửa. API FastAPI đã bọc
+sẵn (`server.py`: `GET /health`, `POST /api/v1/predict`, `POST /api/v1/predict/batch`,
+Swagger `/docs`, cổng 8000); chạy thử bằng TestClient từ vị trí mới (Python 3.14,
+CPU, nạp `final_model`): 15/15 kiểm tra đạt. Thay đổi so với bản gốc: chỉ bản copy
+đọc ngrok token từ biến môi trường `NGROK_AUTHTOKEN` (bỏ token ghi cứng), README
+thêm hướng dẫn; thêm `emotion_trust/.gitignore` (bỏ qua model `*.safetensors`,
+`*.pt`, `*.bin`, `*.zip`, `checkpoint-*`, `__pycache__`) → phần sẽ vào Git còn
+330 file/8.91 MB; `server/.dockerignore` loại `modules/ai_service/emotion_trust`
+khỏi image Node. Chưa tích hợp vào Express/docker-compose, chưa commit/push.
+Giới hạn: cổng 8000 trùng api-gateway khi chạy cùng máy; clone từ Git sẽ không có
+trọng số model (cần chia sẻ riêng); thư mục `outputs/phobert_emotion_trust_v2/`
+(cấp cha + checkpoint-*) là lượt train khác, nhãn viết thường — server dùng `final_model`.
+
 Cập nhật **2026-12-01**. Đã hoàn thành thêm 3 file nội dung viết báo cáo bám sát
 3 ảnh template viết và bộ 12 Use Case / 28 lớp thực thể đã chốt trong
 `docs/BÁO CÁO ĐỒ ÁN/ẢNH TEMPLATE BIỂU ĐỒ/`:

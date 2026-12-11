@@ -1,0 +1,33 @@
+# ==============================================================================
+# AI Emotion & Trust Scoring (PhoBERT) - không đưa file lớn/sinh tự động lên Git
+# GitHub từ chối file > 100 MB; model.safetensors ~515 MB, optimizer.pt ~1 GB.
+# Model được lưu/chia sẻ ngoài Git (Drive, HuggingFace Hub, Git LFS, ...).
+# ==============================================================================
+
+# Trọng số model & trạng thái huấn luyện
+*.safetensors
+*.pt
+*.pth
+*.bin
+*.ckpt
+*.onnx
+
+# Bản nén model (outputs/phobert_emotion_trust_v2.zip ~4.2 GB)
+*.zip
+*.7z
+*.rar
+*.tar
+*.tar.gz
+
+# Checkpoint trung gian của HuggingFace Trainer
+outputs/**/checkpoint-*/
+
+# Python / Jupyter
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# Biến môi trường (NGROK_AUTHTOKEN, ...)
+.env

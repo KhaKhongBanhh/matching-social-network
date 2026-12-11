@@ -97,6 +97,7 @@ package "Schema: account" {
     gender : enum(MALE,FEMALE,OTHER)
     avatar_url : text
     cover_url : text
+    cover_url : text
     bio : text
     location : varchar(255)
     website : varchar(255)
