@@ -15,6 +15,9 @@ module.exports = (sequelize) => {
       defaultValue: 'PENDING',
     },
     reviewed_by: { type: DataTypes.STRING(50), allowNull: true },
+    reviewed_at: DataTypes.DATE,
+    decision_reason: DataTypes.TEXT,
+    action_id: DataTypes.STRING(50),
   }, {
     tableName: 'appeal_requests',
     schema: 'ai_data',
@@ -23,6 +26,8 @@ module.exports = (sequelize) => {
   });
 
   AppealRequest.associate = (models) => {
+    AppealRequest.belongsTo(models.Account, { as: 'reviewer', foreignKey: 'reviewed_by' });
+    AppealRequest.belongsTo(models.ModerationAction, { as: 'decision', foreignKey: 'action_id' });
     AppealRequest.belongsTo(models.UserReport, { foreignKey: 'report_id', as: 'report' });
   };
 

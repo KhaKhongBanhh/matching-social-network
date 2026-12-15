@@ -1,5 +1,5 @@
-const { Op, fn, col, literal } = require('sequelize');
-const { models } = require('../../../utils/modelRegistry');
+const { Op, QueryTypes } = require('sequelize');
+const { models, sequelize } = require('../../../utils/modelRegistry');
 const ApiError = require('../../../utils/ApiError');
 const {
   USER_BASIC_ATTRIBUTES,
@@ -9,7 +9,7 @@ const {
 } = require('../../friend/helpers/friend.helper');
 
 const {
-  Conversation, ConversationMember, Message, MessageReadReceipt,
+  Conversation, ConversationMember, Message,
   MessageAttachment, CallLog, CallParticipant, User,
 } = models;
 
@@ -139,38 +139,33 @@ const getLastMessage = async (conversationId, clearedAt = null) => {
     }],
     order: [['createdAt', 'DESC'], ['message_id', 'DESC']],
   });
-  return message ? formatMessage(message) : null;
+  if (!message) return null;
+  const preview = formatMessage(message);
+  if (!preview.is_deleted && preview.moderation_status === 'BLOCKED') preview.content = 'Tin nhắn đã được ẩn';
+  return preview;
 };
 
 /**
  * Đếm tin nhắn chưa đọc của user trong conversation
  */
-const getUnreadCount = async (conversationId, userId, clearedAt = null) => {
-  const messageWhere = {
-    conversation_id: conversationId,
-    is_deleted: false,
-    sender_id: { [Op.ne]: userId },
-  };
-  if (clearedAt) {
-    messageWhere.created_at = { [Op.gt]: clearedAt };
-  }
-
-  // Đếm messages mà user chưa tạo read receipt
-  const totalMessages = await Message.count({ where: messageWhere });
-  if (totalMessages === 0) return 0;
-
-  const readMessages = await MessageReadReceipt.count({
-    distinct: true, col: 'message_id',
-    where: { user_id: userId },
-    include: [{
-      model: Message,
-      as: 'message',
-      attributes: [],
-      where: messageWhere,
-    }],
+const getUnreadCount = async (userId, conversationId = null) => {
+  const [{ count }] = await sequelize.query(`
+    SELECT COUNT(*) AS count
+    FROM conversation.conversation_members AS member
+    JOIN conversation.messages AS message ON message.conversation_id = member.conversation_id
+    WHERE member.user_id = $userId
+      ${conversationId === null ? '' : 'AND member.conversation_id = $conversationId'}
+      AND message.sender_id <> member.user_id
+      AND message.is_deleted = false
+      AND (member.cleared_at IS NULL OR message.created_at > member.cleared_at)
+      AND NOT EXISTS (
+        SELECT 1 FROM conversation.message_read_receipts AS receipt
+        WHERE receipt.message_id = message.message_id AND receipt.user_id = member.user_id
+      )`, {
+    type: QueryTypes.SELECT,
+    bind: conversationId === null ? { userId } : { userId, conversationId },
   });
-
-  return totalMessages - readMessages;
+  return Number(count);
 };
 
 /**

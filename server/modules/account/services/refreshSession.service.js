@@ -1,4 +1,5 @@
 const { randomUUID } = require('crypto');
+const { isLocked } = require('./accessPolicy');
 const { Op } = require('sequelize');
 const { sequelize, models } = require('../../../utils/modelRegistry');
 const ApiError = require('../../../utils/ApiError');
@@ -13,7 +14,7 @@ const mint = (accountId, sid) => {
   return { value, token_hash: hashRefreshToken(value), expires_at: new Date(claims.exp * 1000) };
 };
 const accessFor = (account, user) => generateAccessToken({ accountId: account.account_id,
-  userId: user?.user_id || null, role: account.role });
+  userId: user?.user_id || null, role: account.role, authVersion: account.auth_version });
 
 // Common lock order: account first, then session. Serializes login/rotation/logout/
 // logout-all/settings revocation, including inserts that would evade a row scan.
@@ -22,13 +23,21 @@ const withSessionLock = (accountId, work) => sequelize.transaction(async transac
   return work(account, transaction);
 });
 
+async function sessionUser(account, transaction) {
+  if (account.role === 'USER') return User.findOne({ where: { account_id: account.account_id }, transaction });
+  if (account.role !== 'ADMIN' || !await models.AdminProfile.findOne({
+    where: { account_id: account.account_id }, attributes: ['admin_id'], transaction,
+  })) throw invalid();
+  return null;
+}
+
 class RefreshSessionService {
   static async open(credentialAccount, req) {
     return withSessionLock(credentialAccount.account_id, async (account, transaction) => {
-      if (!account || account.password_hash !== credentialAccount.password_hash) throw invalid();
-      if (!account.is_active) throw ApiError.forbidden('Tài khoản đã bị vô hiệu hóa');
+      if (!account || account.role !== credentialAccount.role || account.password_hash !== credentialAccount.password_hash) throw invalid();
+      if (!account.is_active || await isLocked(account.account_id, transaction)) throw ApiError.forbidden('Tài khoản đã bị vô hiệu hóa');
       if (!account.is_email_verified) throw ApiError.forbidden('Vui lòng xác thực email trước khi đăng nhập');
-      const user = await User.findOne({ where: { account_id: account.account_id }, transaction });
+      const user = await sessionUser(account, transaction);
       const accessToken = accessFor(account, user);
       const sid = randomUUID();
       const refresh = mint(account.account_id, sid);
@@ -43,7 +52,7 @@ class RefreshSessionService {
     let claims;
     try { claims = verifyRefreshToken(value); } catch { throw invalid(); }
     const result = await withSessionLock(claims.accountId, async (account, transaction) => {
-      if (!account || !account.is_active || !account.is_email_verified) return null;
+      if (!account || !account.is_active || !account.is_email_verified || await isLocked(account.account_id, transaction)) return null;
       const session = await RefreshToken.findOne({ where: { token_id: claims.sid, account_id: claims.accountId },
         transaction, lock: transaction.LOCK.UPDATE });
       if (!session || session.is_revoked || session.expires_at <= new Date()) return null;
@@ -53,7 +62,7 @@ class RefreshSessionService {
         await session.update({ is_revoked: true }, { transaction });
         return null;
       }
-      const user = await User.findOne({ where: { account_id: account.account_id }, transaction });
+      const user = await sessionUser(account, transaction);
       const accessToken = accessFor(account, user);
       const refresh = mint(account.account_id, claims.sid);
       await session.update({ token_hash: refresh.token_hash, expires_at: refresh.expires_at }, { transaction });
@@ -75,9 +84,17 @@ class RefreshSessionService {
     });
   }
 
+  // Caller holds the account row lock until commit.
+  static async invalidateLocked(account, transaction) {
+    const accountId = account.account_id;
+    await account.update({ auth_version: account.auth_version + 1 }, { transaction });
+    await RefreshToken.update({ is_revoked: true }, { where: { account_id: accountId, is_revoked: false }, transaction });
+    transaction.afterCommit(() => require('../../../sockets').disconnectAccount(accountId));
+  }
+
   static async revokeAll(accountId) {
     await withSessionLock(accountId, async (account, transaction) => {
-      if (account) await RefreshToken.update({ is_revoked: true }, { where: { account_id: accountId }, transaction });
+      if (account) await this.invalidateLocked(account, transaction);
     });
   }
 

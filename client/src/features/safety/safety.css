@@ -1,0 +1,40 @@
+.case-btn,.case-trigger { display:inline-flex;align-items:center;justify-content:center;gap:7px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:8px;min-height:38px;padding:7px 13px;font-size:14px;font-weight:600;line-height:1.35 }
+.case-btn:has(>svg:only-child),.case-trigger { border:none;background:transparent;min-width:38px;padding:7px;color:var(--muted) }
+.case-btn:hover:not(:disabled),.case-trigger:hover { background:var(--selection);color:var(--accent) }
+.case-btn.filled { background:var(--action);color:var(--on-action);border-color:transparent }
+.case-btn.filled:hover:not(:disabled) { background:var(--action-hover);color:var(--on-action) }
+.case-state { padding:30px 12px;text-align:center;color:var(--muted);font-size:15px }
+.case-state button { margin-top:12px }
+.case-error,.gan-admin-success { padding:12px 16px;border-radius:8px;font-size:14px }
+.case-error { background:var(--error-soft);color:var(--error) }
+.profile-menu-items .case-trigger { justify-content:flex-start }
+.case-pager { display:flex;align-items:center;gap:7px;border-top:1px solid var(--line);padding:10px 16px;font-size:13px;color:var(--muted) }
+.case-pager span:first-child { margin-right:auto }
+.case-dialog { color:var(--ink);background:var(--surface);border:0;border-radius:16px;padding:0;width:min(460px,94vw);max-width:none;max-height:94dvh;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere;scrollbar-color:var(--control-line) transparent;scrollbar-width:thin }
+body:has(.case-dialog[open]) { overflow:hidden }
+.case-dialog::backdrop { background:var(--scrim) }
+.case-dialog.case-side { width:min(540px,100%);margin:0 0 0 auto;height:100dvh;max-height:none;border-radius:0;animation:case-in .2s ease-out }
+@keyframes case-in { from { transform:translateX(32px);opacity:.72 } }
+@media(prefers-reduced-motion:reduce){.case-dialog.case-side{animation:none}}
+.case-dialog>header { padding:15px 20px 15px 24px;position:sticky;top:0;z-index:1;border-bottom:1px solid var(--line);background:var(--surface);display:flex;align-items:center;justify-content:space-between;gap:12px }
+.case-dialog h2 { font-size:20px }
+.case-dialog h3 { font-size:18px }
+.case-body { padding:22px 24px;display:grid;gap:16px;grid-template-columns:minmax(0,1fr);font-size:15px }
+.case-form,.case-form label,.gan-admin-tools label { display:grid;gap:8px;min-width:0;font-size:14px;font-weight:600 }
+.case-form { gap:16px;font-weight:400 }
+.case-form small,.case-body small,.gan-admin-main small { color:var(--muted);font-size:13px;line-height:1.5;font-weight:400 }
+.case-form :is(input,select,textarea),.gan-admin-main :is(input:not([type=range]),select) { padding:9px 11px;color:var(--ink);background:var(--surface);border:1px solid var(--control-line);border-radius:8px;min-height:40px;font-size:14px;max-width:100%;min-width:0;font-weight:400;caret-color:var(--accent) }
+.case-form :is(input,select,textarea) { width:100%;resize:vertical }
+.case-fields { margin:0;font-size:14px }
+.case-fields div { display:grid;grid-template-columns:33% minmax(0,1fr);gap:14px;padding:12px 0;border-top:1px solid var(--line) }
+.case-fields dt { color:var(--muted) }
+.case-fields dd { margin:0;overflow-wrap:anywhere }
+.case-page { max-width:840px;margin:auto;display:grid;gap:20px;min-width:0 }
+.case-page h1,.case-locked h1 { font-size:26px }
+.case-tabs { display:flex;gap:6px;flex-wrap:wrap }
+.case-entry { display:grid;gap:10px;padding:20px;background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow-wrap:anywhere }
+.case-entry h2 { font-size:18px }
+.case-entry time,.case-muted { color:var(--muted);font-size:14px }
+.case-locked { width:min(460px,100%);margin:32px auto;padding:24px;background:var(--surface);border:1px solid var(--line);border-radius:14px;display:grid;gap:20px;overflow-wrap:anywhere }
+.case-reason { white-space:pre-wrap }
+@media(max-width:650px){.case-body{padding:18px}.case-form :is(input,textarea,select),.gan-admin-main :is(input:not([type=range]),select){font-size:16px}.case-locked{padding:17px}.case-page h1{font-size:23px}}

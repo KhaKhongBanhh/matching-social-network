@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const authController = require('../controllers/auth.controller');
-const { authenticate } = require('../../../middlewares/auth.middleware');
+const { authenticateSession } = require('../../../middlewares/auth.middleware');
 const validate = require('../../../middlewares/validate.middleware');
 const { createRecoveryLimiter } = require('../../../middlewares/recoveryLimiter');
 const {
@@ -26,6 +26,7 @@ router.get('/verify-email', authController.verifyEmail);
 router.post('/resend-verification', resendVerificationValidator, validate, authController.resendVerification);
 
 // Đăng nhập
+router.post('/admin/login', createRecoveryLimiter(20), loginValidator, validate, authController.adminLogin);
 router.post('/login', loginValidator, validate, authController.login);
 
 // Refresh token (cần cookie, không cần access token)
@@ -43,12 +44,12 @@ router.post('/reset-password', createRecoveryLimiter(10), resetPasswordValidator
 // ===== PROTECTED ROUTES (cần đăng nhập) =====
 
 // Đăng xuất
-router.post('/logout', authenticate, authController.logout);
+router.post('/logout', authenticateSession, authController.logout);
 
 // Đăng xuất tất cả thiết bị
-router.post('/logout-all', authenticate, authController.logoutAll);
+router.post('/logout-all', authenticateSession, authController.logoutAll);
 
 // Đổi mật khẩu
-router.put('/change-password', authenticate, createRecoveryLimiter(10), changePasswordValidator, validate, authController.changePassword);
+router.put('/change-password', authenticateSession, createRecoveryLimiter(10), changePasswordValidator, validate, authController.changePassword);
 
 module.exports = router;

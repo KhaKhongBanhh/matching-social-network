@@ -16,7 +16,7 @@ const withUserPair = async (first, second, work, requireActive = false) => {
       if (!user) throw ApiError.notFound('Không tìm thấy người dùng');
       accountIds.push(user.account_id);
     }
-    if (requireActive && await Account.count({ where: { account_id: { [Op.in]: accountIds }, is_active: true }, transaction }) !== accountIds.length) {
+    if (await Account.count({ where: { account_id: { [Op.in]: accountIds }, role: 'USER', ...(requireActive && { is_active: true }) }, transaction }) !== accountIds.length) {
       throw ApiError.notFound('Không tìm thấy người dùng');
     }
     return work(transaction);

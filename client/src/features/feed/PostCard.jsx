@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { postPath } from '../../services/postPath.js'
 import Avatar from '../../components/ui/Avatar.jsx'
+import ReportButton from '../safety/ReportButton.jsx'
 import UserProfileLink from '../../components/ui/UserProfileLink.jsx'
 import Icon from '../../components/ui/Icon.jsx'
 import Button from '../../components/ui/Button.jsx'
@@ -62,6 +63,7 @@ export default function PostCard({ post, busy, error, uncertain, onReact, onReco
         </div>
       </div>
       {post.user_id === user.user_id && <PostActions post={post} user={user} store={feedStore} busy={busy} />}
+      {post.user_id !== user.user_id && <ReportButton targetType="POST" targetId={post.post_id} title="Báo cáo bài viết" compact />}
     </header>
     {content && <div className="post-content">
       <p>{longContent && !expanded ? `${content.slice(0, 650)}…` : content}</p>

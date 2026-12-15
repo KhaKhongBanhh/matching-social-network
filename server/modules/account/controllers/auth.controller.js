@@ -39,9 +39,9 @@ const resendVerification = asyncHandler(async (req, res) => {
  * Đăng nhập
  * POST /api/v1/auth/login
  */
-const login = asyncHandler(async (req, res) => {
+const loginFor = role => asyncHandler(async (req, res) => {
   const { email, password } = req.body;
-  const data = await AuthService.login({ email, password }, req, res);
+  const data = await AuthService.login({ email, password }, req, res, role);
   return ApiResponse.success(res, 200, 'Đăng nhập thành công.', data);
 });
 
@@ -118,7 +118,8 @@ module.exports = {
   register,
   verifyEmail,
   resendVerification,
-  login,
+  login: loginFor('USER'),
+  adminLogin: loginFor('ADMIN'),
   refreshToken,
   forgotPassword,
   verifyOTP,

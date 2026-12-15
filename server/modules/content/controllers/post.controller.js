@@ -3,7 +3,6 @@ const CommentService = require('../services/comment.service');
 const ApiResponse = require('../../../utils/ApiResponse');
 const asyncHandler = require('../../../utils/asyncHandler');
 const { parsePagination, parseCursorPagination } = require('../../../utils/pagination');
-const { cache } = require('../../../config/redis');
 
 /**
  * Tạo bài viết
@@ -11,8 +10,6 @@ const { cache } = require('../../../config/redis');
  */
 const createPost = asyncHandler(async (req, res) => {
   const data = await PostService.createPost(req.user.userId, req.body, req.files || []);
-  // Xóa cache feed để cập nhật bài mới
-  await cache.delPattern('cache:feed:*');
   return ApiResponse.success(res, 201, 'Đã tạo bài viết.', data);
 });
 
@@ -22,17 +19,7 @@ const createPost = asyncHandler(async (req, res) => {
  */
 const getFeed = asyncHandler(async (req, res) => {
   const { cursor, limit } = parseCursorPagination(req.query, 10);
-  const cacheKey = `cache:feed:${req.user.userId}:${cursor || 'start'}:${limit}`;
-
-  const cached = await cache.get(cacheKey);
-  if (cached) {
-    res.setHeader('X-Cache', 'HIT');
-    return ApiResponse.success(res, 200, 'Success (Redis Cache)', cached.items, cached.meta);
-  }
-
   const { items, meta } = await PostService.getFeed(req.user.userId, { cursor, limit });
-  await cache.set(cacheKey, { items, meta }, 300); // Cache 5 phút (đủ thời gian demo và kiểm tra)
-  res.setHeader('X-Cache', 'MISS');
   return ApiResponse.success(res, 200, 'Success', items, meta);
 });
 
@@ -84,7 +71,6 @@ const updatePost = asyncHandler(async (req, res) => {
  */
 const deletePost = asyncHandler(async (req, res) => {
   const data = await PostService.deletePost(req.params.postId, req.user);
-  await cache.delPattern('cache:feed:*');
   return ApiResponse.success(res, 200, 'Đã xóa bài viết.', data);
 });
 
@@ -94,9 +80,6 @@ const deletePost = asyncHandler(async (req, res) => {
  */
 const toggleReaction = asyncHandler(async (req, res) => {
   const data = await PostService.toggleReaction(req.params.postId, req.user.userId, req.body.type);
-  // Xóa cache reactions của bài viết và cache feed liên quan
-  await cache.delPattern(`cache:reactions:${req.params.postId}:*`);
-  await cache.delPattern('cache:feed:*');
   const messages = {
     CREATED: 'Đã bày tỏ cảm xúc.',
     UPDATED: 'Đã thay đổi cảm xúc.',
@@ -111,8 +94,6 @@ const toggleReaction = asyncHandler(async (req, res) => {
  */
 const removeReaction = asyncHandler(async (req, res) => {
   const data = await PostService.removeReaction(req.params.postId, req.user.userId);
-  await cache.delPattern(`cache:reactions:${req.params.postId}:*`);
-  await cache.delPattern('cache:feed:*');
   return ApiResponse.success(res, 200, 'Đã gỡ cảm xúc.', data);
 });
 
@@ -121,19 +102,11 @@ const removeReaction = asyncHandler(async (req, res) => {
  * GET /api/v1/posts/:postId/reactions?type=LIKE
  */
 const getReactions = asyncHandler(async (req, res) => {
-  const cacheKey = `cache:reactions:${req.params.postId}:${req.query.type || 'ALL'}:${req.query.page || 1}`;
-  const cached = await cache.get(cacheKey);
-  if (cached) {
-    res.setHeader('X-Cache', 'HIT');
-    return ApiResponse.success(res, 200, 'Success (Redis Cache)', cached.data, cached.meta);
-  }
-
+  res.set('Cache-Control', 'private, no-store');
   const { data, meta } = await PostService.getReactions(req.params.postId, req.user.userId, {
     type: req.query.type,
     ...parsePagination(req.query),
   });
-  await cache.set(cacheKey, { data, meta }, 30); // Cache 30s
-  res.setHeader('X-Cache', 'MISS');
   return ApiResponse.success(res, 200, 'Success', data, meta);
 });
 

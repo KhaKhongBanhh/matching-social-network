@@ -44,7 +44,7 @@ class SearchService {
         // Loại bỏ chính mình
         { user_id: { [Op.ne]: currentUserId } },
         // Chỉ user active
-        { '$account.is_active$': true },
+        { '$account.is_active$': true, '$account.role$': 'USER' },
       ],
     };
 

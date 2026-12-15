@@ -1,4 +1,5 @@
 const jwt = require('jsonwebtoken');
+const { currentIdentity } = require('../modules/account/services/accessPolicy');
 const { models } = require('../utils/modelRegistry');
 
 function verifySocketToken(token) {
@@ -11,10 +12,10 @@ function verifySocketToken(token) {
 async function authenticateSocket(socket, next) {
   try {
     const claims = verifySocketToken(socket.handshake.auth?.token);
-    const account = await models.Account.findOne({ where: { account_id: claims.accountId, is_active: true }, attributes: ['account_id', 'role'] });
-    const user = account && await models.User.findOne({ where: { user_id: claims.userId, account_id: claims.accountId }, attributes: ['user_id'] });
-    if (!user || claims.exp * 1000 <= Date.now()) throw new Error('Invalid identity');
-    socket.userId = user.user_id; socket.accountId = account.account_id; socket.role = account.role;
+    const user = await models.User.findOne({ where: { user_id: claims.userId, account_id: claims.accountId }, attributes: ['user_id'] });
+    const account = await currentIdentity(claims);
+    if (account?.role !== 'USER' || !user || claims.exp * 1000 <= Date.now()) throw new Error('Invalid identity');
+    socket.userId = user.user_id; socket.accountId = account.accountId; socket.role = account.role;
     socket.expiresAt = claims.exp * 1000;
     next();
   } catch (error) {

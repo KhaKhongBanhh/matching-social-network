@@ -27,6 +27,7 @@ export default function UserMenu() {
       <Link to="/profile" onClick={() => { if (details.current) details.current.open = false }}><Icon name="person" size={18} />Trang cá nhân</Link>
       <Link to="/settings" onClick={() => { if (details.current) details.current.open = false }}><Icon name="settings" size={18} />Cài đặt tài khoản</Link>
       <Link to="/saved" onClick={() => { if (details.current) details.current.open = false }}><Icon name="bookmark" size={18} />Bài viết đã lưu</Link>
+      <Link to="/safety" onClick={() => { if (details.current) details.current.open = false }}><Icon name="info" size={18} />Báo cáo và khiếu nại</Link>
       <button type="button" onClick={handleLogout}><Icon name="logout" size={18} />Đăng xuất</button>
     </div>
   </details>

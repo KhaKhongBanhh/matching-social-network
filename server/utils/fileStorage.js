@@ -12,7 +12,7 @@ const fsp = fs.promises;
  * nội dung của saveFile/deleteFile, các service gọi tới không cần sửa.
  */
 
-const UPLOAD_ROOT = path.join(__dirname, '..', 'uploads');
+const UPLOAD_ROOT = process.env.NODE_ENV === 'test' && process.env.UPLOAD_ROOT ? path.resolve(process.env.UPLOAD_ROOT) : path.join(__dirname, '..', 'uploads');
 const PUBLIC_PREFIX = '/uploads';
 
 const EXT_BY_MIME = {

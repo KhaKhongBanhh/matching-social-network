@@ -23,6 +23,7 @@ const {
   buildVisiblePostWhere,
   canViewPost,
   getAccessiblePost,
+  lockVisiblePost,
   POST_INCLUDES,
   enrichPosts,
   fetchPostsByIds,
@@ -37,8 +38,7 @@ const {
 // Lock the parent even when no reaction exists yet. This serializes toggles,
 // explicit removal and post edit/delete across tabs and API processes.
 const withReactionWriteLock = (postId, userId, work) => sequelize.transaction(async transaction => {
-  const post = await Post.findOne({ where: { post_id: postId, is_deleted: false },
-    transaction, lock: transaction.LOCK.UPDATE });
+  const post = await lockVisiblePost(postId, transaction);
   if (!post || !(await canViewPost(post, userId, { transaction }))) {
     throw ApiError.notFound('Bài viết không tồn tại hoặc bạn không có quyền xem');
   }
@@ -194,8 +194,7 @@ class PostService {
       mediaToRemove = await sequelize.transaction(async (transaction) => {
         const updateSocialSource = data.content !== undefined || data.visibility !== undefined;
         if (updateSocialSource) await lockSocialActor(userId, transaction);
-        const post = await Post.findOne({ where: { post_id: postId, is_deleted: false },
-          transaction, lock: transaction.LOCK.UPDATE });
+        const post = await lockVisiblePost(postId, transaction);
         if (!post) throw ApiError.notFound('Bài viết không tồn tại');
         if (post.user_id !== userId) throw ApiError.forbidden('Bạn không có quyền sửa bài viết này');
         const media = await PostMedia.findAll({ where: { post_id: postId }, transaction });
@@ -266,18 +265,20 @@ class PostService {
   }
 
   /**
-   * Xóa bài viết (soft delete) - chủ bài viết hoặc ADMIN
+   * Xóa bài viết của chính tác giả, kể cả khi đang bị ẩn.
    * Không xóa reactions, comments, media (giữ lại data)
    */
   static async deletePost(postId, currentUser) {
     await sequelize.transaction(async (transaction) => {
-      const post = await Post.findOne({ where: { post_id: postId, is_deleted: false },
+      const post = await Post.unscoped().findOne({ where: { post_id: postId, is_deleted: false },
         transaction, lock: transaction.LOCK.UPDATE });
       if (!post) throw ApiError.notFound('Bài viết không tồn tại');
-      if (post.user_id !== currentUser.userId && currentUser.role !== 'ADMIN') {
+      if (post.user_id !== currentUser.userId) {
         throw ApiError.forbidden('Bạn không có quyền xóa bài viết này');
       }
+      const visible = await Post.findByPk(postId, { attributes: ['post_id'], transaction });
       await post.update({ is_deleted: true }, { transaction });
+      if (!visible) return; // Already withdrawn and deducted by the moderation action.
       if (post.visibility === 'PUBLIC') await withdrawPostEvidence(postId, transaction);
 
       // Giảm post_count cho các hashtag liên quan
@@ -324,7 +325,7 @@ class PostService {
     const conditions = [buildVisiblePostWhere(userId, context)];
 
     if (cursor) {
-      const cursorPost = await Post.findByPk(cursor, { attributes: ['post_id', 'createdAt'] });
+      const cursorPost = await Post.unscoped().findByPk(cursor, { attributes: ['post_id', 'createdAt'] });
       if (!cursorPost) {
         throw ApiError.badRequest('Cursor không hợp lệ');
       }
@@ -546,7 +547,7 @@ class PostService {
       if (!viewer) throw ApiError.notFound('Không tìm thấy người dùng');
       let post;
       if (desired !== false) {
-        post = await Post.findOne({ where: { post_id: postId, is_deleted: false }, transaction, lock: transaction.LOCK.UPDATE });
+        post = await lockVisiblePost(postId, transaction);
         if (!post || !(await canViewPost(post, userId, { transaction }))) {
           throw ApiError.notFound('Bài viết không tồn tại hoặc bạn không có quyền xem');
         }

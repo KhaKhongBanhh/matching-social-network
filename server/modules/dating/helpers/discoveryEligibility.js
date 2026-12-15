@@ -3,6 +3,7 @@ const { models } = require('../../../utils/modelRegistry');
 const { suggestions } = require('../../../config/matchingPolicy');
 const { adultBirthDate, eligibleAccount, getBirthDateRange } = require('./dating.helper');
 const { regionDistances } = require('./datingRegions');
+const { suspendedProfileIds } = require('./suspension');
 
 function eligibleUser(as, attributes, where = {}) {
   return {
@@ -33,6 +34,7 @@ function discoveryFilters(profile) {
 // The card query binds $viewer. Apply exclusions before ordering and limiting, in one DB snapshot.
 const availableCandidate = Sequelize.literal(`
   "DatingProfile"."user_id" <> $viewer
+  AND "DatingProfile"."dating_profile_id" NOT IN ${suspendedProfileIds}
   AND NOT EXISTS (SELECT 1 FROM friend.user_blocks b WHERE
     (b.blocker_id = $viewer AND b.blocked_id = "DatingProfile"."user_id")
     OR (b.blocked_id = $viewer AND b.blocker_id = "DatingProfile"."user_id"))

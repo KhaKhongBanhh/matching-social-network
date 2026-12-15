@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { MapPin } from 'lucide-react'
 import Icon from '../../components/ui/Icon.jsx'
 import DatingMedia from './DatingMedia.jsx'
+import ReportButton from '../safety/ReportButton.jsx'
 import { describeDatingMatchReasons } from './datingMatchReasons.js'
 import { useCardObservation } from './useCardObservation.js'
 
@@ -124,6 +125,7 @@ export default function DatingProfileCard({ profile, catalog, incoming = false, 
         </div>}
       </div>}
       {profile.mutual_friends_count > 0 && <p className="dating-card-fact"><Icon name="people" size={17} />{profile.mutual_friends_count} bạn chung</p>}
+      {!preview && <ReportButton targetType="DATING_PROFILE" targetId={profile.dating_profile_id} title="Báo cáo hồ sơ hẹn hò" />}
     </div>
   </article>
 }

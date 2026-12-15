@@ -1,4 +1,5 @@
-const { Op } = require('sequelize');
+const { Op, literal } = require('sequelize');
+const { suspendedProfileIds, checkDatingAccess, suspensions } = require('../helpers/suspension');
 const { models } = require('../../../utils/modelRegistry');
 const ApiError = require('../../../utils/ApiError');
 const { saveFiles, deleteFile, deleteFiles } = require('../../../utils/fileStorage');
@@ -16,7 +17,8 @@ const { DatingProfile, DatingMedia, DatingPreference, User } = models;
 
 async function fetchProfile(userId, transaction, publicView = false) {
   const profile = await DatingProfile.findOne({
-    where: { user_id: userId, ...(publicView && { is_active: true }) },
+    where: { user_id: userId, ...(publicView && { is_active: true,
+      dating_profile_id: { [Op.notIn]: literal(suspendedProfileIds) } }) },
     include: [
       { model: DatingMedia, as: 'media' },
       ...(!publicView ? [{ model: DatingPreference, as: 'preference' }] : []),
@@ -56,6 +58,7 @@ class DatingProfileService {
     try {
       await withUserPair(userId, userId, async transaction => {
         await requireEligibleUser(userId, transaction);
+        await checkDatingAccess(userId, transaction);
         let profile = await DatingProfile.findOne({ where: { user_id: userId }, transaction });
         const count = profile ? await DatingMedia.count({ where: { dating_profile_id: profile.dating_profile_id }, transaction }) : 0;
         if (count + files.length > MAX_DATING_MEDIA) throw ApiError.badRequest('Hồ sơ Hẹn hò chứa tối đa 6 ảnh hoặc video.');
@@ -99,7 +102,8 @@ class DatingProfileService {
 
   static async getMyProfile(userId) {
     await requireEligibleUser(userId);
-    return fetchProfile(userId);
+    const [profile, [suspension]] = await Promise.all([fetchProfile(userId), suspensions([userId])]);
+    return { ...profile, is_suspended: !!suspension, suspended_until: suspension?.expires_at ?? null };
   }
 
   static async getUserProfile(viewerId, targetUserId) {

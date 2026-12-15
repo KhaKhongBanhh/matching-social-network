@@ -12,13 +12,19 @@ test('socket requires HS256 access identity and a finite expiry', () => {
     sign({ accountId: 'a', userId: 'u' }, { algorithm: 'HS384' }), sign({ accountId: 'a', userId: 'u' }, { expiresIn: -1 })]) assert.throws(() => verifySocketToken(value));
   assert.throws(() => verifySocketToken(jwt.sign({ accountId: 'a', userId: 'u' }, process.env.JWT_ACCESS_SECRET)));
 });
-test('socket rejects inactive accounts and mismatched user/account, takes role from DB', async () => {
+test('socket rejects inactive accounts and mismatched user/account, rejects inconsistent role and locked accounts', async t => {
+  const lock = t.mock.method(models.ModerationAction, 'findOne', async () => null);
   const originalAccount = models.Account.findOne, originalUser = models.User.findOne;
   const socket = { handshake: { auth: { token: sign({ accountId: 'a', userId: 'u', role: 'ADMIN' }) } } };
   try {
     models.Account.findOne = async () => null;
     await authenticateSocket(socket, error => assert.equal(error.data.code, 'AUTH_INVALID'));
-    models.Account.findOne = async () => ({ account_id: 'a', role: 'USER' });
+    models.Account.findOne = async () => ({ account_id: 'a', role: 'USER', auth_version: 0 });
+    models.User.findOne = async () => ({ user_id: 'u' });
+    await authenticateSocket(socket, error => assert.equal(error.data.code, 'AUTH_INVALID'));
+    socket.handshake.auth.token = sign({ accountId: 'a', userId: 'u', role: 'USER' });
+    lock.mock.mockImplementationOnce(async () => ({ action_id: 'locked' }));
+    await authenticateSocket(socket, error => assert.equal(error.data.code, 'AUTH_INVALID'));
     models.User.findOne = async () => null;
     await authenticateSocket(socket, error => assert.equal(error.data.code, 'AUTH_INVALID'));
     models.User.findOne = async () => ({ user_id: 'u' });

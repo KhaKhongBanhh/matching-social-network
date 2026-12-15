@@ -1,0 +1,130 @@
+.gan-admin-shell { display:grid;grid-template-columns:228px minmax(0,1fr);min-height:100dvh;font-size:14px;font-variant-numeric:tabular-nums }
+.gan-admin-rail { position:sticky;top:0;height:100dvh;background:var(--surface);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:0 15px 18px;overflow-y:auto }
+.gan-admin-rail .brand { font-size:32px;min-height:86px;margin:0 10px 14px }
+.gan-admin-rail .brand-mark { transform:scale(.86) }
+nav[aria-label="Quản trị"] { display:grid;gap:5px }
+nav[aria-label="Quản trị"] a { display:flex;gap:12px;align-items:center;color:var(--muted);padding:13px 14px;border-radius:9px;font-size:15px;font-weight:500 }
+nav[aria-label="Quản trị"] a:hover { color:var(--ink);background:var(--paper) }
+nav[aria-label="Quản trị"] a.selected { background:var(--selection);color:var(--accent);font-weight:650 }
+.gan-admin-rail nav a[href$="users"],.gan-admin-rail nav a[href$="audit-logs"] { margin-top:20px;position:relative }
+.gan-admin-rail nav a[href$="users"]::before,.gan-admin-rail nav a[href$="audit-logs"]::before { content:'';position:absolute;inset:-13px 9px auto;height:1px;background:var(--line) }
+.gan-admin-person { margin-top:auto;display:flex;align-items:center;gap:10px;padding:18px 0 0;border-top:1px solid var(--line) }
+.gan-admin-person .avatar { width:37px;height:37px;font-size:14px;background:var(--selection);color:var(--accent) }
+.gan-admin-person>div { min-width:0;flex:1 }
+.gan-admin-person :is(strong,small) { display:block;text-overflow:ellipsis;white-space:nowrap;overflow:hidden }
+.gan-admin-person small { color:var(--muted);margin-top:3px;font-size:12px }
+.gan-admin-bar,.gan-admin-title,.gan-admin-row,.gan-admin-tools,.gan-admin-actions,.gan-admin-success,.gan-admin-task { display:flex;align-items:center;gap:12px;justify-content:space-between }
+.gan-admin-bar { height:65px;padding:0 3.2%;background:var(--surface);border-bottom:1px solid var(--line);color:var(--muted);justify-content:flex-start }
+.gan-admin-bar strong { color:var(--ink);font-weight:600 }
+.gan-admin-bar button:last-child { margin-left:auto }
+.gan-admin-mobile { display:none }
+.gan-admin-work { max-width:1500px;margin:auto;padding:28px 3.2% 48px }
+.gan-admin-title { margin-bottom:22px }
+.gan-admin-title h1 { font-size:28px;letter-spacing:-.025em }
+.gan-admin-period { position:relative }
+.gan-admin-period svg { position:absolute;left:12px;top:12px;color:var(--accent);pointer-events:none }
+.gan-admin-main .gan-admin-period select { padding-left:36px;border-color:var(--line) }
+.gan-admin-success { background:var(--success-soft);color:var(--success);margin-bottom:16px }
+.gan-admin-box,.gan-admin-strip,.gan-admin-filter { background:var(--surface);border:1px solid var(--line);border-radius:14px;min-width:0 }
+.gan-admin-strip { display:grid;grid-template-columns:repeat(4,1fr);margin-bottom:20px;overflow:hidden }
+.gan-admin-strip button { text-align:left;border:0;background:transparent;padding:20px 22px;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums }
+.gan-admin-strip button+button { border-left:1px solid var(--line) }
+.gan-admin-strip button:hover,.gan-admin-strip button[aria-pressed=true] { background:color-mix(in srgb,var(--accent-soft) 65%,var(--surface)) }
+.gan-admin-strip button:focus-visible { outline-offset:-4px }
+.gan-admin-strip strong { display:block;font-size:29px;line-height:1.25;color:var(--ink);margin:6px 0;font-weight:650 }
+.gan-admin-strip span { display:inline-flex;align-items:center;vertical-align:bottom;font-weight:650;margin-right:3px }
+.gan-admin-strip .rise { color:var(--success) }.gan-admin-strip .fall { color:var(--error) }
+.gan-admin-grid { display:grid;grid-template-columns:minmax(0,2fr) minmax(250px,1fr);gap:20px }
+.gan-admin-box { padding:20px 23px }
+.gan-admin-box h2 { font-size:18px;letter-spacing:-.015em }
+.gan-admin-box h3 { font-size:14px;margin:18px 0 5px }
+.gan-admin-queue { display:flex;flex-direction:column;gap:10px }
+.gan-admin-queue .gan-admin-row { color:var(--muted);line-height:1.55 }
+.gan-admin-queue .gan-admin-row strong { color:var(--ink) }
+.gan-admin-task { padding:14px 0;border-bottom:1px solid var(--line);font-size:15px }
+.gan-admin-task svg { color:var(--accent) }
+.gan-admin-task strong { margin-left:auto;font-size:19px }
+a.gan-admin-task:hover,.gan-admin-list a:hover { color:var(--accent);text-decoration:underline;text-underline-offset:4px }
+.gan-admin-chart { display:flex;gap:12px;height:170px;margin:44px 16px 30px 0;color:var(--muted);font-size:12px }
+.gan-admin-axis { display:flex;flex-direction:column;justify-content:space-between;text-align:right;margin-block:-8px }
+.gan-admin-plot { flex:1;position:relative;min-width:0 }
+.gan-admin-plot>i { position:absolute;width:100%;border-bottom:1px dashed var(--line) }
+.gan-admin-plot svg,.gan-admin-plot input { position:absolute;inset:0;width:100%;height:100%;color:var(--accent) }
+.gan-admin-plot input { opacity:0;pointer-events:none }
+.gan-admin-plot:has(:focus-visible) { outline:2px solid var(--accent);outline-offset:4px }
+.gan-admin-plot output { position:absolute;right:0;top:-30px;color:var(--accent);font-weight:600 }
+.gan-admin-sample { height:100%;position:absolute;transform:translateX(-50%) }
+.gan-admin-sample b,.gan-admin-sample span { position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap }
+.gan-admin-sample b { width:9px;height:9px;border-radius:50%;background:var(--surface);border:2px solid var(--accent);margin-bottom:-4px }
+.gan-admin-sample.current b { background:var(--accent) }
+.gan-admin-sample span { top:calc(100% + 12px) }
+.gan-admin-more,.gan-admin-filter details { font-size:14px;color:var(--muted);margin:15px 0 20px }
+.gan-admin-main summary,.gan-admin-evidence summary { cursor:pointer;width:fit-content;color:var(--accent);font-weight:600 }
+.gan-admin-totals { display:grid;gap:10px 32px;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));margin-top:14px }
+.gan-admin-list { padding:0;overflow:hidden }
+.gan-admin-list>.gan-admin-row { padding:19px 21px }
+.gan-admin-list a { display:flex;align-items:center;gap:6px;color:var(--accent);font-weight:600 }
+.gan-admin-table { border-collapse:collapse;width:100%;table-layout:fixed;text-align:left }
+.gan-admin-table :is(th,td) { padding:15px 12px;border-top:1px solid var(--line);white-space:nowrap;text-overflow:ellipsis;overflow:hidden;line-height:1.5 }
+.gan-admin-table th { font-weight:600;font-size:13px;background:color-mix(in srgb,var(--paper) 65%,var(--surface));color:var(--muted) }
+.gan-admin-table th:first-child { width:21% }
+.gan-admin-table :is(th,td):first-child { padding-left:21px }
+.gan-admin-table th:nth-child(2) { width:16% }
+.gan-admin-table th:nth-child(4) { width:160px }
+.gan-admin-table th:nth-child(5) { width:130px }
+.gan-admin-table th:last-child { width:42px }
+.gan-admin-table td:not(:first-child) { color:var(--muted) }
+.gan-admin-table tbody tr { cursor:pointer }
+.gan-admin-table tbody tr:is(:hover,:focus-within) { background:var(--selection) }
+.gan-admin-table button { background:none;border:0;padding:0;color:var(--ink);font-weight:600;display:block;text-align:left;white-space:nowrap;text-overflow:ellipsis;max-width:100%;overflow:hidden }
+.gan-admin-badge { font-size:12px;display:inline-flex;align-items:center;gap:6px;line-height:1.5;padding:4px 9px;border-radius:12px;background:var(--selection);color:var(--accent);font-weight:600;white-space:nowrap }
+.gan-admin-badge::before { content:'';width:6px;height:6px;border-radius:50%;background:currentColor }
+:is(.s-PENDING,.s-UNVERIFIED,.s-REVIEWED) { background:var(--warning-soft);color:var(--warning) }
+:is(.s-ACTIVE,.s-VISIBLE,.s-RESOLVED,.s-APPROVED,.s-REVERSED) { background:var(--success-soft);color:var(--success) }
+:is(.s-LOCKED,.s-DISABLED,.s-REMOVED,.s-SUSPENDED,.s-REJECTED) { background:var(--error-soft);color:var(--error) }
+.gan-admin-tools,.gan-admin-actions { justify-content:flex-start;flex-wrap:wrap;align-items:flex-end;gap:9px }
+.gan-admin-filter { padding:16px;margin-bottom:20px }
+.gan-admin-filter details { margin:13px 0 0 }
+.gan-admin-tools label { flex:1 1 150px }
+.gan-admin-filter details .gan-admin-tools { padding-top:14px }
+.gan-admin-tools .gan-admin-search { position:relative;flex:1 1 220px }
+.gan-admin-search svg { position:absolute;top:12px;left:10px;color:var(--muted) }
+.gan-admin-tools .gan-admin-search input { padding-left:34px }
+.gan-admin-actions:empty,.gan-admin-copy:empty { display:none }
+.gan-admin-copy,.gan-admin-entry p,.gan-admin-evidence p { white-space:pre-wrap;line-height:1.55 }
+.gan-admin-entry,.gan-admin-decision,.gan-admin-evidence { border-top:1px solid var(--line);padding-top:15px;display:grid;gap:9px;margin-top:10px }
+.gan-admin-entry button { justify-self:start }
+.gan-admin-evidence summary { margin-bottom:10px }
+.gan-admin-media { display:grid;gap:10px }
+.gan-admin-media :is(img,video) { width:100%;max-height:52vh;object-fit:contain;border-radius:10px }
+.gan-admin-decision h3:focus { outline:none;scroll-margin-top:90px }
+@media(max-width:1120px) {
+ .gan-admin-shell { grid-template-columns:198px minmax(0,1fr) }
+ .gan-admin-strip button { padding:16px 12px }
+ .gan-admin-box:not(.gan-admin-list) { padding:17px }
+ .gan-admin-grid { gap:14px }
+ .gan-admin-table th:nth-child(4) { width:142px }
+ .gan-admin-table :is(td,th) { padding-inline:8px }
+}
+@media(max-width:980px){
+ .gan-admin-shell { display:block }.gan-admin-rail{display:none}.gan-admin-mobile{display:inline-flex}.gan-admin-bar{height:56px}
+}
+@media(max-width:780px){
+ .gan-admin-grid { grid-template-columns:1fr }.gan-admin-strip { grid-template-columns:repeat(2,1fr);margin-bottom:14px }
+ .gan-admin-strip button:nth-child(3){border-left:0}.gan-admin-strip button:nth-child(n+3){border-top:1px solid var(--line)}
+ .gan-admin-strip strong { font-size:24px }.gan-admin-strip button { font-size:12px }
+ .gan-admin-work{padding:18px 14px 36px}.gan-admin-title{margin-bottom:16px}.gan-admin-title h1{font-size:23px}
+ .gan-admin-table,.gan-admin-table tbody{display:block}.gan-admin-table thead {display:none}
+ .gan-admin-table tr { display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 8px;padding:15px;border-top:1px solid var(--line) }
+ .gan-admin-table tr td,.gan-admin-table tr td:first-child { display:block;padding:0;border:0 }
+ .gan-admin-table td:nth-child(3){grid-column:1/-1}.gan-admin-table td:nth-child(4){font-size:13px;align-self:center}.gan-admin-table td:last-child{display:none}
+ .gan-admin-box h2 { font-size:16px }.gan-admin-list>.gan-admin-row { padding:15px;flex-wrap:wrap }.gan-admin-list a{font-size:13px}
+ .gan-admin-tools select { flex:1 1 125px }.gan-admin-chart{font-size:11px}
+}
+@media(max-width:510px){
+ .gan-admin-grid .gan-admin-box:first-child>.gan-admin-row { flex-wrap:wrap }
+ .gan-admin-chart { margin-top:36px;height:135px }
+ .gan-admin-sample span { font-size:10px }
+ .gan-admin-period { max-width:48% }
+ .gan-admin-table td:nth-child(2){max-width:114px}
+}

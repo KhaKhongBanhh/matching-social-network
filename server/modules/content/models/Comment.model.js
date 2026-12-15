@@ -29,6 +29,7 @@ module.exports = (sequelize) => {
     },
   }, {
     tableName: 'comments',
+    ...require('../helpers/removalScope').visibilityOptions(true),
     schema: 'content',
     timestamps: true,
     underscored: true,

@@ -1,3 +1,4 @@
+const validAdminPassword = require('../helpers/adminPassword');
 const PasswordRecoveryService = require('./passwordRecovery.service');
 const bcrypt = require('bcryptjs');
 const { Op } = require('sequelize');
@@ -8,7 +9,6 @@ const { sendVerificationEmail } = require('../../../utils/emailService');
 const ApiError = require('../../../utils/ApiError');
 
 const { Account, User, UserProfile, UserVerification } = models;
-const { RefreshToken } = models;
 
 class AuthService {
   /**
@@ -160,14 +160,13 @@ class AuthService {
   /**
    * Đăng nhập
    */
-  static async login({ email, password }, req, res) {
+  static async login({ email, password }, req, res, role = 'USER') {
     // 1. Tìm account theo email
     const account = await Account.findOne({
-      where: { email },
-      include: [{ model: User, as: 'user' }],
+      where: { email, role },
     });
 
-    if (!account) {
+    if (!account || typeof password !== 'string' || (role === 'ADMIN' && Buffer.byteLength(password) > 72)) {
       throw ApiError.unauthorized('Email hoặc mật khẩu không đúng');
     }
 
@@ -256,6 +255,10 @@ class AuthService {
       throw ApiError.notFound('Tài khoản không tồn tại');
     }
 
+    if (account.role === 'ADMIN' && !validAdminPassword(new_password)) {
+      throw ApiError.badRequest('Mật khẩu quản trị cần ít nhất 14 ký tự và tối đa 72 byte.');
+    }
+
     // Verify current password
     const isMatch = await bcrypt.compare(current_password, account.password_hash);
     if (!isMatch) {
@@ -278,7 +281,7 @@ class AuthService {
       await UserVerification.update({ is_used: true }, {
         where: { account_id: accountId, type: 'PASSWORD_RESET', is_used: false }, transaction,
       });
-      await RefreshToken.update({ is_revoked: true }, { where: { account_id: accountId }, transaction });
+      await RefreshSessionService.invalidateLocked(current, transaction);
     });
 
     return { message: 'Đổi mật khẩu thành công.' };

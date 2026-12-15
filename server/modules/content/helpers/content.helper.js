@@ -114,6 +114,15 @@ const getAccessiblePost = async (postId, viewerId) => {
   return post;
 };
 
+// READ COMMITTED takes a new snapshot for the second query. A removal might
+// have committed while this writer was waiting on the parent post row.
+async function lockVisiblePost(postId, transaction, deletingComment = false) {
+  const locked = await Post.unscoped().findOne({ where: { post_id: postId, is_deleted: false },
+    transaction, lock: transaction.LOCK.UPDATE });
+  if (!locked || deletingComment) return locked;
+  return Post.findByPk(postId, { transaction });
+}
+
 // ==========================================================
 // FORMAT & ENRICH BÀI VIẾT
 // ==========================================================
@@ -338,6 +347,7 @@ const parseIdList = (value) => {
 };
 
 module.exports = {
+  lockVisiblePost,
   POST_VISIBILITIES,
   REACTION_TYPES,
   MAX_POST_MEDIA,

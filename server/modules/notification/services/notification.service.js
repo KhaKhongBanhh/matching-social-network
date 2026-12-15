@@ -19,6 +19,19 @@ const {
   User,
 } = models;
 
+// A stored comment snippet must respect later moderation of the comment,
+// its parent and its post. Batch the check for each inbox page.
+async function filterPreviews(items) {
+  const previews = items.filter(n => n.type === 'POST_COMMENT' && n.body && n.data?.comment_id);
+  if (!previews.length) return;
+  const visible = await models.Comment.findAll({
+    attributes: ['comment_id'], where: { comment_id: previews.map(n => n.data.comment_id) },
+    include: [{ model: models.Post, as: 'post', attributes: [], required: true }], raw: true,
+  });
+  const ids = new Set(visible.map(row => row.comment_id));
+  for (const n of previews) if (!ids.has(n.data.comment_id)) n.body = null;
+}
+
 /**
  * Notification Service (Phase 7)
  *
@@ -71,9 +84,16 @@ class NotificationService {
       data,
     });
 
-    // 5. Realtime (IN_APP) + ghi delivery log
+    await NotificationService.publish(notification);
+    return notification;
+  }
+
+  // Call only after the notification has committed.
+  static async publish(notification) {
+    const recipientId = notification.recipient_id;
     const detail = await NotificationService.getNotificationDetail(notification.notification_id);
     const payload = formatNotification(detail || notification);
+    await filterPreviews([payload]);
     const delivered = NotificationService.emitToUser(recipientId, 'notification:new', payload);
     // Alias theo tài liệu Phase 7 (client có thể lắng nghe một trong hai event)
     NotificationService.emitToUser(recipientId, 'new_notification', payload);
@@ -128,11 +148,12 @@ class NotificationService {
       data,
     })));
 
-    created.forEach((notification) => {
-      const payload = formatNotification(notification);
-      const delivered = NotificationService.emitToUser(notification.recipient_id, 'notification:new', payload);
-      NotificationService.emitToUser(notification.recipient_id, 'new_notification', payload);
-      NotificationService.logDelivery(notification.notification_id, 'IN_APP', delivered);
+    const payloads = created.map(formatNotification);
+    await filterPreviews(payloads);
+    payloads.forEach(payload => {
+      const delivered = NotificationService.emitToUser(payload.recipient_id, 'notification:new', payload);
+      NotificationService.emitToUser(payload.recipient_id, 'new_notification', payload);
+      NotificationService.logDelivery(payload.notification_id, 'IN_APP', delivered);
     });
     return created.length;
   }
@@ -205,8 +226,10 @@ class NotificationService {
       Notification.count({ where: { recipient_id: userId, is_read: false } }),
     ]);
 
+    const items = rows.map(formatNotification);
+    await filterPreviews(items);
     return {
-      items: rows.map(formatNotification),
+      items,
       meta: { ...getPaginationMeta(page, limit, count), unread_count: unreadCount },
     };
   }
@@ -226,7 +249,9 @@ class NotificationService {
     if (!notification.is_read) await notification.update({ is_read: true });
     try { const { cache } = require('../../../config/redis'); await cache.del(`cache:unread:${userId}`); } catch (_) {}
     NotificationService.emitToUser(userId, 'notification_changed', { kind: 'read', notification_id: notificationId });
-    return formatNotification(notification);
+    const payload = formatNotification(notification);
+    await filterPreviews([payload]);
+    return payload;
   }
 
   static async markAllAsRead(userId) {

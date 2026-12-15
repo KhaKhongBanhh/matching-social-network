@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import Avatar from '../../components/ui/Avatar.jsx'
 import UserProfileLink from '../../components/ui/UserProfileLink.jsx'
 import Button from '../../components/ui/Button.jsx'
+import ReportButton from '../safety/ReportButton.jsx'
 import Icon from '../../components/ui/Icon.jsx'
 import { commentLength, validateComment } from './commentValidation.js'
 import { currentAuthor } from '../../services/currentAuthor.js'
@@ -82,6 +83,7 @@ export default function CommentItem({ comment, onReply, user, store, state, draf
         <time dateTime={validDate ? date.toISOString() : undefined}>{validDate ? new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(date) : 'Không rõ thời gian'}</time>
         <button type="button" className={`comment-like${comment.is_liked ? ' is-liked' : ''}`} aria-pressed={Boolean(comment.is_liked)} disabled={busy || uncertain} onClick={() => run(() => store.toggleLike(comment))}>{pending && state.action.type === 'like' ? 'Đang cập nhật…' : comment.is_liked ? 'Đã thích' : 'Thích'}</button>
         <button type="button" disabled={busy} onClick={() => onReply(comment)}>Trả lời<span className="sr-only"> {name}</span></button>
+        {!own && <ReportButton targetType="COMMENT" targetId={comment.comment_id} title="Báo cáo bình luận" compact />}
         {comment.likes_count > 0 && <span className="comment-like-count"><Icon name="thumb" size={12} />{comment.likes_count} lượt thích</span>}
       </div>
       {error && <div className="feed-error comment-action-error" role="alert"><p>{error.message}</p>{uncertain && <><p>Chưa xác nhận được kết quả. Hãy đọc lại trạng thái trước khi sửa, xóa hoặc thích tiếp.</p><Button variant="secondary" disabled={busy} onClick={() => run(() => store.recover(comment))}>Kiểm tra bình luận</Button></>}</div>}

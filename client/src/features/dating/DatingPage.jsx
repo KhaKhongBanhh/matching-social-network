@@ -455,7 +455,7 @@ function DatingWorkspace({ user }) {
   const { result: catalogResult, reload: reloadCatalog } = useDatingData(loadCatalog, 1)
   const profile = override ? override.profile : result?.value
   const display = profile === null ? 'profile' : tab
-  const browsing = profile && (profile.is_active || display === 'matches') && tabs.some(([id]) => id === display)
+  const browsing = profile && !profile.is_suspended && (profile.is_active || display === 'matches') && tabs.some(([id]) => id === display)
   const toProfile = () => setParams({ tab: 'profile' })
   const toFilters = () => setParams({ tab: 'filters' })
   return <div className="dating-page">
@@ -491,7 +491,10 @@ function DatingWorkspace({ user }) {
       {result.error.status === 403 ? <Link className="button button--secondary" to="/profile">Xem hồ sơ cá nhân</Link> :
         <Button variant="secondary" onClick={reload}>Thử lại</Button>}
     </EmptyState>}
-    {(result && !result.error || override) && (display === 'profile' || display === 'filters' ?
+    {(result && !result.error || override) && (profile?.is_suspended ? <EmptyState title="Hồ sơ hẹn hò đang bị đình chỉ">
+      {profile.suspended_until && <p>Hết hạn lúc {new Date(profile.suspended_until).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</p>}
+      <Link className="button button--secondary" to="/safety?tab=appeals/actions">Xem quyết định và khiếu nại</Link>
+    </EmptyState> : display === 'profile' || display === 'filters' ?
       <DatingProfileEditor key={display} profile={profile} user={user} mode={display}
         catalogResult={catalogResult} reloadCatalog={reloadCatalog} onChange={value => {
         session.setBatch('discover', null)

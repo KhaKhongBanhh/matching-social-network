@@ -1,4 +1,5 @@
-const { Op } = require('sequelize');
+const { Op, literal } = require('sequelize');
+const { suspendedProfileIds } = require('../../dating/helpers/suspension');
 const { models } = require('../../../utils/modelRegistry');
 const ApiError = require('../../../utils/ApiError');
 const AuthService = require('./auth.service');
@@ -29,7 +30,8 @@ class SettingsService {
         NotificationService.getSettings(userId),
         SettingsService.getActiveSessions(accountId),
         AiConsentService.getConsent(userId),
-        DatingProfile.findOne({ where: { user_id: userId }, attributes: ['is_active'] }),
+        DatingProfile.findOne({ where: { user_id: userId }, raw: true, attributes: ['is_active',
+          [literal(`"DatingProfile"."dating_profile_id" IN ${suspendedProfileIds}`), 'is_suspended']] }),
         UserBlock.count({ where: { blocker_id: userId } }),
       ]);
 
@@ -61,7 +63,8 @@ class SettingsService {
         is_consented: aiConsent.is_consented,
         consented_at: aiConsent.consented_at,
       },
-      dating: { is_active: datingProfile ? datingProfile.is_active : false, has_profile: !!datingProfile },
+      dating: { is_active: !!datingProfile?.is_active, has_profile: !!datingProfile,
+        is_suspended: !!datingProfile?.is_suspended },
       blocked_users_count: blockedCount,
     };
   }

@@ -1,12 +1,12 @@
 const bcrypt = require('bcryptjs');
 const { Op } = require('sequelize');
 const { models } = require('../../../utils/modelRegistry');
-const { withSessionLock } = require('./refreshSession.service');
+const { withSessionLock, RefreshSessionService } = require('./refreshSession.service');
 const { hashToken, generateOTP, generateRandomToken } = require('../helpers/token.helper');
 const { sendPasswordResetEmail } = require('../../../utils/emailService');
 const ApiError = require('../../../utils/ApiError');
 
-const { Account, UserVerification, RefreshToken } = models;
+const { Account, UserVerification } = models;
 const generic = { message: 'Nếu email có tài khoản đang hoạt động, hệ thống sẽ gửi mã xác thực. Hãy kiểm tra cả thư rác.' };
 const invalid = () => ApiError.badRequest('Mã không hợp lệ, đã dùng hoặc hết hạn. Hãy yêu cầu mã mới.');
 const recoveryWhere = accountId => ({ account_id: accountId, type: 'PASSWORD_RESET', is_used: false });
@@ -16,7 +16,7 @@ class PasswordRecoveryService {
     const found = await Account.findOne({ where: { email }, attributes: ['account_id'] });
     if (!found) return generic;
     const otp = await withSessionLock(found.account_id, async (account, transaction) => {
-      if (!account?.is_active || account.email !== email) return null;
+      if (account?.role !== 'USER' || !account.is_active || account.email !== email) return null;
       const recent = await UserVerification.findAll({
         where: { account_id: account.account_id, type: 'PASSWORD_RESET', token: { [Op.like]: 'otp1:%' },
           createdAt: { [Op.gt]: new Date(Date.now() - 3600000) } },
@@ -37,7 +37,7 @@ class PasswordRecoveryService {
     const found = await Account.findOne({ where: { email }, attributes: ['account_id'] });
     if (!found) throw invalid();
     const token = await withSessionLock(found.account_id, async (account, transaction) => {
-      if (!account?.is_active || account.email !== email) return null;
+      if (account?.role !== 'USER' || !account.is_active || account.email !== email) return null;
       const row = await UserVerification.findOne({ where: {
         ...recoveryWhere(account.account_id), token: { [Op.like]: 'otp1:%' }, expires_at: { [Op.gt]: new Date() },
       }, order: [['createdAt', 'DESC'], ['verification_id', 'DESC']], transaction, lock: transaction.LOCK.UPDATE });
@@ -62,14 +62,14 @@ class PasswordRecoveryService {
     if (!found) throw invalid();
     const password_hash = await bcrypt.hash(new_password, 12);
     const changed = await withSessionLock(found.account_id, async (account, transaction) => {
-      if (!account?.is_active) return false;
+      if (account?.role !== 'USER' || !account.is_active) return false;
       const row = await UserVerification.findOne({ where: {
         ...recoveryWhere(account.account_id), verification_id: found.verification_id, token: digest, expires_at: { [Op.gt]: new Date() },
       }, transaction, lock: transaction.LOCK.UPDATE });
       if (!row) return false;
       await account.update({ password_hash }, { transaction });
       await UserVerification.update({ is_used: true }, { where: recoveryWhere(account.account_id), transaction });
-      await RefreshToken.update({ is_revoked: true }, { where: { account_id: account.account_id }, transaction });
+      await RefreshSessionService.invalidateLocked(account, transaction);
       return true;
     });
     if (!changed) throw invalid();

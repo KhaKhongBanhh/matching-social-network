@@ -7,6 +7,9 @@ module.exports = (sequelize) => {
       primaryKey: true,
       defaultValue: sequelize.literal("gen_random_uuid()::text"),
     },
+    reviewed_by: DataTypes.STRING(50),
+    reviewed_at: DataTypes.DATE,
+    resolution_reason: DataTypes.TEXT,
     reporter_id: { type: DataTypes.STRING(50), allowNull: false },
     reported_id: { type: DataTypes.STRING(50), allowNull: true },
     content_type: { type: DataTypes.STRING(50), allowNull: true },
@@ -25,6 +28,7 @@ module.exports = (sequelize) => {
   });
 
   UserReport.associate = (models) => {
+    UserReport.belongsTo(models.Account, { as: 'reviewer', foreignKey: 'reviewed_by' });
     UserReport.belongsTo(models.ReportCategory, { foreignKey: 'category_id', as: 'category' });
     UserReport.hasMany(models.AppealRequest, { foreignKey: 'report_id', as: 'appeals' });
   };

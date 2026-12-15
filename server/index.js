@@ -22,7 +22,11 @@ app.use(cors({
   origin: process.env.CLIENT_URL || 'http://localhost:5173',
   credentials: true,                       // Cho phép gửi cookies
 }));
-app.use(morgan('dev'));                     // Logging HTTP requests
+// User search may include an email address. Keep query values out of access logs.
+const isAdminRequest = req => /^\/api\/v1\/(?:admin|reports|appeals|report-categories)(?:\/|\?|$)/i.test(req.originalUrl);
+app.use(morgan('dev', { skip: isAdminRequest }));
+app.use(morgan((_tokens, req, res) => `${req.method} ${req.originalUrl.split('?')[0]} ${res.statusCode}`,
+  { skip: req => !isAdminRequest(req) }));
 app.use(express.json({ limit: '10mb' }));  // Parse JSON body
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 app.use(cookieParser());                   // Parse cookies
@@ -40,6 +44,13 @@ app.use('/uploads', (req, res, next) => {
   }
   // Cho phép client khác origin (Vite dev server) hiển thị ảnh/video
   res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+  if (/^\/posts\//i.test(requested)) {
+    res.setHeader('Cache-Control', 'private, no-store');
+    return models.PostMedia.findOne({
+      where: { url: '/uploads' + requested }, attributes: ['media_id'],
+      include: [{ model: models.Post, as: 'post', attributes: [], required: true }],
+    }).then(media => media ? next() : res.sendStatus(404)).catch(next);
+  }
   next();
 }, express.static(UPLOAD_ROOT, { maxAge: '7d', index: false }));
 
@@ -74,6 +85,8 @@ app.use('/api/v1/dating', datingRoutes);
 // ai-consent phải mount trước /settings để không bị settings router chặn
 app.use('/api/v1/settings/ai-consent', aiConsentRoutes);
 app.use('/api/v1/settings', settingsRoutes);
+app.use('/api/v1/admin', require('./modules/admin/routes/admin.routes'));
+app.use('/api/v1', require('./modules/reports/routes').userCases);
 
 // ===== HEALTH CHECK =====
 app.get('/api/health', (req, res) => {

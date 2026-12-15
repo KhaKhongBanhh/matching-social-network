@@ -2,13 +2,15 @@ const { models, sequelize } = require('../../../utils/modelRegistry');
 const ApiError = require('../../../utils/ApiError');
 const { withUserPair, isBlockedEither } = require('../../friend/helpers/friend.helper');
 const { Conversation, ConversationMember, DatingMatch } = models;
+const { availableMatch } = require('../../dating/helpers/suspension');
 
-const DATING_READ_ONLY = 'Hai bạn đã hủy tương hợp. Hội thoại chỉ còn để xem lại.';
+const DATING_READ_ONLY = 'Hội thoại Hẹn hò này hiện chỉ có thể xem lại.';
 
 async function isDatingReadOnly(conversation, transaction) {
   if (!conversation.dating_match_id) return false;
   // A missing match must never turn a dating thread back into a writable one.
-  return !await DatingMatch.count({ where: { match_id: conversation.dating_match_id, is_active: true }, transaction });
+  return !await DatingMatch.count({ where: { match_id: conversation.dating_match_id, is_active: true,
+    ...availableMatch }, transaction });
 }
 
 // DIRECT writes use the same ordered User locks as block/unblock, before locking

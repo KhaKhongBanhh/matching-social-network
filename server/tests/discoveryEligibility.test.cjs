@@ -54,5 +54,5 @@ test('candidate user join requires the requested user association and an active 
   assert.deepEqual(join.where.date_of_birth, { [Op.lte]: '2008-02-28' });
   const account = join.include.find(association => association.as === 'account');
   assert.equal(account.required, true);
-  assert.deepEqual(account.where, { is_active: true });
+  assert.deepEqual(account.where, { is_active: true, role: 'USER' });
 });

@@ -141,7 +141,7 @@ export function createAuthSession({
     return restorePromise
   }
 
-  function login(credentials) {
+  function startLogin(path, credentials) {
     if (loginPromise) return loginPromise
     if (logoutPromise || snapshot.status === 'checking') {
       return Promise.reject(new ApiError('Vui lòng đợi kiểm tra phiên hoàn tất.', { code: 'SESSION_BUSY' }))
@@ -152,7 +152,7 @@ export function createAuthSession({
     loginPromise = (async () => {
       try {
         const token = await cookieTask(async () => tokenFrom(
-          await transport.request('/v1/auth/login', { method: 'POST', body: credentials }),
+          await transport.request(path, { method: 'POST', body: credentials }),
         ))
         assertCurrent(epoch)
         accessToken = token
@@ -371,7 +371,9 @@ export function createAuthSession({
   return {
     getSnapshot: () => snapshot,
     subscribe: listener => { listeners.add(listener); return () => listeners.delete(listener) },
-    restore, login, logout, request, openRealtime,
+    restore, logout, request, openRealtime,
+    loginAdmin: credentials => startLogin('/v1/auth/admin/login', credentials),
+    login: credentials => startLogin('/v1/auth/login', credentials),
     updateUser: (changes, options) => currentUserRequest('PUT', changes, options),
     reloadUser: options => currentUserRequest('GET', undefined, options),
     updateProfile: (changes, options) => currentProfileRequest('PUT', changes, options),

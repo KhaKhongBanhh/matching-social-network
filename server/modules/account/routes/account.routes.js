@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const accountController = require('../controllers/account.controller');
-const { authenticate } = require('../../../middlewares/auth.middleware');
+const { authenticate, authenticateSession } = require('../../../middlewares/auth.middleware');
 const validate = require('../../../middlewares/validate.middleware');
 const uploadProfileImage = require('../../../middlewares/profileImageUpload.middleware');
 const {
@@ -13,7 +13,7 @@ const {
 // ===== PROTECTED ROUTES (tất cả đều cần đăng nhập) =====
 
 // Lấy thông tin cá nhân
-router.get('/me', authenticate, accountController.getMyProfile);
+router.get('/me', authenticateSession, accountController.getMyProfile);
 
 // Cập nhật thông tin user
 router.put('/me', authenticate, updateUserValidator, validate, accountController.updateUser);

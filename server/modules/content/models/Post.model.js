@@ -25,6 +25,7 @@ module.exports = (sequelize) => {
     },
   }, {
     tableName: 'posts',
+    ...require('../helpers/removalScope').visibilityOptions(),
     schema: 'content',
     timestamps: true,
     underscored: true,

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import Icon from '../../components/ui/Icon.jsx'
+import ReportButton from '../safety/ReportButton.jsx'
 import { userProfilePath } from '../../services/userProfilePath.js'
 
 export default function ProfileMenu({ userId, name, disabled, onBlock }) {
@@ -40,6 +41,7 @@ export default function ProfileMenu({ userId, name, disabled, onBlock }) {
         onClick={event => { if (disabled) event.preventDefault(); setFeedback(null) }}><Icon name="more" size={21} /></summary>
       <div className="profile-menu-items">
         <button type="button" disabled={disabled} onClick={copyLink}><Icon name="link" size={17} />Sao chép liên kết</button>
+        <ReportButton targetType="USER" targetId={userId} title="Báo cáo tài khoản" before={() => { menu.current.open = false; toggle.current?.focus() }} />
         <button type="button" className="is-danger" disabled={disabled} onClick={() => {
           menu.current.open = false
           toggle.current?.focus()

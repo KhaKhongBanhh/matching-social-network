@@ -35,6 +35,23 @@ module.exports = (sequelize) => {
       type: DataTypes.BOOLEAN,
       defaultValue: false,
     },
+    moderation_status: {
+      type: DataTypes.STRING(20),
+      allowNull: false,
+      defaultValue: 'SAFE',
+    },
+    moderation_label: {
+      type: DataTypes.STRING(50),
+      allowNull: true,
+    },
+    moderation_score: {
+      type: DataTypes.FLOAT,
+      allowNull: true,
+    },
+    moderation_warning: {
+      type: DataTypes.STRING(255),
+      allowNull: true,
+    },
   }, {
     tableName: 'messages',
     schema: 'conversation',

@@ -30,6 +30,7 @@ module.exports = (sequelize) => {
       type: DataTypes.BOOLEAN,
       defaultValue: false,
     },
+    auth_version: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
     is_active: {
       type: DataTypes.BOOLEAN,
       defaultValue: true,

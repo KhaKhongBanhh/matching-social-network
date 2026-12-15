@@ -1,0 +1,243 @@
+const assert = require('node:assert/strict');
+const { sequelize } = require('../utils/modelRegistry');
+
+module.exports = async ({ base, m, profile, account, login, token }) => {
+  const person = async name => {
+    const acc = await account(name, 'USER');
+    const user = await m.User.create({ account_id: acc.account_id, full_name: name, date_of_birth: '1999-01-01' });
+    const dating = await m.DatingProfile.create({ user_id: user.user_id });
+    return { acc, user: user.user_id, dating, bearer: await login(acc) };
+  };
+  const reporter = await person('reporterqa');
+  const peer = await person('subjectqa');
+  const request = async (route, expected = 200, body, bearer = token) => {
+    const res = await fetch(base.replace('/admin', '') + route, {
+      method: body ? 'POST' : 'GET', body: JSON.stringify(body),
+      headers: { 'Content-Type': 'application/json', ...(bearer && { Authorization: 'Bearer ' + bearer }) },
+    });
+    const raw = await res.text();
+    assert.match(res.headers.get('cache-control'), /private, no-store/);
+    assert.doesNotMatch(raw, /password_hash|auth_version|refreshToken|access_token|@example.invalid|QA audit failure/);
+    if (!route.startsWith('/admin')) assert.doesNotMatch(raw, /reviewed_by|reporter_id|resolution_reason|reported_id/);
+    if (route.startsWith('/appeals')) assert.doesNotMatch(raw, /report_id|reporterFixture/);
+    if (route.startsWith('/appeals/locked')) assert.equal(res.headers.get('set-cookie'), null);
+    if (expected) assert.equal(res.status, expected, route + ' ' + res.status + ' ' + raw.slice(0, 160));
+    return { ...JSON.parse(raw), http: res.status };
+  };
+  const grant = (...permissions) => profile.update({ permissions });
+  const all = () => grant('REPORT_REVIEW', 'USER_MANAGE', 'USER_WARN', 'CONTENT_MODERATE', 'DATING_MODERATE',
+    'DASHBOARD_VIEW', 'AUDIT_VIEW');
+  const limited = () => grant('REPORT_REVIEW');
+  const mine = (url, status, body) => request(url, status, body, reporter.bearer);
+  const subject = (url, status, body) => request(url, status, body, peer.bearer);
+  const reports = '/admin/reports';
+  const appeals = '/admin/appeals';
+  const approve = { status: 'APPROVED', reason: 'review completed' };
+  const reject = { status: 'REJECTED', reason: 'review upheld' };
+  const resolve = action => ({ status: 'RESOLVED', reason: 'moderationFixture', action });
+  const race = async send => {
+    const results = await Promise.all([send(),send()]);
+    assert.deepEqual(results.map(r => r.http).sort(), [201,409]);
+    return results.find(r => r.http === 201).data;
+  };
+  const failAudit = async (event, work) => {
+    m.AdminAuditLog.addHook('beforeCreate', 'failWorkflow', log => {
+      if (log.action === event) throw Error('QA audit failure');
+    });
+    try { await work(); } finally { m.AdminAuditLog.removeHook('beforeCreate', 'failWorkflow'); }
+  };
+  await grant('USER_MANAGE', 'CONTENT_MODERATE');
+  for (const route of [reports, appeals, reports + '/missing', appeals + '/missing']) {
+    await request(route, 401, undefined, null);
+    await request(route, 403);
+    await mine(route, 403);
+  }
+  for (const route of ['/reports/mine', '/report-categories', '/appeals/actions', '/appeals/mine']) {
+    await request(route, 401, undefined, null);
+    await request(route, 403);
+  }
+  const cats = (await mine('/report-categories')).data;
+  assert.ok(cats.length > 0);
+  const categoryId = cats[0].category_id;
+  const report = (targetType, targetId) => ({ targetType, targetId, description: 'reporterFixture', categoryId });
+  const userData = report('USER', peer.user);
+  await mine('/reports', 403, report('USER', reporter.user));
+  await mine('/reports', 400, { ...userData, reporter_id: peer.user });
+  await mine('/reports', 400, { ...userData, categoryId: 'missing' });
+  await mine('/reports', 404, report('USER', 'missing'));
+  await mine('/reports', 400, report('MESSAGE', 'missing'));
+  const post = await m.Post.create({ user_id: peer.user, content: 'postFixture', visibility: 'PRIVATE' });
+  const comment = await m.Comment.create({ post_id: post.post_id, user_id: peer.user, content: 'commentFixture' });
+  const postData = report('POST', post.post_id);
+  await mine('/reports', 404, postData);
+  await mine('/reports', 404, report('COMMENT', comment.comment_id));
+  await post.update({ visibility: 'PUBLIC' });
+  const block = await m.UserBlock.create({ blocker_id: peer.user, blocked_id: reporter.user });
+  await mine('/reports', 404, postData);
+  await mine('/reports', 404, userData);
+  await block.destroy();
+  const id = (await race(() => mine('/reports', null, postData))).report_id;
+  const path = reports + '/' + id;
+  await request(path + '/review', 403, {});
+  await limited();
+  await request(reports + '?status=BAD', 400);
+  await request(appeals + '?limit=101', 400);
+  await request(reports + '/missing', 404);
+  const filtered = await request(reports + '?status=PENDING&q=reporterFixture&targetType=POST&categoryId=' + categoryId);
+  assert.equal(filtered.meta.total_items, 1);
+  assert.equal((await request(path)).data.reported_id, peer.user);
+  assert.equal((await subject('/reports/mine')).meta.total_items, 0);
+  await request(path + '/decision', 409, resolve('REMOVE'));
+  const reviews = await Promise.all([1,2].map(() => request(path + '/review', null, {})));
+  assert.deepEqual(reviews.map(r => r.http).sort(), [200,409]);
+  await request(path + '/decision', 403, resolve('REMOVE'));
+  await request(path + '/decision', 400, resolve('SUSPEND'));
+  assert.equal((await request(path)).data.status, 'REVIEWED');
+  await all();
+  const mismatch = await m.UserReport.create({ reporter_id: reporter.user, reported_id: reporter.user,
+    content_type: 'POST', content_id: post.post_id, status: 'REVIEWED' });
+  await request(reports + '/' + mismatch.report_id + '/decision', 409, resolve('LOCK'));
+  const notes = await m.Notification.count();
+  await failAudit('RESOLVE_REPORT', () => request(path + '/decision', 500, resolve('REMOVE')));
+  assert.equal(await m.Notification.count(), notes);
+  assert.ok(await m.Post.findByPk(post.post_id));
+  assert.equal((await request(path)).data.actions.length, 0);
+  const totals = async () => (await request('/admin/dashboard/reports')).data.groups.reports.totals;
+  const initial = await totals();
+  const decisions = await Promise.all([1,2].map(() => request(path + '/decision', null, resolve('REMOVE'))));
+  assert.deepEqual(decisions.map(r => r.http).sort(), [200,409]);
+  const actionId = decisions.find(r => r.http === 200).data.action_id;
+  assert.equal((await totals()).confirmed_violations, initial.confirmed_violations + 1);
+  assert.equal((await request(path)).data.actions[0].action_id, actionId);
+  assert.equal(await m.Post.findByPk(post.post_id), null);
+  await mine('/reports', 404, postData);
+  const history = await mine('/reports/mine?status=RESOLVED');
+  assert.equal(history.data[0].report_id, id);
+  assert.doesNotMatch(JSON.stringify(history), /moderationFixture/);
+  assert.equal((await subject('/appeals/actions')).data[0].action_id, actionId);
+  const appeal = { actionId, reason: 'appealFixture' };
+  await mine('/appeals', 404, appeal);
+  const key = (await race(() => subject('/appeals', null, appeal))).appeal_id;
+  assert.equal((await mine('/appeals/mine')).meta.total_items, 0);
+  assert.equal((await subject('/appeals/mine')).data[0].status, 'PENDING');
+  assert.equal((await subject('/appeals/actions')).meta.total_items, 0);
+  const appealPath = appeals + '/' + key;
+  assert.equal((await request(appeals + '?q=appealFixture&status=PENDING')).meta.total_items, 1);
+  assert.equal((await request(appealPath)).data.report_id, id);
+  await limited();
+  await request(appealPath + '/decision', 403, approve);
+  await all();
+  await failAudit('APPROVE_APPEAL', () => request(appealPath + '/decision', 500, approve));
+  assert.equal(await m.Post.findByPk(post.post_id), null);
+  assert.equal((await request(appealPath)).data.status, 'PENDING');
+  const reviews2 = await Promise.all([1,2].map(() => request(appealPath + '/decision', null, approve)));
+  assert.deepEqual(reviews2.map(r => r.http).sort(), [200,409]);
+  assert.ok(await m.Post.findByPk(post.post_id));
+  assert.equal((await totals()).confirmed_violations, initial.confirmed_violations);
+  assert.equal((await request('/admin/audit-logs?targetType=APPEAL&action=APPROVE_APPEAL&targetId=' + key)).data[0].after_state.status, 'APPROVED');
+  assert.equal((await subject('/appeals/mine')).data[0].decision_reason, approve.reason);
+  console.log('REPORTS_OK privacy, ownership, filters, permissions, race, rollback, content and dashboard');
+  const resolveReport = async (data, action) => {
+    const { report_id } = (await mine('/reports', 201, data)).data;
+    const route = reports + '/' + report_id;
+    await request(route + '/review', 200, {});
+    const input = action ? resolve(action) : { status: 'DISMISSED', reason: 'no evidence' };
+    return (await request(route + '/decision', 200, input)).data.action_id;
+  };
+  const decide = async (actionId, decision) => {
+    const { appeal_id } = (await subject('/appeals', 201, { actionId, reason: 'review' })).data;
+    await request(appeals + '/' + appeal_id + '/decision', 200, decision);
+    return m.ModerationAction.findByPk(actionId);
+  };
+  assert.equal(await resolveReport(userData, null), null);
+  const warning = await resolveReport(userData, 'WARN');
+  assert.ok((await decide(warning, approve)).reversed_at);
+  const removal = await resolveReport(report('COMMENT', comment.comment_id), 'REMOVE');
+  assert.equal((await decide(removal, reject)).reversed_at, null);
+  await subject('/appeals', 409, { actionId: removal, reason: 'again' });
+  const datingData = report('DATING_PROFILE', peer.dating.dating_profile_id);
+  await peer.dating.update({ is_active: false });
+  await mine('/reports', 404, datingData);
+  await peer.dating.update({ is_active: true });
+  const suspension = await resolveReport(datingData, 'SUSPEND');
+  assert.ok((await decide(suspension, approve)).reversed_at);
+  const stale = await resolveReport(datingData, 'SUSPEND');
+  const oldCase = (await subject('/appeals', 201, { actionId: stale, reason: 'old decision' })).data;
+  await request('/admin/actions/' + stale + '/reverse', 200, { reason: 'manual reversal' });
+  const current = await resolveReport(datingData, 'SUSPEND');
+  await request(appeals + '/' + oldCase.appeal_id + '/decision', 200, approve);
+  assert.equal((await m.ModerationAction.findByPk(current)).reversed_at, null);
+  const legacy = await m.AppealRequest.create({ user_id: peer.user, reason: 'legacy' });
+  await request(appeals + '/' + legacy.appeal_id + '/decision', 200, approve);
+  assert.equal((await m.ModerationAction.findByPk(removal)).reversed_at, null);
+  console.log('APPEALS_OK warning reversal, rejection, dating, dismissal, privacy and legacy appeal');
+
+  const lockCase = (await mine('/reports', 201, userData)).data.report_id;
+  const lockRoute = reports + '/' + lockCase;
+  await request(lockRoute + '/review', 200, {});
+  const sessions = () => m.RefreshToken.count({ where: { account_id: peer.acc.account_id, is_revoked: false } });
+  const before = await sessions();
+  assert.ok(before > 0);
+  await failAudit('RESOLVE_REPORT', () => request(lockRoute + '/decision', 500, resolve('LOCK')));
+  assert.equal(await sessions(), before);
+  await subject('/appeals/mine', 200);
+  const lock = (await request(lockRoute + '/decision', 200, resolve('LOCK'))).data.action_id;
+  assert.equal(await sessions(), 0);
+  console.log('STALE_OK ownership mismatch, block, stale appeal, lock rollback preserves sessions');
+  await subject('/appeals/mine', 401);
+  await assert.rejects(login(peer.acc), { statusCode: 403 });
+  const mail = require('../utils/emailService');
+  const original = mail.sendEmail;
+  const inbox = [];
+  mail.sendEmail = async (to, title, html, text) => {
+    inbox.push({ to, code: text.match(/\d{6}/)[0] });
+  };
+  const locked = '/appeals/locked';
+  const email = peer.acc.email;
+  const sendCode = address => request(locked + '/code', 202, { email: address }, null);
+  const submit = (code, expected) => request(locked, expected, { email, code, reason: 'appeal lock' }, null);
+  const age = () => sequelize.query("UPDATE ai_data.lock_appeal_codes SET issued_at=now()-interval '11 minutes'");
+  try {
+    const generic = await sendCode('missing@example.invalid');
+    assert.equal(inbox.length, 0);
+    assert.deepEqual(await sendCode(email), generic);
+    await sendCode(email);
+    assert.equal(inbox.length, 1);
+    const first = inbox[0].code;
+    assert.equal(inbox[0].to, email);
+    const status = code => request(locked + '/status', 200, { email, code }, null);
+    assert.equal((await status(first)).data.appeal, null);
+    await submit(first, 401);
+    await age();
+    await sendCode(email);
+    const second = inbox[1].code;
+    for (let i=0; i<5; i++) await submit('000000', 401);
+    await submit(second, 401);
+    await age();
+    await sendCode(email);
+    await age();
+    await submit(inbox[2].code, 401);
+    await sendCode(email);
+    const attempts = await Promise.all([1,2].map(() => submit(inbox[3].code, null)));
+    assert.deepEqual(attempts.map(r => r.http).sort(), [201,401]);
+    const lockedKey = attempts.find(r => r.http === 201).data.appeal_id;
+    await age();
+    await sendCode(email);
+    assert.equal((await status(inbox[4].code)).data.appeal.status, 'PENDING');
+    await age();
+    await sendCode(email);
+    assert.equal(inbox.length, 5);
+    const route = appeals + '/' + lockedKey + '/decision';
+    await limited();
+    await request(route, 403, approve);
+    await all();
+    await request(route, 200, approve);
+    assert.ok((await m.ModerationAction.findByPk(lock)).reversed_at);
+    await subject('/appeals/mine', 401);
+    peer.bearer = await login(peer.acc);
+    assert.equal((await subject('/appeals/mine')).data.find(a => a.appeal_id === lockedKey).status, 'APPROVED');
+    assert.deepEqual(await sendCode(email), generic);
+    assert.equal(inbox.length, 5);
+  } finally { mail.sendEmail = original; }
+  console.log('LOCKED_OK mail stub, generic response, throttle, attempts, expiry, concurrent use, no session, fresh login');
+};

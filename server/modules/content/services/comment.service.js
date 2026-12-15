@@ -5,6 +5,7 @@ const NotificationService = require('../../notification/services/notification.se
 const { USER_BASIC_ATTRIBUTES, getBlockedUserIds } = require('../../friend/helpers/friend.helper');
 const {
   getAccessiblePost,
+  lockVisiblePost,
   canViewPost,
   enrichComments,
 } = require('../helpers/content.helper');
@@ -39,30 +40,30 @@ const getAccessibleComment = async (commentId, viewerId) => {
 // A post row is the common lock for comment writes. Creating a reply must
 // serialize with deleting its root; otherwise a reply can survive the deletion.
 // No external notification work is performed while holding the lock.
-const withPostWriteLock = (postId, viewerId, work, isAdmin = false) => sequelize.transaction(async transaction => {
-  const post = await Post.findOne({ where: { post_id: postId, is_deleted: false },
-    transaction, lock: transaction.LOCK.UPDATE });
-  if (!post || (!isAdmin && !(await canViewPost(post, viewerId, { transaction })))) {
+const withPostWriteLock = (postId, viewerId, work, deleting = false) => sequelize.transaction(async transaction => {
+  const post = await lockVisiblePost(postId, transaction, deleting);
+  if (!post || !(await canViewPost(post, viewerId, { transaction }))) {
     throw ApiError.notFound('Bài viết không tồn tại hoặc bạn không có quyền xem');
   }
   return work(post, transaction);
 });
 
-const withCommentWriteLock = async (commentId, viewerId, work, isAdmin = false, moderating = false) => {
-  const identity = await Comment.findByPk(commentId, { attributes: ['post_id'] });
+const withCommentWriteLock = async (commentId, viewerId, work, deleting = false) => {
+  const source = deleting ? Comment.unscoped() : Comment;
+  const identity = await source.findByPk(commentId, { attributes: ['post_id'] });
   if (!identity) throw ApiError.notFound('Bình luận không tồn tại');
   return withPostWriteLock(identity.post_id, viewerId, async (post, transaction) => {
-    const comment = await Comment.findOne({ where: { comment_id: commentId, post_id: post.post_id, is_deleted: false }, transaction });
+    const comment = await source.findOne({ where: { comment_id: commentId, post_id: post.post_id, is_deleted: false }, transaction });
     if (!comment) throw ApiError.notFound('Bình luận không tồn tại');
-    if (!isAdmin && !(moderating && post.user_id === viewerId)
+    if (!(deleting && post.user_id === viewerId)
       && (await getBlockedUserIds(viewerId, { transaction })).includes(comment.user_id)) {
       throw ApiError.notFound('Bình luận không tồn tại');
     }
-    if (comment.parent_comment_id && !(await Comment.findOne({ where: {
+    if (comment.parent_comment_id && !(await source.findOne({ where: {
       comment_id: comment.parent_comment_id, post_id: post.post_id, is_deleted: false,
     }, transaction }))) throw ApiError.notFound('Bình luận không tồn tại');
     return work(comment, post, transaction);
-  }, isAdmin);
+  }, deleting);
 };
 
 /**
@@ -190,20 +191,19 @@ class CommentService {
   }
 
   /**
-   * Xóa comment (soft delete) - chủ comment, chủ bài viết hoặc ADMIN
+   * Xóa comment (soft delete) - chủ comment hoặc chủ bài viết
    */
   static async deleteComment(commentId, currentUser) {
-    const isAdmin = currentUser.role === 'ADMIN';
     return withCommentWriteLock(commentId, currentUser.userId, async (comment, post, transaction) => {
-      if (comment.user_id !== currentUser.userId && post.user_id !== currentUser.userId && !isAdmin) {
+      if (comment.user_id !== currentUser.userId && post.user_id !== currentUser.userId) {
         throw ApiError.forbidden('Bạn không có quyền xóa bình luận này');
       }
       const where = { post_id: post.post_id, is_deleted: false, ...(comment.parent_comment_id
         ? { comment_id: commentId }
         : { [Op.or]: [{ comment_id: commentId }, { parent_comment_id: commentId }] }) };
-      const [deletedCount] = await Comment.update({ is_deleted: true }, { where, transaction });
+      const [deletedCount] = await Comment.unscoped().update({ is_deleted: true }, { where, transaction });
       return { comment_id: commentId, parent_comment_id: comment.parent_comment_id, deleted_count: deletedCount };
-    }, isAdmin, true);
+    }, true);
   }
 
   /**

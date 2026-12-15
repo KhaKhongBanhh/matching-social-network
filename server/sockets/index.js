@@ -18,6 +18,7 @@ const initSocket = (server) => {
 
   io.on('connection', (socket) => {
     enforceSocketLifetime(socket);
+    socket.join(`account:${socket.accountId}`);
     console.log(`🔌 User connected: ${socket.id} (user: ${socket.userId})`);
 
     // Join room theo userId để nhận notification cá nhân
@@ -49,4 +50,8 @@ const getIO = () => {
   return io;
 };
 
-module.exports = { initSocket, getIO };
+function disconnectAccount(accountId) {
+  io?.in(`account:${accountId}`).disconnectSockets(true);
+}
+
+module.exports = { initSocket, getIO, disconnectAccount };

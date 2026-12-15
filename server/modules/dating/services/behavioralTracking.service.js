@@ -7,6 +7,7 @@ const { readMatchingRetention } = require('../../../config/matchingRetention');
 const { captureEvents, query } = require('../../ai_data/services/behavioralEvents.service');
 const { stableId, sealPresentation, openPresentation, uuidPattern, surfaces } = require('../helpers/presentationToken');
 const { datingCatalog } = require('../helpers/datingCatalog');
+const { checkDatingAccess } = require('../helpers/suspension');
 
 // Consume the selected entry while its exact scorer inputs are still in memory.
 // A count suffices for the M4 scorer. Raw tags, profile text and demographics
@@ -96,6 +97,7 @@ async function observeCard(actor, body) {
   const occurredAt = new Date(body.occurred_at);
   const context = openPresentation(body.presentation_id, actor, body.subject_id, body.surface, now, occurredAt.getTime());
   if (!context) throw invalidObservation();
+  await checkDatingAccess(actor, undefined, body.subject_id);
   const { captured_interest_tags, ...attribution } = context;
   await captureEvents([{
     ...attribution, event_type: body.event_type, business_key: body.event_type + ':' + context.presentation_id,

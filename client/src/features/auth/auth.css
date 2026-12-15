@@ -102,3 +102,15 @@
   .profile-fields > div { grid-template-columns: 1fr; gap: 7px; }
   .header-session-status { max-width: 100px; text-align: right; }
 }
+
+@media (max-width: 360px) {
+  .auth-layout { --auth-gutter: 16px; }
+  .register-fields { grid-template-columns: minmax(0, 1fr); }
+}
+
+.login-view.admin-login {
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 68svh;
+}
+.admin-login .login-form-panel { width: min(100%, 414px); }
+.admin-login .login-form-panel h1 { font-size: clamp(32px, 5vw, 44px); }

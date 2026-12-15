@@ -1,6 +1,7 @@
 const { Op } = require('sequelize');
 const { models } = require('../../../utils/modelRegistry');
 const ApiError = require('../../../utils/ApiError');
+const { checkDatingAccess } = require('./suspension');
 
 const { DatingProfile, Account, User, ConversationMember } = models;
 
@@ -103,7 +104,7 @@ const formatDatingUser = (user) => (user ? {
 } : null);
 
 const eligibleAccount = () => ({
-  model: Account, as: 'account', attributes: [], where: { is_active: true }, required: true,
+  model: Account, as: 'account', attributes: [], where: { is_active: true, role: 'USER' }, required: true,
 });
 
 const adultBirthDate = () => ({ [Op.lte]: getBirthDateRange(18, null).latest });
@@ -121,6 +122,7 @@ const requireEligibleUser = async (userId, transaction) => {
  */
 const requireDatingProfile = async (userId, options = {}) => {
   await requireEligibleUser(userId, options.transaction);
+  await checkDatingAccess(userId, options.transaction);
   const profile = await DatingProfile.findOne({ where: { user_id: userId }, ...options });
   if (!profile) {
     throw ApiError.notFound('Bạn chưa tạo dating profile. Vui lòng tạo trước khi sử dụng tính năng hẹn hò.');

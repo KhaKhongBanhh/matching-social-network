@@ -10,6 +10,7 @@ const { behavioral, hybrid, legacy, discoveryPolicy } = require('../../../config
 const { lockPeople } = require('../../ai_data/services/behavioralEvents.service');
 const { withMatchingInterests } = require('../../ai_data/services/matchingInterestProfile.service');
 const { availableCandidate, discoveryFilters, eligibleUser } = require('../helpers/discoveryEligibility');
+const { availableMatch } = require('../helpers/suspension');
 const { formatDatingCatalogFields, datingCatalog } = require('../helpers/datingCatalog');
 const { presentCards, hybridEvidence } = require('./behavioralTracking.service');
 const { recordUnmatch } = require('../../ai_data/services/matchingOutcome.service');
@@ -395,6 +396,7 @@ class MatchService {
     const blocked = await getBlockedUserIds(userId);
     const { count, rows } = await DatingMatch.findAndCountAll({
       where: {
+        ...availableMatch,
         is_active: true,
         [Op.or]: [
           { user_id_1: userId, user_id_2: { [Op.notIn]: blocked } },
@@ -452,7 +454,12 @@ class MatchService {
     const otherId = peerId(match, userId);
     const result = await withUserPair(userId, otherId, async transaction => {
       await requireDatingProfile(userId, { transaction });
-      await requireDatingProfile(otherId, { transaction });
+      try {
+        await requireDatingProfile(otherId, { transaction });
+      } catch (error) {
+        if ([403, 404].includes(error.statusCode)) throw ApiError.notFound('Không tìm thấy tương hợp.');
+        throw error;
+      }
       const current = await DatingMatch.findOne({ where, transaction, lock: transaction.LOCK.UPDATE });
       if (!current || await isBlockedEither(userId, otherId, { transaction })) throw ApiError.notFound('Không tìm thấy tương hợp.');
       return getOrCreateDirectLocked(userId, otherId, transaction, { datingMatchId: matchId });
