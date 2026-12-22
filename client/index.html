@@ -1,10 +1,20 @@
 <!doctype html>
-<html lang="vi">
+<html lang="vi" data-theme="light">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/brand.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#f8f7f4" />
+    <meta name="theme-color" content="#f7f4f0" />
+    <script>
+      // Apply the saved appearance before the first render; the app tracks changes after startup.
+      try {
+        const preference = localStorage.getItem('gan:appearance')
+        if (preference === 'dark' || (preference === 'system' && window.matchMedia?.('(prefers-color-scheme: dark)').matches)) {
+          document.documentElement.dataset.theme = 'dark'
+          document.querySelector('meta[name="theme-color"]').content = '#1e1d26'
+        }
+      } catch { /* The document starts with the light theme. */ }
+    </script>
     <meta name="description" content="Gần — không gian chia sẻ, kết bạn và gặp gỡ những người đồng điệu." />
     <title>Gần · Matching Social Network</title>
   </head>

@@ -18,6 +18,7 @@ router.use(authenticate);
 // ----- Static routes (đặt trước /:id) -----
 router.post('/', createConversationValidator, validate, conversationController.createConversation);
 router.get('/', paginationValidator, validate, conversationController.getConversations);
+router.get('/unread-count', conversationController.getUnreadMessageCount);
 router.get('/requests', paginationValidator, validate, conversationController.getMessageRequests);
 
 // ----- Conversation -----
@@ -29,6 +30,8 @@ router.delete('/:id/reject', conversationController.rejectMessageRequest);
 
 // ----- Messages -----
 router.get('/:id/messages', cursorPaginationValidator, validate, conversationController.getMessages);
+router.post('/:id/messages/search', conversationController.searchMessages);
+router.get('/:id/messages/:messageId/context', conversationController.getMessageContext);
 router.get('/:id/messages/recalled', conversationController.getRecalledMessages);
 router.get('/:id/messages/state', conversationController.getMessageStates);
 router.post('/:id/messages/:messageId/recall', conversationController.recallMessage);

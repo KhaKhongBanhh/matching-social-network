@@ -28,6 +28,7 @@ module.exports = (sequelize) => {
     schema: 'auth',
     timestamps: true,
     underscored: true,
+    indexes: [{ name: 'uq_oauth_provider_subject', unique: true, fields: ['provider', 'provider_user_id'] }],
   });
 
   OauthProvider.associate = (models) => {

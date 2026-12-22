@@ -20,41 +20,56 @@ const {
   Friendship, FriendRequest,
 } = models;
 
+function userSearchWhere(query, viewerId, blockedIds) {
+  const pattern = `%${escapeLike(query)}%`;
+  return {
+    [Op.or]: [
+      { full_name: { [Op.iLike]: pattern } },
+      { '$account.username$': { [Op.iLike]: pattern } },
+    ],
+    user_id: { [Op.ne]: viewerId, [Op.notIn]: blockedIds },
+    '$account.is_active$': true,
+    '$account.role$': 'USER',
+  };
+}
+
+function userSearchIdentity(user) {
+  return {
+    user_id: user.user_id,
+    full_name: user.full_name,
+    username: user.account?.username ?? null,
+    avatar_url: user.avatar_url,
+  };
+}
+
 class SearchService {
+  static async suggestUsers(query, viewerId) {
+    const term = query.trim();
+    if (Array.from(term).length < 2) return [];
+    const blockedIds = await getBlockedUserIds(viewerId);
+    const users = await User.findAll({
+      where: userSearchWhere(term, viewerId, blockedIds),
+      include: [{ model: Account, as: 'account', attributes: ['username'] }],
+      attributes: ['user_id', 'full_name', 'avatar_url'],
+      order: [['full_name', 'ASC'], ['user_id', 'ASC']],
+      limit: 5,
+      subQuery: false,
+    });
+    return users.map(userSearchIdentity);
+  }
+
   /**
    * Tìm kiếm người dùng
    * GET /api/v1/search/users?q=john&page=1&limit=20
    */
   static async searchUsers(queryStr, currentUserId, { page, limit, offset }) {
-    const safeQuery = escapeLike(queryStr);
     const [friendIds, blockedIds] = await Promise.all([
       getFriendIds(currentUserId),
       getBlockedUserIds(currentUserId),
     ]);
 
-    const whereConditions = {
-      [Op.and]: [
-        // Tìm theo full_name hoặc username
-        {
-          [Op.or]: [
-            { full_name: { [Op.iLike]: `%${safeQuery}%` } },
-            { '$account.username$': { [Op.iLike]: `%${safeQuery}%` } },
-          ],
-        },
-        // Loại bỏ chính mình
-        { user_id: { [Op.ne]: currentUserId } },
-        // Chỉ user active
-        { '$account.is_active$': true, '$account.role$': 'USER' },
-      ],
-    };
-
-    // Loại bỏ blocked users
-    if (blockedIds.length) {
-      whereConditions[Op.and].push({ user_id: { [Op.notIn]: blockedIds } });
-    }
-
     const { count, rows } = await User.findAndCountAll({
-      where: whereConditions,
+      where: userSearchWhere(queryStr, currentUserId, blockedIds),
       include: [{
         model: Account,
         as: 'account',
@@ -103,10 +118,7 @@ class SearchService {
       }
 
       return {
-        user_id: user.user_id,
-        full_name: user.full_name,
-        username: user.account ? user.account.username : null,
-        avatar_url: user.avatar_url,
+        ...userSearchIdentity(user),
         mutual_friends_count: mutualCount,
         is_friend: isFriend,
         friendship_status: friendshipStatus,

@@ -5,12 +5,21 @@ import Icon from '../../components/ui/Icon.jsx'
 import { useAuth } from '../auth/useAuth.js'
 import { createSettingsService, passwordChangeErrors } from './settingsService.js'
 import './settings.css'
+import AppearancePanel from './AppearancePanel.jsx'
 import MatchingInterestsPanel from './MatchingInterestsPanel.jsx'
 import MatchingPrivacyPanel from './MatchingPrivacyPanel.jsx'
 import PreferencesPanel from './PreferencesPanel.jsx'
 
 const blankPasswords = { current_password: '', new_password: '', confirm_password: '' }
 const uncertain = error => !error.status || error.status >= 500 || error.code === 'INVALID_RESPONSE'
+const tabIcons = { password: 'lock', sessions: 'globe', privacy: 'shield', notifications: 'bell', appearance: 'settings' }
+const settingsTabs = [
+  ['password', 'Đổi mật khẩu'],
+  ['sessions', 'Thiết bị đăng nhập'],
+  ['privacy', 'Quyền riêng tư'],
+  ['notifications', 'Thông báo'],
+  ['appearance', 'Giao diện'],
+]
 
 function PasswordForm({ service, logout }) {
   const id = useId(), form = useRef(null), job = useRef(null)
@@ -164,26 +173,34 @@ function Sessions({ service }) {
 export default function SettingsPage() {
   const auth = useAuth(), [params, setParams] = useSearchParams()
   const service = useMemo(() => createSettingsService({ request: auth.request }), [auth.request])
-  const tab = ['sessions', 'privacy', 'notifications'].includes(params.get('tab')) ? params.get('tab') : 'password'
+  const requestedTab = params.get('tab')
+  const tab = settingsTabs.some(([key]) => key === requestedTab) ? requestedTab : 'password'
   return <section className="settings-page">
     <h1>Cài đặt tài khoản</h1>
-    <div className="settings-account">
-      <strong>{auth.account.username}</strong><p>{auth.account.email}</p>
-      <span>{auth.account.is_email_verified ? 'Email đã xác thực' : 'Email chưa xác thực'}</span>
+    <div className="settings-layout">
+      <div className="settings-menu">
+        <div className="settings-account">
+          <strong>{auth.account.username}</strong><p>{auth.account.email}</p>
+          <span><Icon name={auth.account.is_email_verified ? 'check' : 'info'} size={15} />{auth.account.is_email_verified ? 'Email đã xác thực' : 'Email chưa xác thực'}</span>
+        </div>
+        <nav className="settings-tabs" aria-label="Mục cài đặt">
+          {settingsTabs.map(([key, label]) => <Button key={key} variant="secondary"
+            aria-current={tab === key ? 'page' : undefined} onClick={() => setParams({ tab: key })}><Icon name={tabIcons[key]} size={18} />{label}</Button>)}
+        </nav>
+      </div>
+      <div className="settings-content">
+        {tab === 'password' ? <PasswordForm key={auth.account.account_id} service={service} logout={auth.logout} />
+          : tab === 'sessions' ? <Sessions key={auth.account.account_id} service={service} />
+            : tab === 'appearance' ? <AppearancePanel />
+              : <>
+                <PreferencesPanel key={auth.account.account_id + ':' + tab} kind={tab} request={auth.request}
+                  reloadProfile={auth.reloadProfile} updatePrivacy={auth.updatePrivacy} />
+                {tab === 'privacy' && <>
+                  <MatchingPrivacyPanel key={auth.account.account_id + ':matching-privacy'} request={auth.request} />
+                  <MatchingInterestsPanel key={auth.account.account_id + ':matching-interests'} request={auth.request} />
+                </>}
+              </>}
+      </div>
     </div>
-    <nav className="settings-tabs" aria-label="Mục cài đặt">
-      {[['password', 'Đổi mật khẩu'], ['sessions', 'Thiết bị đăng nhập'], ['privacy', 'Quyền riêng tư'], ['notifications', 'Thông báo']].map(([key, label]) => <Button key={key} variant="secondary"
-        aria-current={tab === key ? 'page' : undefined} onClick={() => setParams({ tab: key })}>{label}</Button>)}
-    </nav>
-    {tab === 'password' ? <PasswordForm key={auth.account.account_id} service={service} logout={auth.logout} />
-      : tab === 'sessions' ? <Sessions key={auth.account.account_id} service={service} />
-        : <>
-            <PreferencesPanel key={auth.account.account_id + ':' + tab} kind={tab} request={auth.request}
-              reloadProfile={auth.reloadProfile} updatePrivacy={auth.updatePrivacy} />
-            {tab === 'privacy' && <>
-              <MatchingPrivacyPanel key={auth.account.account_id + ':matching-privacy'} request={auth.request} />
-              <MatchingInterestsPanel key={auth.account.account_id + ':matching-interests'} request={auth.request} />
-            </>}
-          </>}
   </section>
 }

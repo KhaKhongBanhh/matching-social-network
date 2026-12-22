@@ -123,13 +123,14 @@ const getFriendCount = (userId) => Friendship.count({
  * Lấy danh sách ID bạn bè của user
  * @returns {Promise<string[]>}
  */
-const getFriendIds = async (userId) => {
+const getFriendIds = async (userId, { transaction } = {}) => {
   const friendships = await Friendship.findAll({
     where: {
       [Op.or]: [{ user_id_1: userId }, { user_id_2: userId }],
     },
     attributes: ['user_id_1', 'user_id_2'],
     raw: true,
+    transaction,
   });
   return friendships.map((f) => (f.user_id_1 === userId ? f.user_id_2 : f.user_id_1));
 };

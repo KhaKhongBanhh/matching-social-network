@@ -1,6 +1,4 @@
-import React from 'react'
 import Icon from '../../components/ui/Icon.jsx'
-import Avatar from '../../components/ui/Avatar.jsx'
 
 export default function IncomingCallModal({ callData, onAccept, onDecline }) {
   if (!callData) return null

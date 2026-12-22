@@ -1,3 +1,4 @@
+import Icon from '../../components/ui/Icon.jsx'
 import { useContext, useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import { SavedContext } from '../saved/savedContext.js'
 import Button from '../../components/ui/Button.jsx'
@@ -6,7 +7,7 @@ import PostCard from './PostCard.jsx'
 import PostComposer from './PostComposer.jsx'
 import './feed.css'
 
-export default function PostCollection({ service, user, composerDraft, single = false, savedOnly = false, heading = 'Bài viết', emptyMessage = 'Chưa có bài viết hiển thị.' }) {
+export default function PostCollection({ service, user, composerDraft, single = false, detailTitle, savedOnly = false, heading = 'Bài viết', emptyMessage = 'Chưa có bài viết hiển thị.' }) {
   const savedStore = useContext(SavedContext)
   const store = useMemo(() => createFeedStore(service, 10, { clearOnRefresh: true, composerDraft, savedStore, savedOnly }), [service, composerDraft, savedStore, savedOnly])
   const state = useSyncExternalStore(store.subscribe, store.getSnapshot)
@@ -17,7 +18,10 @@ export default function PostCollection({ service, user, composerDraft, single = 
     {composerDraft && <div className="profile-post-composer">
       <PostComposer user={user} draft={composerDraft} store={store} textarea={composerInput} />
     </div>}
-    <div className="feed-section-heading"><h2>{heading}</h2><Button variant="secondary" disabled={busy} onClick={store.refresh}>Làm mới bài viết</Button></div>
+    {detailTitle ? <header className="detail-toolbar">
+      {detailTitle}
+      <Button variant="secondary" disabled={busy} onClick={store.refresh} aria-label="Làm mới bài viết" title="Làm mới bài viết"><Icon name="refresh" size={17} />Làm mới</Button>
+    </header> : <div className="feed-section-heading"><h2>{heading}</h2><Button variant="secondary" disabled={busy} onClick={store.refresh}>Làm mới bài viết</Button></div>}
     {state.savedChanged && <p className="feed-notice" role="status">Danh sách đã thay đổi. Hãy làm mới bài viết để xem danh sách cập nhật.</p>}
     {state.notice && <p className={composerDraft ? 'profile-post-notice' : undefined} role="status">{state.notice}</p>}
     {state.status === 'loading' && <p role="status">Đang tải bài viết…</p>}

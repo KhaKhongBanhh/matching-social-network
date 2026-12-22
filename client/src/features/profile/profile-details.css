@@ -10,10 +10,10 @@
 .interest-entry input { flex: 1; width: 0; }
 .interest-entry .button { font-size: 12px; padding: 9px 16px; }
 .editable-interests { display: flex; flex-wrap: wrap; gap: 8px; padding: 0; margin: 15px 0 0; list-style: none; }
-.editable-interests li { display: flex; align-items: center; gap: 6px; max-width: 100%; border-radius: 18px; background: #edf2e5; color: #566c42; padding: 5px 6px 5px 12px; font-size: 12px; }
+.editable-interests li { display: flex; align-items: center; gap: 6px; max-width: 100%; border-radius: var(--radius); background: var(--sage); color: var(--accent); padding: 5px 6px 5px 12px; font-size: 12px; }
 .editable-interests li span { min-width: 0; overflow-wrap: anywhere; }
 .editable-interests button { border: 0; background: transparent; color: inherit; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; flex-shrink: 0; }
-.editable-interests button:hover { background: #dce6d0; }
+.editable-interests button:hover { background: var(--accent-soft); }
 @media (max-width: 600px) {
   .profile-details-heading { flex-wrap: wrap; gap: 13px; }
   .profile-details-heading .button { min-height: 38px; padding: 9px 12px; }

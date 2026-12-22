@@ -38,7 +38,7 @@ app.use('/uploads', (req, res, next) => {
   try { requested = require('node:path').posix.normalize(decodeURIComponent(req.path).replace(/\\/g, '/')); }
   catch { return res.sendStatus(404); }
   const folder = requested.split('/').filter(Boolean)[0]?.replace(/[. ]+$/, '').toLowerCase();
-  if (folder === 'messages' || folder === 'dating') {
+  if (folder === 'messages' || folder === 'dating' || folder === 'stories') {
     res.setHeader('Cache-Control', 'no-store');
     return res.sendStatus(404);
   }
@@ -76,6 +76,7 @@ app.use('/api/v1/friends', friendRoutes);
 app.use('/api/v1/posts', postRoutes);
 app.use('/api/v1/comments', commentRoutes);
 app.use('/api/v1/stories', storyRoutes);
+app.use('/api/v1/music', require('./modules/content/routes/music.routes'));
 app.use('/api/v1/hashtags', hashtagRoutes);
 app.use('/api/v1/conversations', conversationRoutes);
 app.use('/api/v1/calls', callRoutes);
@@ -85,6 +86,7 @@ app.use('/api/v1/dating', datingRoutes);
 // ai-consent phải mount trước /settings để không bị settings router chặn
 app.use('/api/v1/settings/ai-consent', aiConsentRoutes);
 app.use('/api/v1/settings', settingsRoutes);
+app.use('/api/v1/ai', require('./modules/ai_data/routes/aiGraphRag.routes'));
 app.use('/api/v1/admin', require('./modules/admin/routes/admin.routes'));
 app.use('/api/v1', require('./modules/reports/routes').userCases);
 
@@ -129,7 +131,7 @@ const startServer = async () => {
   // Khởi tạo Socket.IO
   const io = initSocket(server);
 
-  server.listen(port, () => {
+  server.listen(port, process.env.SERVER_HOST, () => {
     console.log(`🚀 Server running at http://localhost:${port}`);
     console.log(`📊 Models loaded: ${Object.keys(models).length}`);
   });

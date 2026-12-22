@@ -12,18 +12,26 @@ const includeMessage = () => [
   { model: models.MessageAttachment, as: 'attachments' },
 ];
 
-// Same readable history boundary as media. Block stops writes, not these reads.
-async function readScoped(id, userId, ids, recallOnly = false) {
+// Block stops writes. Historical reads still use the member's cleared_at boundary.
+async function withReadableHistory(id, userId, read) {
   if (!validId(id)) throw unavailable();
-  if (!Array.isArray(ids) || ids.length > 50 || ids.some(value => !validId(value))) throw ApiError.badRequest('Chọn tối đa 50 tin nhắn');
-  const unique = [...new Set(ids)];
   return sequelize.transaction(async transaction => {
-    const conversation = await models.Conversation.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
-    const member = await models.ConversationMember.findOne({ where: { conversation_id: id, user_id: userId }, transaction });
+    const conversation = await models.Conversation.findByPk(id, { transaction, lock: transaction.LOCK.SHARE });
+    const member = await models.ConversationMember.findOne({
+      where: { conversation_id: id, user_id: userId }, transaction, lock: transaction.LOCK.SHARE,
+    });
     const user = await models.User.findByPk(userId, { attributes: ['account_id'], transaction });
     if (!conversation || !member || !user || !await models.Account.count({ where: { account_id: user.account_id, is_active: true }, transaction })) throw unavailable();
+    return read({ conversation_id: id, ...inHistory(member) }, transaction);
+  });
+}
+
+async function readScoped(id, userId, ids, recallOnly = false) {
+  if (!Array.isArray(ids) || ids.length > 50 || ids.some(value => !validId(value))) throw ApiError.badRequest('Chọn tối đa 50 tin nhắn');
+  const unique = [...new Set(ids)];
+  return withReadableHistory(id, userId, async (where, transaction) => {
     if (!unique.length) return [];
-    const rows = await models.Message.findAll({ where: { conversation_id: id, message_id: { [Op.in]: unique }, ...inHistory(member) },
+    const rows = await models.Message.findAll({ where: { ...where, message_id: { [Op.in]: unique } },
       ...(recallOnly ? { attributes: ['message_id', 'is_deleted'] } : { include: includeMessage() }), transaction });
     if (rows.length !== unique.length) throw unavailable();
     return rows;
@@ -38,4 +46,4 @@ async function states(id, userId, ids, versions) {
   const known = versions && new Map(ids.map((key, index) => [key, versions[index]]));
   return (await readScoped(id, userId, ids)).filter(row => !known || row.is_deleted || row.edit_version > known.get(row.message_id)).map(formatMessage);
 }
-module.exports = { validId, unavailable, inHistory, includeMessage, readScoped, states };
+module.exports = { validId, unavailable, inHistory, includeMessage, withReadableHistory, readScoped, states };

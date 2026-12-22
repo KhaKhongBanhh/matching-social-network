@@ -14,6 +14,8 @@ async function main() {
   const { createAuthSession } = await import('../src/features/auth/session.js');
   const { createPostService } = await import('../src/features/feed/postService.js');
   const { createCommentService } = await import('../src/features/comments/commentService.js');
+  const { createReactionPeopleService } = await import('../src/features/reactions/reactionPeopleService.js');
+  const { createReactionPeopleStore } = await import('../src/features/reactions/reactionPeopleStore.js');
   const marker = randomUUID();
   const password = `CommentDemo-${marker}!`;
   const accounts = []; const sessions = [];
@@ -30,20 +32,21 @@ async function main() {
       await models.UserNotificationSetting.create({ user_id: userId, post_comments: false }, { transaction });
     });
     accounts.push({ accountId, userId, email });
-    let cookie = ''; let signedOut = true;
+    let cookie = ''; let signedOut = true; let likesCacheControl = null;
     const session = createAuthSession({ baseUrl,
       signedOut: { get: () => signedOut, set: value => { signedOut = value; } },
       fetchImpl: async (url, options) => {
         const headers = new Headers(options.headers);
         if (cookie) headers.set('Cookie', cookie);
         const response = await fetch(url, { ...options, headers });
+        if (options.method === 'GET' && new URL(url).pathname.endsWith('/likes')) likesCacheControl = response.headers.get('cache-control');
         for (const value of response.headers.getSetCookie()) if (value.startsWith('refreshToken=')) cookie = value.split(';')[0];
         return response;
       },
     });
     sessions.push(session); await session.restore(); await session.login({ email, password });
     const posts = createPostService(session);
-    return { session, posts, comments: createCommentService(session, posts), userId };
+    return { session, posts, comments: createCommentService(session, posts), accountId, userId, likesCacheControl: () => likesCacheControl };
   }
 
   try {
@@ -96,6 +99,7 @@ async function main() {
     const update = (actor, id, content) => actor.session.request(`/v1/comments/${id}`, { auth: true, method: 'PUT', body: { content } });
     const remove = (actor, id) => actor.session.request(`/v1/comments/${id}`, { auth: true, method: 'DELETE' });
     const like = (actor, id) => actor.session.request(`/v1/comments/${id}/likes`, { auth: true, method: 'POST' });
+    const likers = (actor, id, query) => actor.session.request(`/v1/comments/${id}/likes`, { auth: true, query });
     assert.equal((await update(owner, rootId, '  Nội dung đã sửa  ')).data.content, 'Nội dung đã sửa');
     await assert.rejects(update(viewer, rootId, 'Không phải chủ'), { status: 403 });
     await assert.rejects(remove(viewer, rootId), { status: 403 });
@@ -113,15 +117,75 @@ async function main() {
     await Promise.all(Array.from({ length: 24 }, () => like(viewer, rootId)));
     const afterConcurrentLikes = await viewer.session.request(`/v1/comments/${rootId}`, { auth: true });
     assert.equal(afterConcurrentLikes.data.likes_count, 0); assert.equal(afterConcurrentLikes.data.is_liked, false);
+
+    assert.equal((await fetch(`${baseUrl}/v1/comments/${rootId}/likes`)).status, 401);
+    await assert.rejects(likers(viewer, rootId, { page: 0 }), { status: 400 });
+    await assert.rejects(likers(viewer, rootId, { limit: 51 }), { status: 400 });
+    const empty = await likers(viewer, rootId);
+    assert.deepEqual(empty.data, { reactions: [], reactions_count: { total: 0, LIKE: 0 } });
+    assert.equal(empty.meta.total_items, 0);
+    const third = await client('extra');
+    for (const actor of [owner, viewer, third]) assert.equal((await like(actor, rootId)).data.is_liked, true);
+    await models.CommentLike.update({ createdAt: new Date('2026-01-01T00:00:00Z') }, { where: { comment_id: rootId } });
+    const storedLikes = await models.CommentLike.findAll({ where: { comment_id: rootId }, raw: true });
+    assert.equal(new Set(storedLikes.map(row => row.createdAt.toISOString())).size, 1);
+    const sortedLikes = storedLikes.map(row => row.like_id).sort().reverse();
+    const firstLikers = await likers(viewer, rootId, { page: 1, limit: 2 });
+    const moreLikers = await likers(viewer, rootId, { page: 2, limit: 2 });
+    assert.equal(viewer.likesCacheControl(), 'private, no-store');
+    assert.equal(firstLikers.meta.has_next, true);
+    assert.equal(moreLikers.meta.has_next, false);
+    for (const page of [firstLikers, moreLikers]) {
+      assert.equal(page.meta.total_items, 3);
+      assert.deepEqual(page.data.reactions_count, { total: 3, LIKE: 3 });
+    }
+    const people = [...firstLikers.data.reactions, ...moreLikers.data.reactions];
+    assert.deepEqual(people.map(row => row.reaction_id), sortedLikes);
+    assert.deepEqual(new Set(people.map(row => row.user.user_id)), new Set([owner.userId, viewer.userId, third.userId]));
+    for (const row of people) {
+      assert.equal(row.type, 'LIKE');
+      assert.deepEqual(Object.keys(row.user).sort(), ['avatar_url', 'full_name', 'user_id']);
+      assert.match(row.user.full_name, /^Comments test /);
+    }
+    const peopleStore = createReactionPeopleStore(createReactionPeopleService(viewer.session, { comment: true }), rootId, 2);
+    try {
+      assert.equal(await peopleStore.start(), true);
+      assert.equal(await peopleStore.loadMore(), true);
+      assert.deepEqual(peopleStore.getSnapshot().reactions.map(row => row.reaction_id), sortedLikes);
+    } finally { peopleStore.dispose(); }
+    for (const [blocker, blocked] of [[viewer, third], [third, viewer]]) {
+      const block = await models.UserBlock.create({ blocker_id: blocker.userId, blocked_id: blocked.userId });
+      try {
+        const filtered = await likers(viewer, rootId);
+        assert.deepEqual(new Set(filtered.data.reactions.map(row => row.user.user_id)), new Set([owner.userId, viewer.userId]));
+        assert.deepEqual(filtered.data.reactions_count, { total: 2, LIKE: 2 });
+        assert.equal(filtered.meta.total_items, 2);
+      } finally { await block.destroy(); }
+    }
+    await models.Account.update({ is_active: false }, { where: { account_id: third.accountId, is_active: true } });
+    assert.deepEqual(new Set((await likers(viewer, rootId)).data.reactions.map(row => row.user.user_id)), new Set([owner.userId, viewer.userId]));
+    assert.equal((await like(viewer, rootId)).data.is_liked, false);
+    const afterUnlike = await likers(viewer, rootId);
+    assert.deepEqual(afterUnlike.data.reactions.map(row => row.user.user_id), [owner.userId]);
+    assert.deepEqual(afterUnlike.data.reactions_count, { total: 1, LIKE: 1 });
+    await like(viewer, replies[0].comment_id);
+    const replyPeople = await likers(owner, replies[0].comment_id);
+    assert.deepEqual(replyPeople.data.reactions.map(row => row.user.user_id), [viewer.userId]);
+    assert.deepEqual(replyPeople.data.reactions_count, { total: 1, LIKE: 1 });
+    console.log('PASS: comment and reply likers, auth and no-store, timestamp-tied pagination, exact user fields, unlike and both block directions and inactive account filters.');
+
     assert.equal((await update(owner, replies[0].comment_id, 'Trả lời đã sửa')).data.content, 'Trả lời đã sửa');
     const deletedReply = await remove(owner, replies[0].comment_id);
     assert.equal(deletedReply.data.deleted_count, 1);
+    await assert.rejects(likers(owner, replies[0].comment_id), { status: 404 });
     assert.equal((await owner.comments.list(post.post_id, rootId)).total, 2);
     assert.equal((await owner.posts.getPost(post.post_id)).comments_count, 6);
     const deletedRoot = await remove(owner, rootId);
     assert.equal(deletedRoot.data.deleted_count, 3); // Root + remaining two replies.
     assert.equal(await models.Comment.count({ where: { parent_comment_id: rootId, is_deleted: false } }), 0);
     assert.equal((await owner.posts.getPost(post.post_id)).comments_count, 3);
+    await assert.rejects(likers(viewer, rootId), { status: 404 });
+    await assert.rejects(likers(viewer, replies[1].comment_id), { status: 404 });
     await assert.rejects(like(viewer, replies[1].comment_id), { status: 404 });
     await assert.rejects(viewer.session.request(`/v1/comments/${replies[1].comment_id}`, { auth: true }), { status: 404 });
     await assert.rejects(update(owner, rootId, 'Không khôi phục'), { status: 404 });
@@ -165,6 +229,7 @@ async function main() {
       await assert.rejects(update(viewer, hiddenComment.comment_id, 'Không được phép'), { status: 404 });
       await assert.rejects(remove(viewer, hiddenComment.comment_id), { status: 404 });
       await assert.rejects(like(viewer, hiddenComment.comment_id), { status: 404 });
+      await assert.rejects(likers(viewer, hiddenComment.comment_id), { status: 404 });
       await assert.rejects(viewer.session.request(`/v1/comments/${hiddenComment.comment_id}`, { auth: true }), { status: 404 });
       await assert.rejects(owner.session.request(`/v1/posts/${post.post_id}/comments`, {
         auth: true, method: 'POST', body: { content: 'Sai bài', parent_comment_id: hiddenComment.comment_id },
@@ -174,23 +239,28 @@ async function main() {
         try {
           assert.equal((await viewer.session.request(`/v1/comments/${hiddenComment.comment_id}`, { auth: true })).data.comment_id, hiddenComment.comment_id);
           assert.equal((await like(viewer, hiddenComment.comment_id)).data.is_liked, true);
+          assert.deepEqual((await likers(viewer, hiddenComment.comment_id)).data.reactions.map(row => row.user.user_id), [viewer.userId]);
           await assert.rejects(update(viewer, hiddenComment.comment_id, 'Không phải chủ'), { status: 403 });
         } finally { await friendship.destroy(); }
       }
     }
     const blockedComment = await viewer.comments.create(post.post_id, { content: 'Comment from a blocked author' });
+    const replyToBlocked = await owner.comments.create(post.post_id, { content: 'Reply to a blocked thread', parentId: blockedComment.comment_id });
     const block = await models.UserBlock.create({ blocker_id: owner.userId, blocked_id: viewer.userId });
     try {
       await assert.rejects(owner.session.request(`/v1/comments/${blockedComment.comment_id}`, { auth: true }), { status: 404 });
       await assert.rejects(like(owner, blockedComment.comment_id), { status: 404 });
+      await assert.rejects(likers(owner, blockedComment.comment_id), { status: 404 });
+      await assert.rejects(likers(owner, replyToBlocked.comment_id), { status: 404 });
       // Post owners retain moderation rights, including blocked authors.
-      assert.equal((await remove(owner, blockedComment.comment_id)).data.deleted_count, 1);
+      assert.equal((await remove(owner, blockedComment.comment_id)).data.deleted_count, 2);
     } finally { await block.destroy(); }
     await owner.session.request(`/v1/posts/${post.post_id}`, { auth: true, method: 'DELETE' });
     await assert.rejects(owner.comments.list(post.post_id, null), { status: 404 });
     await assert.rejects(owner.comments.create(post.post_id, { content: 'Bài đã bị xóa' }), { status: 404 });
     await assert.rejects(update(owner, boundary.comment_id, 'Bài đã bị xóa'), { status: 404 });
     await assert.rejects(remove(owner, boundary.comment_id), { status: 404 });
+    await assert.rejects(likers(owner, boundary.comment_id), { status: 404 });
     console.log('PASS: visibility, mismatched parent and deleted post block reads/writes as expected.');
   } finally {
     try {
@@ -204,6 +274,7 @@ async function main() {
         await models.UserNotificationSetting.destroy({ where: { user_id: { [Op.in]: ids } } });
         for (const account of accounts) assert.equal(await models.Account.destroy({ where: { account_id: account.accountId, email: account.email } }), 1);
         assert.equal(await models.Comment.count({ where: { user_id: { [Op.in]: ids } } }), 0);
+        assert.equal(await models.CommentLike.count({ where: { user_id: { [Op.in]: ids } } }), 0);
         assert.equal(await models.Post.count({ where: { user_id: { [Op.in]: ids } } }), 0);
         assert.equal(await models.User.count({ where: { user_id: { [Op.in]: ids } } }), 0);
         console.log('CLEANUP: only this run’s temporary identities, posts/comments and settings were removed.');

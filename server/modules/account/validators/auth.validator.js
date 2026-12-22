@@ -8,10 +8,8 @@ const registerValidator = [
     .trim()
     .isLength({ min: 3, max: 50 }).withMessage('Username phải từ 3-50 ký tự')
     .matches(/^[a-zA-Z0-9_]+$/).withMessage('Username chỉ chứa chữ cái, số và underscore'),
-  body('email')
-    .trim()
-    .isEmail().withMessage('Email không hợp lệ')
-    .normalizeEmail(),
+  body('registration_ticket')
+    .isString().bail().matches(/^[a-f0-9]{64}$/).withMessage('Phiên đăng ký không hợp lệ.'),
   body('password')
     .isLength({ min: 8 }).withMessage('Mật khẩu tối thiểu 8 ký tự')
     .matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/).withMessage('Mật khẩu phải chứa chữ hoa, chữ thường và số'),
@@ -94,7 +92,19 @@ const changePasswordValidator = [
     .custom((value, { req }) => value === req.body.new_password).withMessage('Mật khẩu xác nhận không khớp'),
 ];
 
+const registrationEmail = () => body('email')
+  .isString().bail().trim().isLength({ max: 255 }).bail()
+  .isEmail().withMessage('Email không hợp lệ')
+  .normalizeEmail();
+
+const registrationCodeValidator = [
+  registrationEmail(),
+  body('code').isString().bail().matches(/^\d{6}$/).withMessage('Mã xác thực gồm 6 chữ số.'),
+];
+
 module.exports = {
+  registrationEmail,
+  registrationCodeValidator,
   registerValidator,
   loginValidator,
   resendVerificationValidator,

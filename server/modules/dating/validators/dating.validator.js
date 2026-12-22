@@ -62,6 +62,11 @@ const swipeValidator = [
     .isIn(['LEFT', ...positiveDirections]).withMessage('direction phải là LEFT, RIGHT hoặc SUPER'),
 ];
 
+const undoSkipValidator = [
+  body('swipe_id').isString().bail().matches(/^[\p{L}\p{N}_-]{1,50}$/u).withMessage('Lượt bỏ qua không hợp lệ'),
+  body('undo_key').isString().bail().matches(/^[A-Za-z0-9_-]{43}$/).withMessage('Lượt bỏ qua không hợp lệ'),
+];
+
 const suggestionsValidator = [
   query('limit').optional().isInt({ min: 1, max: suggestions.maxLimit }).withMessage(`limit phải từ 1-${suggestions.maxLimit}`),
   query('batch').optional().custom(value => typeof value === 'string' && BATCH_TOKEN_PATTERN.test(value))
@@ -77,6 +82,7 @@ module.exports = {
   upsertProfileValidator,
   preferencesValidator,
   swipeValidator,
+  undoSkipValidator,
   suggestionsValidator,
   paginationValidator,
 };

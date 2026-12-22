@@ -7,6 +7,7 @@ import UserProfileLink from '../../components/ui/UserProfileLink.jsx'
 import { searchPath, validSearchQuery } from '../../services/searchPath.js'
 import { createSearchPostsService, createSearchService } from './searchService.js'
 import { createSearchPeopleStore } from './searchPeopleStore.js'
+import PeopleSearchInput from './PeopleSearchInput.jsx'
 import PostCollection from '../feed/PostCollection.jsx'
 import './search.css'
 
@@ -44,8 +45,9 @@ function SearchWorkspace({ query, type, setParams, user, request }) {
     setParams({ q: draft.trim(), type })
   }
   return <section className="search-page"><p className="eyebrow">TÌM NHỮNG ĐIỀU BẠN QUAN TÂM</p><h1>Tìm kiếm</h1>
-    <form className="search-form" onSubmit={submit} noValidate><div><label htmlFor="search-query">Tên, tài khoản hoặc nội dung bài viết</label>
-      <input ref={input} id="search-query" value={draft} onChange={event => setDraft(event.target.value)} aria-invalid={Boolean(error)} aria-describedby={error ? 'search-error' : undefined} placeholder="Bạn muốn tìm gì?" />
+    <form className={type === 'users' ? 'search-form search-form--people' : 'search-form'} onSubmit={submit} noValidate><div><label htmlFor="search-query">Tên, tài khoản hoặc nội dung bài viết</label>
+      <PeopleSearchInput ref={input} id="search-query" value={draft} onValueChange={setDraft} enabled={type === 'users'}
+        aria-invalid={Boolean(error)} aria-describedby={error ? 'search-error' : undefined} placeholder="Bạn muốn tìm gì?" />
       {error && <p id="search-error" role="alert">{error}</p>}</div><Button type="submit">Tìm kiếm</Button></form>
     <nav className="search-tabs" aria-label="Loại kết quả"><Link to={searchPath(query, 'users')} aria-current={type === 'users' ? 'page' : undefined}>Mọi người</Link><Link to={searchPath(query, 'posts')} aria-current={type === 'posts' ? 'page' : undefined}>Bài viết</Link></nav>
     {!query ? <p className="search-empty">Nhập từ khóa để bắt đầu tìm kiếm.</p> : !valid ? <p role="alert">Từ khóa trên đường dẫn phải từ 1 đến 200 ký tự.</p> : <>

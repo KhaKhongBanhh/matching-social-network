@@ -1,3 +1,4 @@
+import { Mail, LockKeyhole } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link, Navigate, useLocation } from 'react-router-dom'
 import Button from '../../components/ui/Button.jsx'
@@ -6,6 +7,8 @@ import { useAuth } from './useAuth.js'
 import { safeReturnTo } from './returnTo.js'
 import { loginFieldErrors, validateLogin } from './loginValidation.js'
 import SessionStatus from './SessionStatus.jsx'
+import AuthPhoto from './AuthPhoto.jsx'
+import GoogleSignIn from './GoogleSignIn.jsx'
 
 export default function LoginPage({ admin = false }) {
   const auth = useAuth()
@@ -56,14 +59,8 @@ export default function LoginPage({ admin = false }) {
   if (auth.status === 'authenticated') return <Navigate to={auth.account?.role === 'ADMIN' ? '/admin' : safeReturnTo(location.state?.from)} replace />
   if (['checking', 'error', 'signing-out'].includes(auth.status)) return <SessionStatus />
 
-  return <section className={admin ? 'login-view admin-login' : 'login-view'}>
-    {!admin && <div className="login-story" aria-hidden="true">
-      <span className="login-story-label">MỘT CHÚT GẦN HƠN, MỖI NGÀY</span>
-      <h2>Những kết nối thật<br />bắt đầu từ <em>bạn.</em></h2>
-      <p>Một câu chuyện mới. Một người bạn mới.<br />Hay đơn giản, một lời chào quen thuộc.</p>
-      <div className="login-illustration"><span className="login-orbit" /><span className="login-hello">Chào bạn,<br /><em>mừng bạn trở lại.</em></span><span className="login-heart"><Icon name="heart" size={48} /></span><span className="login-spark"><Icon name="spark" size={34} /></span></div>
-      <span className="login-story-bottom">LÀ CHÍNH MÌNH. KẾT NỐI THEO CÁCH CỦA BẠN.</span>
-    </div>}
+  return <section className={admin ? 'login-view admin-login' : 'login-view member-auth'}>
+    {!admin && <AuthPhoto />}
     <div className="login-form-panel">
       <h1>{admin ? 'Đăng nhập quản trị' : 'Chào mừng trở lại.'}</h1>
       <p className="login-description">{admin ? 'Dùng tài khoản quản trị được cấp riêng cho bạn.' : 'Đăng nhập để tiếp tục câu chuyện của bạn.'}</p>
@@ -74,7 +71,10 @@ export default function LoginPage({ admin = false }) {
         {formError && <div className="form-error" role="alert" tabIndex={-1} ref={errorRef}>{formError}</div>}
         <div className="form-field">
           <label htmlFor={`${id}-email`}>Email</label>
-          <input ref={emailRef} id={`${id}-email`} type="email" name="email" autoComplete="username" inputMode="email" autoCapitalize="none" spellCheck={false} required placeholder="ban@example.com" value={values.email} readOnly={busy} aria-invalid={Boolean(fieldErrors.email)} aria-describedby={fieldErrors.email ? `${id}-email-error` : undefined} onChange={event => { setValues({ ...values, email: event.target.value }); setFieldErrors(current => ({ ...current, email: undefined })) }} />
+          <div className="auth-entry">
+            {!admin && <Mail size={18} aria-hidden="true" />}
+            <input ref={emailRef} id={`${id}-email`} type="email" name="email" autoComplete="username" inputMode="email" autoCapitalize="none" spellCheck={false} required placeholder="ban@example.com" value={values.email} readOnly={busy} aria-invalid={Boolean(fieldErrors.email)} aria-describedby={fieldErrors.email ? `${id}-email-error` : undefined} onChange={event => { setValues({ ...values, email: event.target.value }); setFieldErrors(current => ({ ...current, email: undefined })) }} />
+          </div>
           {fieldErrors.email && <p id={`${id}-email-error`} className="field-error">{fieldErrors.email}</p>}
         </div>
         <div className="form-field">
@@ -82,7 +82,8 @@ export default function LoginPage({ admin = false }) {
             <label htmlFor={`${id}-password`}>Mật khẩu</label>
             {!admin && <Link to="/forgot-password" className="text-link">Quên mật khẩu?</Link>}
           </div>
-          <div className="password-input">
+          <div className="password-input auth-entry">
+            {!admin && <LockKeyhole size={18} aria-hidden="true" />}
             <input ref={passwordRef} id={`${id}-password`} type={showPassword ? 'text' : 'password'} name="password" autoComplete="current-password" required placeholder="Nhập mật khẩu của bạn" value={values.password} readOnly={busy} aria-invalid={Boolean(fieldErrors.password)} aria-describedby={fieldErrors.password ? `${id}-password-error` : undefined} onChange={event => { setValues({ ...values, password: event.target.value }); setFieldErrors(current => ({ ...current, password: undefined })) }} />
             <button type="button" className="password-toggle" aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'} aria-pressed={showPassword} onClick={() => setShowPassword(!showPassword)}><Icon name={showPassword ? 'eyeOff' : 'eye'} size={20} /></button>
           </div>
@@ -91,8 +92,9 @@ export default function LoginPage({ admin = false }) {
         <Button type="submit" variant="dark" className="login-submit" disabled={busy}>{busy ? <><span className="auth-spinner" aria-hidden="true" />Đang đăng nhập…</> : <>Đăng nhập <Icon name="arrow" size={18} /></>}</Button>
       </form>
       {!admin && <>
-      <p className="login-register-note"><Link to="/locked-appeal" className="text-link">Khiếu nại tài khoản bị khóa</Link></p>
+      <GoogleSignIn disabled={busy} />
       <p className="login-register-note">Bạn mới đến Gần? <Link to="/register" className="text-link">Tạo tài khoản</Link></p>
+      <p className="login-register-note"><Link to="/locked-appeal" className="text-link">Khiếu nại tài khoản bị khóa</Link></p>
       </>}
     </div>
   </section>

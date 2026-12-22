@@ -31,7 +31,8 @@ export function photoSwipe(start, end) {
 
 // One mounted viewer owns its authorized image list. Never seed it from a stale card.
 export function createPostPhotoStore(service, { postId, mediaId, mediaIndex = 0, apiBase }) {
-  let state = { status: 'idle', images: [], index: 0, selectionMissing: false, author: '', error: null }
+  const emptyPost = { images: [], author: '', content: '' }
+  let state = { ...emptyPost, status: 'idle', index: 0, selectionMissing: false, error: null }
   let active = true, read = null, selected = { id: mediaId || null, mediaIndex }
   const listeners = new Set()
   const publish = changes => { if (active) { state = { ...state, ...changes }; listeners.forEach(listener => listener()) } }
@@ -39,7 +40,7 @@ export function createPostPhotoStore(service, { postId, mediaId, mediaIndex = 0,
     if (!active) return Promise.resolve()
     read?.controller.abort()
     const job = { controller: new AbortController() }; read = job
-    publish({ status: 'loading', images: [], index: 0, selectionMissing: false, author: '', error: null })
+    publish({ ...emptyPost, status: 'loading', index: 0, selectionMissing: false, error: null })
     job.promise = (async () => {
       try {
         if (!validProfileId(postId)) throw new ApiError('Bài viết không khả dụng.', { status: 404 })
@@ -49,9 +50,10 @@ export function createPostPhotoStore(service, { postId, mediaId, mediaIndex = 0,
         const images = postImages(post, apiBase)
         const index = images.findIndex(image => selected.id ? image.id === selected.id : image.mediaIndex === selected.mediaIndex)
         publish({ status: 'ready', images, index: Math.max(0, index), selectionMissing: images.length > 0 && index === -1,
-          author: typeof post.author?.full_name === 'string' ? post.author.full_name : 'Người dùng' })
+          author: typeof post.author?.full_name === 'string' && post.author.full_name.trim() ? post.author.full_name : 'Người dùng',
+          content: typeof post.content === 'string' ? post.content.trim() : '' })
       } catch (error) {
-        if (active && read === job && !job.controller.signal.aborted) publish({ status: 'error', images: [], author: '', error })
+        if (active && read === job && !job.controller.signal.aborted) publish({ ...emptyPost, status: 'error', error })
       } finally { if (read === job) read = null }
     })()
     return job.promise
@@ -72,6 +74,6 @@ export function createPostPhotoStore(service, { postId, mediaId, mediaIndex = 0,
       if (![-1, 1].includes(direction) || state.images.length < 2) return
       choose((state.index + direction + state.images.length) % state.images.length)
     },
-    dispose() { active = false; read?.controller.abort(); read = null; state = { ...state, images: [], author: '' } },
+    dispose() { active = false; read?.controller.abort(); read = null; state = { ...state, ...emptyPost } },
   }
 }

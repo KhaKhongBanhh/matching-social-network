@@ -31,7 +31,19 @@ async function main() {
   try {
     const a = await client('A'), b = await client('B'), c = await client('C');
     const search = (who, type, q = marker, page = 1, limit = 50) => who.api(`search/${type}`, { query: { q, page, limit } });
+    const { createSearchService, createSearchPostsService } = await import('../src/features/search/searchService.js');
+    const suggestions = createSearchService(a.session, a.userId);
+    const suggest = query => suggestions.suggestPeople(query);
     assert.equal((await fetch(`${baseUrl}/v1/search/users?q=test`)).status, 401);
+    assert.equal((await fetch(`${baseUrl}/v1/search/users?q=test&suggest=1`)).status, 401);
+    const suggested = await suggest(marker);
+    assert.deepEqual(suggested.map(row => row.user_id), [b.userId, c.userId]);
+    assert.deepEqual((await suggest(`  b-${marker.toUpperCase()}  `)).map(row => row.user_id), [b.userId]);
+    const raw = await a.api('search/users', { query: { q: marker, suggest: '1' } });
+    assert.equal(raw.meta, undefined);
+    assert.deepEqual(Object.keys(raw.data[0]).sort(), ['avatar_url', 'full_name', 'user_id', 'username']);
+    assert.deepEqual((await a.api('search/users', { query: { q: 'a', suggest: '1' } })).data, []);
+    assert.equal(await models.SearchLog.count({ where: { user_id: a.userId } }), 0);
     const people = await search(a, 'users');
     assert.deepEqual(new Set(people.data.map(x => x.user_id)), new Set([b.userId, c.userId]));
     for (const field of ['bio', 'email', 'phone_number']) assert.ok(!JSON.stringify(people.data).includes(`"${field}"`));
@@ -41,6 +53,7 @@ async function main() {
     assert.equal((await search(a, 'users', `B-${marker}`)).data[0].user_id, b.userId);
     await models.Account.update({ is_active: false }, { where: { account_id: c.accountId } });
     assert.deepEqual((await search(a, 'users')).data.map(x => x.user_id), [b.userId]);
+    assert.deepEqual((await suggest(marker)).map(row => row.user_id), [b.userId]);
     await models.Account.update({ is_active: true }, { where: { account_id: c.accountId } });
     console.log('PASS: guest, user name/username, pagination, self/inactive exclusion and no private bio/contact fields.');
     const created = [];
@@ -60,12 +73,12 @@ async function main() {
     for (const [blocker, blocked] of [[a, b], [b, a]]) {
       const block = await models.UserBlock.create({ blocker_id: blocker.userId, blocked_id: blocked.userId });
       assert.ok(!(await search(a, 'users')).data.some(u => u.user_id === b.userId));
+      assert.deepEqual((await suggest(marker)).map(row => row.user_id), [c.userId]);
       assert.deepEqual((await search(a, 'posts')).data.map(p => p.post_id), [own.post_id]);
       await block.destroy();
     }
     await assert.rejects(search(a, 'posts', 'x'.repeat(201)), { status: 400 });
     console.log('PASS: post PUBLIC/FRIENDS/PRIVATE/self/deleted, stable tied pagination, escaped wildcard, unfriend and both block directions.');
-    const { createSearchService, createSearchPostsService } = await import('../src/features/search/searchService.js');
     const { createSearchPeopleStore } = await import('../src/features/search/searchPeopleStore.js');
     const { createFeedStore } = await import('../src/features/feed/feedStore.js');
     const peopleStore = createSearchPeopleStore(createSearchService(a.session, a.userId), marker);

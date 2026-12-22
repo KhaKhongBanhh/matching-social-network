@@ -5,6 +5,7 @@ import { resolveMediaUrl } from '../../services/mediaUrl.js'
 import { characterCount, IMAGE_TYPES, MAX_POST_LENGTH, VISIBILITIES } from './postValidation.js'
 import { retainedMedia, selectEditImages, validatePostEdit } from './postEditValidation.js'
 import ImagePreview from './ImagePreview.jsx'
+import MusicEditor from '../music/MusicEditor.jsx'
 
 function SavedMedia({ media, removed, disabled, onToggle, index }) {
   const url = resolveMediaUrl(media.url, import.meta.env.VITE_API_BASE_URL || '/api')
@@ -67,6 +68,7 @@ export default function PostEditDialog({ draft, busy, uncertain, error, onSave, 
       {values.existingMedia.length > 0 && <><h3>Ảnh/video hiện có</h3><div className="edit-media-grid">{values.existingMedia.map((media, index) => <SavedMedia key={media.media_id} media={media} index={index} removed={values.removedIds.includes(media.media_id)} disabled={blocked} onToggle={() => draft.set({ removedIds: values.removedIds.includes(media.media_id) ? values.removedIds.filter(id => id !== media.media_id) : [...values.removedIds, media.media_id] })} />)}</div></>}
       {values.files.length > 0 && <><h3>Ảnh mới</h3><div className="edit-media-grid">{values.files.map((file, index) => <ImagePreview key={`${file.name}-${file.lastModified}-${file.size}-${file.type}`} file={file} index={index} disabled={blocked} onRemove={() => draft.set({ files: values.files.filter((_, i) => i !== index) })} />)}</div></>}
       <div className="edit-image-tools"><input ref={input} className="sr-only" type="file" multiple accept={IMAGE_TYPES.join(',')} aria-label="Chọn ảnh mới cho bài viết" disabled={blocked || mediaCount >= 10} onChange={selectImages} /><Button variant="secondary" disabled={blocked || mediaCount >= 10} onClick={() => input.current.click()}><Icon name="image" size={18} />Thêm ảnh</Button><span>{mediaCount}/10 ảnh/video · 10 MB/ảnh mới</span></div>
+      <MusicEditor value={values.music} onChange={music => draft.set({ music })} disabled={blocked} />
       {validation && <div className="feed-error" role="alert">{validation}</div>}
       {error && <div className="feed-error" role="alert">{error.message}</div>}
       {needsCheck && !busy && <div className="feed-error" role="alert"><p>Chưa rõ bài viết đã được lưu hay chưa. Tải bản đã lưu sẽ thay nội dung đang sửa và bỏ các ảnh mới chưa xác nhận, giúp tránh gửi ảnh trùng.</p><Button variant="secondary" disabled={busy} onClick={reload}>Tải bản đã lưu</Button></div>}

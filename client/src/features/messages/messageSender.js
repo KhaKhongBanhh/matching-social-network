@@ -15,7 +15,13 @@ export function createMessageSender(service, id, userId, draft, makeKey = () => 
   const current = (job, pending) => active && controller === job && !job.signal.aborted && draft.getSnapshot().pending === pending
   function confirmed(message, pending) {
     const state = draft.getSnapshot()
-    draft.set({ content: state.content === pending.draftContent ? '' : state.content, files: [], pending: null, phase: 'idle', error: null, notice: 'Đã gửi tin nhắn.' })
+    let notice = 'Đã gửi tin nhắn.'
+    if (message?.moderation_status === 'BLOCKED' || message?.moderation_label === 'LABEL_2') {
+      notice = '⚠️ Cảnh báo AI: Tin nhắn của bạn bị gắn cờ vi phạm nghiêm trọng (Ngôn từ căm thù/đe dọa).'
+    } else if (message?.moderation_status === 'FLAGGED' || message?.moderation_label === 'LABEL_1') {
+      notice = '⚠️ Chú ý: AI phát hiện tin nhắn có thể chứa từ ngữ độc hại/nhạy cảm.'
+    }
+    draft.set({ content: state.content === pending.draftContent ? '' : state.content, files: [], pending: null, phase: 'idle', error: null, notice })
     return message
   }
   async function run(check = false) {

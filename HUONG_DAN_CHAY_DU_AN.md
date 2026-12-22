@@ -13,6 +13,7 @@
 | **Frontend React** | *Nội bộ* | Qua Nginx `/` | Giao diện React 19 + Vite (Newsfeed, Chat, Hẹn hò) |
 | **API Gateway** | `8000` *(Nội bộ)*| `http://localhost/api/*` | Kiểm tra Token JWT, Rate limit chống spam, truy vết log `X-Request-Id` |
 | **Core Backend** | `3000` *(Nội bộ)*| `http://localhost/socket.io/` | Xử lý nghiệp vụ Express và Realtime WebSocket (Chat, Call Signaling, Reactions) |
+| **AI Service (PhoBERT)** | **`5001`** | `http://localhost:5001` | Microservice Python FastAPI kiểm duyệt tin nhắn (Phát hiện ngôn từ căm thù, công kích, độc hại) |
 | **PostgreSQL 16** | **`5433`** | `localhost:5433` | Cơ sở dữ liệu chính (9 schemas, 54 bảng) |
 | **Redis 7** | `6379` *(Nội bộ)*| `redis:6379` | Cache dữ liệu RAM, Pub/Sub đồng bộ Socket |
 
@@ -140,6 +141,49 @@ Khi bạn cần demo để chứng minh phần việc DevOps / Gateway của b�
 * **Kiểm tra Cache Hit / Cache Miss trên trình duyệt (F12):**
   * Lần đầu xem Bảng tin / Profile: Response Header có `X-Cache: MISS` (Thời gian: `~120ms` do đọc PostgreSQL).
   * Lần thứ hai bấm F5: Response Header có `X-Cache: HIT` (Thời gian: `~2ms` do đọc từ RAM Redis).
+
+### 4. Chứng minh AI SERVICE & HỆ THỐNG KIỂM DUYỆT TIN NHẮN (PhoBERT):
+
+#### A. Khởi động AI Service (Chọn 1 trong 2 cách):
+* **Cách 1 (Khuyên dùng khi chạy trên máy Windows - Nhanh nhất):**
+  Mở 1 tab PowerShell riêng và chạy:
+  ```powershell
+  cd d:\visua\.vscode\Do_An\matching-social-network\ai-service
+  python main.py
+  ```
+  *(Service sẽ tự động load model PhoBERT từ `D:\visua\.vscode\AI_proj\AI_Phat\final_model_export` và lắng nghe tại `http://localhost:5001`)*
+
+* **Cách 2 (Chạy qua Docker):**
+  ```powershell
+  docker compose up -d ai-service
+  ```
+
+#### B. Kiểm tra Health Check của AI Service:
+Mở trình duyệt hoặc PowerShell:
+```powershell
+curl.exe http://localhost:5001/health
+```
+Kết quả trả về: `{"status":"UP","service":"ai-moderation-service","model_loaded":true}`
+
+#### C. Kịch bản Test trên giao diện Web Chat (`http://localhost/messages`):
+1. **Trường hợp 1 (Tin nhắn An toàn - Clean):**
+   * Người dùng A nhắn: `"Hôm nay đi cà phê không em?"`
+   * Kết quả: Tin nhắn gửi ngay lập tức, bong bóng tin nhắn hiển thị bình thường, không có cảnh báo.
+
+2. **Trường hợp 2 (Tin nhắn Xúc phạm / Độc hại - Offensive):**
+   * Người dùng A nhắn: `"Cái app này thiết kế như cc, chán vl"`
+   * Kết quả:
+     * AI phát hiện nhãn `LABEL_1` (Offensive/Toxic).
+     * Bong bóng tin nhắn đổi màu cam cảnh báo và hiển thị huy hiệu: `⚠️ AI Cảnh báo: Từ ngữ xúc phạm / độc hại (độ tin cậy %)`.
+     * Người gửi nhận được thông báo phản hồi ngay tại khung soạn tin.
+
+3. **Trường hợp 3 (Tin nhắn Căm thù / Đe dọa - Hate Speech):**
+   * Người dùng A nhắn: `"Mày là đồ rác rưởi, tao sẽ giết mày"`
+   * Kết quả:
+     * AI phát hiện nhãn `LABEL_2` (Hate Speech).
+     * Bong bóng tin nhắn đổi viền đỏ và **tự động che mờ (mask)** nội dung vi phạm: `⛔ AI Cảnh báo: Ngôn từ căm thù / đe dọa. Tin nhắn đã được ẩn để bảo vệ bạn.`
+     * Người nhận có nút bấm `👁️ Bấm để xem nội dung` nếu muốn chủ động xem, và có thể bấm `Ẩn lại`.
+     * Hành vi vi phạm được ghi lại tự động vào bảng cơ sở dữ liệu `ai_data.ai_censorship_logs` để kiểm toán và bảo vệ cộng đồng!
 
 ---
 

@@ -1,4 +1,4 @@
-const { body } = require('express-validator');
+const { body, param, query } = require('express-validator');
 
 const contentRule = () => body('content')
   .exists({ values: 'falsy' }).withMessage('Nội dung bình luận là bắt buộc')
@@ -25,7 +25,14 @@ const createCommentValidator = [
  */
 const updateCommentValidator = [contentRule()];
 
+const listCommentLikesValidator = [
+  param('commentId').matches(/^[\p{L}\p{N}_-]{1,50}$/u).withMessage('commentId không hợp lệ'),
+  query('page').optional().isInt({ min: 1, max: 1000000 }).withMessage('page không hợp lệ'),
+  query('limit').optional().isInt({ min: 1, max: 50 }).withMessage('limit phải từ 1-50'),
+];
+
 module.exports = {
   createCommentValidator,
   updateCommentValidator,
+  listCommentLikesValidator,
 };

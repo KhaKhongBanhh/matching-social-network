@@ -1,3 +1,4 @@
+import { useLocation } from 'react-router-dom'
 import { useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { SavedContext } from '../saved/savedContext.js'
 import { Link } from 'react-router-dom'
@@ -6,6 +7,7 @@ import { createFeedStore } from './feedStore.js'
 import { feedDrafts, postService } from './feedRuntime.js'
 import PostComposer from './PostComposer.jsx'
 import PostCard from './PostCard.jsx'
+import StoriesStrip from '../stories/StoriesStrip.jsx'
 import Avatar from '../../components/ui/Avatar.jsx'
 import Icon from '../../components/ui/Icon.jsx'
 import Button from '../../components/ui/Button.jsx'
@@ -29,17 +31,47 @@ function FeedWorkspace({ user }) {
   const [store] = useState(() => createFeedStore(postService, 10, { composerDraft: draft, savedStore }))
   const state = useSyncExternalStore(store.subscribe, store.getSnapshot)
   const composerInput = useRef(null)
+  const { state: navigation } = useLocation()
+  useEffect(() => {
+    if (navigation?.compose) composerInput.current?.focus()
+  }, [navigation])
+  const pagination = useRef(null)
   useEffect(() => { void store.start(); return () => store.dispose() }, [store])
   const busy = state.creating || Object.values(state.busyPosts).some(Boolean)
   const loading = state.status === 'idle' || state.status === 'loading'
+  const canAutoLoad = typeof IntersectionObserver === 'function'
+  const showPagination = state.status === 'ready' && state.hasNext && !state.moreError
+
+  // Observe the new end after each page, even if deduplication leaves it in view.
+  useEffect(() => {
+    const target = pagination.current
+    if (!canAutoLoad || !showPagination || state.loadingMore || !target) return
+
+    let observing = true
+    const observer = new IntersectionObserver(entries => {
+      if (!observing || !entries.some(entry => entry.isIntersecting)) return
+      observing = false
+      observer.disconnect()
+      void store.loadMore()
+    }, { rootMargin: '0px 0px 320px 0px' })
+    observer.observe(target)
+
+    return () => {
+      observing = false
+      observer.disconnect()
+    }
+  }, [canAutoLoad, showPagination, state.loadingMore, state.cursor, store])
 
   return <div className="feed-page">
-    <header className="feed-intro">
-      <div><p className="eyebrow">CHUYỆN CỦA MỖI NGÀY</p><h1>Những câu chuyện <em>quanh bạn.</em></h1><p>Một khoảnh khắc nhỏ cũng có thể bắt đầu một kết nối.</p></div>
-      <Button className="feed-write-button" variant="dark" onClick={() => composerInput.current?.focus()}><Icon name="compose" size={17} />Chia sẻ điều gì đó</Button>
+    <header className="feed-header">
+      <h1>Bảng tin</h1>
+      <Button className="feed-write-button" variant="secondary" onClick={() => composerInput.current?.focus()}>
+        <Icon name="compose" size={17} />Viết bài
+      </Button>
     </header>
     <div className="feed-layout">
       <div className="feed-timeline">
+        <StoriesStrip user={user} />
         <PostComposer user={user} draft={draft} store={store} textarea={composerInput} />
         {state.notice && <p className="feed-notice" role="status"><Icon name="check" size={17} />{state.notice}</p>}
         <div className="feed-list-heading">
@@ -50,7 +82,7 @@ function FeedWorkspace({ user }) {
         </div>
         {loading && !state.posts.length && <FeedLoading />}
         {state.status === 'error' && <div className="feed-error" role="alert"><h2>Chưa tải được bảng tin</h2><p>{state.error.message}</p><Button variant="secondary" onClick={store.refresh}>Thử tải lại</Button></div>}
-        {state.status === 'ready' && !state.posts.length && <section className="feed-empty">
+        {state.status === 'ready' && !state.hasNext && !state.posts.length && <section className="feed-empty">
           <span className="feed-empty-icon"><Icon name="compose" size={25} /></span>
           <h3>Bảng tin chưa có bài viết</h3>
           <p>Chia sẻ một khoảnh khắc hoặc một điều bạn đang nghĩ tới.</p>
@@ -70,7 +102,10 @@ function FeedWorkspace({ user }) {
           />)}
         </div>
         {state.moreError && <div className="feed-error" role="alert"><p>Chưa tải thêm được bài viết: {state.moreError.message}</p><Button variant="secondary" onClick={store.loadMore}>Thử tải thêm</Button></div>}
-        {state.hasNext && !state.moreError && <div className="feed-pagination"><Button variant="secondary" disabled={state.loadingMore || loading} onClick={store.loadMore}>{state.loadingMore ? 'Đang tải…' : 'Xem thêm bài viết'}<Icon name="chevron" size={16} /></Button></div>}
+        {showPagination && <div className="feed-pagination" ref={pagination}>
+          {canAutoLoad ? <p role="status">{state.loadingMore ? 'Đang tải thêm bài viết…' : ''}</p>
+            : <Button variant="secondary" disabled={state.loadingMore} onClick={store.loadMore}>{state.loadingMore ? 'Đang tải…' : 'Xem thêm bài viết'}<Icon name="chevron" size={16} /></Button>}
+        </div>}
         {!state.hasNext && state.posts.length > 0 && state.status === 'ready' && <p className="feed-end">Bạn đã xem hết bài viết hiện có.</p>}
       </div>
       <aside className="feed-companion" aria-label="Góc của bạn">

@@ -23,5 +23,11 @@ const status = asyncHandler(async (req, res) => {
   return ApiResponse.success(res, 200, 'Success', data, await quotaMeta(data, req.user.userId));
 });
 
-module.exports = { swipe, status };
+const undoSkip = asyncHandler(async (req, res) => {
+  const { swipe_id, undo_key } = req.body;
+  const data = await SwipeService.undoSkip(req.user.userId, req.params.userId, swipe_id, undo_key);
+  return ApiResponse.success(res, 200, 'Đã hoàn tác lượt bỏ qua.', data);
+});
+
+module.exports = { swipe, status, undoSkip };
 

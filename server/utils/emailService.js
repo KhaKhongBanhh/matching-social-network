@@ -1,55 +1,83 @@
 const nodemailer = require('nodemailer');
 
-const transporter = nodemailer.createTransport({
-  host: process.env.MAIL_HOST,
-  port: process.env.MAIL_PORT,
-  secure: false,
-  auth: {
-    user: process.env.MAIL_USER,
-    pass: process.env.MAIL_PASS,
-  },
-});
+let transporter;
 
-/**
- * Gửi email
- * @param {string} to - Email người nhận
- * @param {string} subject - Tiêu đề
- * @param {string} html - Nội dung HTML
- */
-const sendEmail = async (to, subject, html) => {
-  const mailOptions = {
-    from: process.env.MAIL_FROM,
-    to,
-    subject,
-    html,
-  };
-  return transporter.sendMail(mailOptions);
+function mailTransport() {
+  if (transporter) return transporter;
+  const required = ['MAIL_HOST', 'MAIL_USER', 'MAIL_PASS', 'MAIL_FROM'];
+  const missing = required.filter(key => !process.env[key]?.trim());
+  if (missing.length) throw new Error(`Thiếu cấu hình email: ${missing.join(', ')}`);
+
+  const port = Number(process.env.MAIL_PORT || 587);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('MAIL_PORT không hợp lệ');
+  const secureValue = process.env.MAIL_SECURE;
+  if (secureValue && !['true', 'false'].includes(secureValue)) throw new Error('MAIL_SECURE phải là true hoặc false');
+  const secure = secureValue ? secureValue === 'true' : port === 465;
+  if ((port === 465) !== secure) throw new Error('Dùng MAIL_SECURE=true cho cổng 465, false cho cổng STARTTLS');
+
+  transporter = nodemailer.createTransport({
+    host: process.env.MAIL_HOST.trim(),
+    port,
+    secure,
+    requireTLS: !secure,
+    auth: { user: process.env.MAIL_USER.trim(), pass: process.env.MAIL_PASS },
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 20000,
+  });
+  return transporter;
+}
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, character => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  })[character]);
+}
+
+const sendEmail = async (to, subject, html, text) => {
+  const result = await mailTransport().sendMail({ from: process.env.MAIL_FROM, to, subject, html, text });
+  if (!result.accepted?.length || result.rejected?.length) {
+    throw new Error('Máy chủ email chưa chấp nhận thư');
+  }
+  return result;
 };
 
-/**
- * Gửi email xác thực
- */
 const sendVerificationEmail = async (to, token) => {
-  const verifyUrl = `${process.env.CLIENT_URL}/verify-email?token=${token}`;
+  const origin = new URL(process.env.CLIENT_URL);
+  if (!['http:', 'https:'].includes(origin.protocol) || origin.username || origin.password) {
+    throw new Error('CLIENT_URL phải là địa chỉ HTTP hoặc HTTPS của ứng dụng');
+  }
+  const verifyUrl = new URL('/verify-email', origin);
+  verifyUrl.searchParams.set('token', token);
+  const link = verifyUrl.href;
   const html = `
-    <h1>Xác thực email</h1>
-    <p>Nhấn vào link dưới đây để xác thực tài khoản:</p>
-    <a href="${verifyUrl}">${verifyUrl}</a>
-    <p>Link này sẽ hết hạn sau 24 giờ.</p>
+    <h1>Xác thực email của bạn trên Gần</h1>
+    <p>Nhấn vào liên kết để hoàn tất tạo tài khoản:</p>
+    <p><a href="${escapeHtml(link)}">Xác thực tài khoản</a></p>
+    <p>Liên kết có hiệu lực trong 24 giờ.</p>
+    <p>Nếu bạn không yêu cầu tạo tài khoản, hãy bỏ qua email này.</p>
   `;
-  return sendEmail(to, 'Xác thực tài khoản - Matching Social Network', html);
+  const text = `Xác thực tài khoản Gần: ${link}\nLiên kết có hiệu lực trong 24 giờ. Nếu bạn không yêu cầu tạo tài khoản, hãy bỏ qua email này.`;
+  return sendEmail(to, 'Xác thực tài khoản Gần', html, text);
 };
 
-/**
- * Gửi OTP reset password
- */
 const sendPasswordResetEmail = async (to, otp) => {
   const html = `
-    <h1>Đặt lại mật khẩu</h1>
-    <p>Mã OTP của bạn: <strong>${otp}</strong></p>
-    <p>Mã này sẽ hết hạn sau 15 phút.</p>
+    <h1>Đặt lại mật khẩu Gần</h1>
+    <p>Mã OTP của bạn: <strong>${escapeHtml(otp)}</strong></p>
+    <p>Mã có hiệu lực trong 15 phút. Không chia sẻ mã này với người khác.</p>
   `;
-  return sendEmail(to, 'Đặt lại mật khẩu - Matching Social Network', html);
+  return sendEmail(to, 'Đặt lại mật khẩu Gần', html,
+    `Mã OTP đặt lại mật khẩu Gần: ${otp}\nMã có hiệu lực trong 15 phút. Không chia sẻ mã này với người khác.`);
 };
 
-module.exports = { sendEmail, sendVerificationEmail, sendPasswordResetEmail };
+// Checks connectivity and authentication without sending any email.
+const verifyMailConnection = async () => mailTransport().verify();
+
+const sendRegistrationCode = (to, code) => {
+  const subject = 'Mã xác thực đăng ký Gần';
+  const text = `Mã xác thực của bạn là ${code}. Mã có hiệu lực trong 1 phút 30 giây.`;
+  return sendEmail(to, subject, `<p>Mã xác thực của bạn là <strong>${code}</strong>.</p><p>Mã có hiệu lực trong 1 phút 30 giây.</p>`, text);
+};
+
+module.exports = { sendEmail, sendRegistrationCode, sendVerificationEmail, sendPasswordResetEmail, verifyMailConnection };

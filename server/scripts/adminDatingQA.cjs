@@ -37,6 +37,10 @@ module.exports = async ({ base, m, admin, profile, account, login, token }) => {
   const chatRoute = '/dating/matches/' + match.match_id + '/conversation';
   const chat = (await request(chatRoute, 200, partner.bearer, {})).data.conversation_id;
   const messages = '/conversations/' + chat + '/messages';
+  const moderation = require('../modules/conversation/services/aiModeration.service');
+  moderation.moderateContent = async () => ({ moderation_status: 'SAFE' });
+  moderation.logCensorship = async () => {};
+  require('../modules/ai_data/services/aiGraphRag.service').recordChatInteraction = async () => {};
   const send = (who, code) => request(messages, code, who, { content: 'QA', client_message_id: randomUUID() });
   const list = '/admin/dating-profiles';
   const detail = list + '/' + id;
@@ -113,6 +117,24 @@ module.exports = async ({ base, m, admin, profile, account, login, token }) => {
   await request(messages, 200, bearer);
   await send(bearer, 403);
   await send(partner.bearer, 403);
+  await request('/ai/rag/insight/' + uid, 404, viewer.bearer);
+  await request('/ai/rag/recommendations', 403, bearer);
+  await request('/ai/rag/icebreakers/' + viewer.uid, 403, bearer);
+  const hub = require('node:http').createServer((_req, res) => res.end(JSON.stringify({
+    count: 3, items: [{ candidate_id: uid }, { user_id: partner.uid }, { name: 'missing ID' }],
+  })));
+  const previous = process.env.AI_SERVICE_URL;
+  await new Promise(resolve => hub.listen(0, '127.0.0.1', resolve));
+  try {
+    process.env.AI_SERVICE_URL = 'http://127.0.0.1:' + hub.address().port;
+    const recs = (await request('/ai/rag/recommendations', 200, viewer.bearer)).data;
+    assert.equal(recs.count, 1);
+    assert.deepEqual(recs.items, [{ user_id: partner.uid }]);
+  } finally {
+    if (previous === undefined) delete process.env.AI_SERVICE_URL;
+    else process.env.AI_SERVICE_URL = previous;
+    await new Promise(resolve => hub.close(resolve));
+  }
   await request('/posts/feed', 200, bearer);
   assert.equal((await owner.p.reload()).bio, 'date_owner bioFixture');
   assert.equal((await owner.acc.reload()).auth_version, 0);

@@ -26,7 +26,7 @@ export function stopCallSounds() {
     try {
       node.stop()
       node.disconnect()
-    } catch {}
+    } catch { /* Audio may already be stopped. */ }
   })
   activeNodes = []
 }
@@ -63,9 +63,9 @@ function playDualBeep(freq1, freq2, durationMs, gainLevel = 0.08) {
         osc1.disconnect()
         osc2.disconnect()
         gain.disconnect()
-      } catch {}
+      } catch { /* Audio may already be stopped. */ }
     }, durationMs + 50)
-  } catch {}
+  } catch { /* Audio may already be stopped. */ }
 }
 
 export function playOutgoingDialTone() {

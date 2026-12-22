@@ -1,8 +1,8 @@
 import { uncertainWrite } from './feedStore.js'
 
-const blank = () => ({ content: '', visibility: 'PUBLIC', existingMedia: [], removedIds: [], files: [], needsCheck: false })
+const blank = () => ({ content: '', visibility: 'PUBLIC', existingMedia: [], removedIds: [], files: [], music: null, needsCheck: false })
 const fromPost = post => ({ ...blank(), content: post.content || '', visibility: post.visibility,
-  existingMedia: [...(post.media || [])] })
+  existingMedia: [...(post.media || [])], music: post.music || null })
 
 // The RAM draft outlives a feed unmount (navigation/temporary session check).
 // Mark before sending so an aborted view cannot accidentally replay uploads.

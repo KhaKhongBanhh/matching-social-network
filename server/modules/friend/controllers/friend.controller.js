@@ -1,4 +1,5 @@
 const FriendService = require('../services/friend.service');
+const FriendSuggestionService = require('../services/friendSuggestion.service');
 const ApiResponse = require('../../../utils/ApiResponse');
 const asyncHandler = require('../../../utils/asyncHandler');
 const { parsePagination } = require('../../../utils/pagination');
@@ -139,7 +140,21 @@ const getBlockedUsers = asyncHandler(async (req, res) => {
   return ApiResponse.success(res, 200, 'Success', items, meta);
 });
 
+const getSuggestions = asyncHandler(async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  const { items, meta } = await FriendSuggestionService.list(req.user.userId, parsePagination(req.query));
+  return ApiResponse.success(res, 200, 'Success', items, meta);
+});
+
+const dismissSuggestion = asyncHandler(async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  const data = await FriendSuggestionService.dismiss(req.user.userId, req.params.userId);
+  return ApiResponse.success(res, 200, 'Đã ẩn gợi ý.', data);
+});
+
 module.exports = {
+  getSuggestions,
+  dismissSuggestion,
   getMyFriends,
   getUserFriends,
   getFriendshipStatus,

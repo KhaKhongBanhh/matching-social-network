@@ -95,6 +95,23 @@ function sameScoringDeclarations(card, candidate) {
 }
 
 class MatchService {
+  static async getRestoredCard(userId, targetId, viewer, transaction) {
+    const preference = await DatingPreference.findOne({ where: { dating_profile_id: viewer.dating_profile_id }, transaction });
+    const { distances, profileWhere, userWhere } = discoveryFilters({ preference, region_code: viewer.region_code });
+    const profile = await DatingProfile.findOne({
+      where: { user_id: targetId, is_active: true, ...profileWhere, [Op.and]: availableCandidate },
+      include: [eligibleUser('user', DATING_USER_ATTRIBUTES, userWhere)],
+      bind: { viewer: userId }, transaction,
+    });
+    if (!profile) return null;
+    const [media, friends] = await Promise.all([
+      DatingMedia.findAll({ where: { dating_profile_id: profile.dating_profile_id }, transaction }),
+      getFriendIds(userId, { transaction }),
+    ]);
+    const counts = await MatchService.countMutualFriends(friends, [targetId], transaction);
+    return formatDiscoverCard(profile, media, distances, counts);
+  }
+
   static async getSuggestions(userId, limit = suggestions.defaultLimit) {
     return (await MatchService.getSuggestionBatch(userId, { limit })).items;
   }
@@ -212,16 +229,19 @@ class MatchService {
     // Full eligible pool, with only the fields needed for scoring. In particular
     // a random pre-limit cannot discard high-signal declarations.
     const candidates = await DatingProfile.findAll({
-      attributes: ['dating_profile_id', 'dating_goal', 'interest_tags', [reciprocalEvidence, 'reciprocal_fit'],
-        ...(interestPilot ? ['user_id'] : [])],
+      attributes: ['dating_profile_id', 'user_id', 'dating_goal', 'interest_tags', [reciprocalEvidence, 'reciprocal_fit']],
       bind, where, raw: true,
       include: [eligibleUser('user', [], userWhere), preference],
     });
     const rankedAt = new Date();
-    const options = { limit, seed: batch.seed, behavioralScorer };
+    const rag = require('../../ai_data/services/aiGraphRag.service');
+    const compatibility = candidates.length > 1
+      ? await rag.discoveryScores(userId, candidates.map(c => c.user_id))
+      : null;
+    const options = { limit, seed: batch.seed, behavioralScorer, compatibility };
     let { ranked, selected, baselineRanked } = rankCandidates(profile, candidates, options);
     let embeddingStatus, embeddingMethod;
-    if (!behavioralScorer && bioEmbeddingEnabled(userId)) {
+    if (!compatibility && !behavioralScorer && bioEmbeddingEnabled(userId)) {
       let semanticOrder = !interestPilot || localRanker
         ? await rerankFixtureBios(profile, ranked, DatingProfile)
         : null;
@@ -277,6 +297,13 @@ class MatchService {
       const exploration = selected.find(entry => entry.selection.kind === 'exploration')?.selection;
       const returned = selected.filter(entry => rowsById.has(entry.candidate.dating_profile_id));
       const evidence = returned.map(entry => hybridEvidence(entry, profile, rankedAt, ranked.length, exploration, selected.length));
+      if (compatibility) {
+        rag.rememberSlate(userId, items, compatibility);
+        for (const event of evidence) {
+          event.payload.sampling_policy_version = 'compatibility-top-v1';
+          event.snapshot.scorer_version = 'compatibility-v1';
+        }
+      }
       return { ...result, rankedAt, evidence };
     }
     const debugEntries = ranked.map(entry => ({
@@ -342,7 +369,7 @@ class MatchService {
     } };
   }
 
-  static async countMutualFriends(myFriendIds, candidateIds) {
+  static async countMutualFriends(myFriendIds, candidateIds, transaction) {
     const counts = new Map();
     if (!myFriendIds.length || !candidateIds.length) return counts;
     const friendships = await Friendship.findAll({
@@ -351,6 +378,7 @@ class MatchService {
         { user_id_1: myFriendIds, user_id_2: candidateIds },
       ] },
       attributes: ['user_id_1', 'user_id_2'],
+      transaction,
     });
     const friendIds = new Set(myFriendIds);
     const candidates = new Set(candidateIds);

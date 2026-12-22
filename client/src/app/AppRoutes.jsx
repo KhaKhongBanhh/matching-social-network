@@ -14,9 +14,9 @@ import FeedPage from '../features/feed/FeedPage.jsx'
 import PostDetailPage from '../features/feed/PostDetailPage.jsx'
 import NotificationsPage from '../features/notifications/NotificationsPage.jsx'
 import SearchPage from '../features/search/SearchPage.jsx'
+import MessagesPage from '../features/messages/MessagesPage.jsx'
 import { lazy, Suspense } from 'react'
 const CreateGroupPage = lazy(() => import('../features/messages/CreateGroupPage.jsx'))
-const MessagesPage = lazy(() => import('../features/messages/MessagesPage.jsx'))
 const DatingPage = lazy(() => import('../features/dating/DatingPage.jsx'))
 const SettingsPage = lazy(() => import('../features/settings/SettingsPage.jsx'))
 const SavedPostsPage = lazy(() => import('../features/saved/SavedPostsPage.jsx'))
@@ -57,9 +57,9 @@ export default function AppRoutes() {
           <Route path="notifications" element={<NotificationsPage />} />
           <Route path="search" element={<SearchPage />} />
           <Route path="dating" element={<Suspense fallback={<PageLoading>Đang mở Hẹn hò…</PageLoading>}><DatingPage /></Suspense>} />
-          <Route path="messages" element={<Suspense fallback={<PageLoading>Đang tải tin nhắn…</PageLoading>}><MessagesPage /></Suspense>} />
+          <Route path="messages" element={<MessagesPage />} />
           <Route path="messages/new" element={<Suspense fallback={<PageLoading>Đang tải trang tạo nhóm…</PageLoading>}><CreateGroupPage /></Suspense>} />
-          <Route path="messages/:conversationId" element={<Suspense fallback={<PageLoading>Đang tải tin nhắn…</PageLoading>}><MessagesPage /></Suspense>} />
+          <Route path="messages/:conversationId" element={<MessagesPage />} />
           <Route path="posts/:postId" element={<PostDetailPage />} />
           <Route path="friends" element={<FriendsPage />} />
           <Route path="users/:userId" element={<UserProfilePage />} />

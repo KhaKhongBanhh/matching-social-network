@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Icon from '../../components/ui/Icon.jsx'
 
 function formatDuration(totalSeconds) {
@@ -22,19 +22,28 @@ export default function VideoCallModal({
 }) {
   const localVideoRef = useRef(null)
   const remoteVideoRef = useRef(null)
+  const [playbackBlocked, setPlaybackBlocked] = useState(false)
 
   // Attach local stream to local video element
   useEffect(() => {
     if (localVideoRef.current) {
       localVideoRef.current.srcObject = localStream || null
     }
-  }, [localStream, callState])
+  }, [localStream, callState, isVideoOff])
 
   // Attach remote stream to remote video element
   useEffect(() => {
-    if (remoteVideoRef.current) {
-      remoteVideoRef.current.srcObject = remoteStream || null
+    const video = remoteVideoRef.current
+    let active = true
+    if (video) {
+      video.srcObject = remoteStream || null
+      if (remoteStream) video.play().then(() => {
+        if (active) setPlaybackBlocked(false)
+      }).catch(() => {
+        if (active) setPlaybackBlocked(true)
+      })
     }
+    return () => { active = false }
   }, [remoteStream, callState])
 
   if (callState === 'idle') return null
@@ -84,14 +93,15 @@ export default function VideoCallModal({
         </div>
       ) : (
         <div className="video-call-stage">
-          {remoteStream ? (
+          {remoteStream && (
             <video
               ref={remoteVideoRef}
               autoPlay
               playsInline
               className="remote-video-element"
             />
-          ) : (
+          )}
+          {(!remoteStream || callState === 'connecting') && (
             <div className="remote-video-placeholder">
               {otherAvatar ? (
                 <img className="placeholder-avatar" src={otherAvatar} alt={otherName} />
@@ -100,10 +110,16 @@ export default function VideoCallModal({
                   {otherName.charAt(0).toUpperCase()}
                 </div>
               )}
-              <p>Đang kết nối tín hiệu video…</p>
+              <p role="status">{callState === 'connecting' ? 'Đang kết nối âm thanh và hình ảnh…' : 'Đang chờ tín hiệu từ bên kia…'}</p>
             </div>
           )}
         </div>
+      )}
+
+      {playbackBlocked && remoteStream && (
+        <button className="call-status-toast" onClick={() => {
+          remoteVideoRef.current?.play().then(() => setPlaybackBlocked(false)).catch(() => {})
+        }}>Chạm để nghe và xem cuộc gọi</button>
       )}
 
       {/* Local Video Picture-in-Picture (PiP) */}

@@ -3,12 +3,14 @@ import { MapPin } from 'lucide-react'
 import Icon from '../../components/ui/Icon.jsx'
 import DatingMedia from './DatingMedia.jsx'
 import ReportButton from '../safety/ReportButton.jsx'
+import AiGraphRagPanel from './AiGraphRagPanel.jsx'
 import { describeDatingMatchReasons } from './datingMatchReasons.js'
 import { useCardObservation } from './useCardObservation.js'
 
 export default function DatingProfileCard({ profile, catalog, incoming = false, preview = false, disabled, confirming, superLikeAvailable, onSwipe, cardRef, showMatchReasons = false, observations, presentation }) {
   const [selection, setSelection] = useState({ shownId: null, requestedId: null, previousId: null, failed: false })
   const stage = useRef(null)
+  const gesture = useRef(null)
   useCardObservation(stage, observations, presentation, !disabled && !preview)
   const { user, media, bio, age } = profile
   const index = Math.max(0, media.findIndex(item => item.media_id === selection.shownId))
@@ -37,6 +39,26 @@ export default function DatingProfileCard({ profile, catalog, incoming = false, 
     return () => motion.removeEventListener('change', stopIfReduced)
   }, [finishFade, previous])
 
+  // Keep taps on photo controls and native video gestures separate from decisions.
+  function startSwipe(event) {
+    gesture.current = null
+    if (disabled || preview || incoming || current?.type === 'VIDEO' ||
+        !event.isPrimary || event.button !== 0 || event.target.closest('button') || !event.currentTarget.contains(event.target)) return
+    event.currentTarget.setPointerCapture(event.pointerId)
+    gesture.current = { id: event.pointerId, x: event.clientX, y: event.clientY }
+  }
+
+  function endSwipe(event) {
+    const start = gesture.current
+    if (!start || start.id !== event.pointerId) return
+    gesture.current = null
+    const dx = event.clientX - start.x
+    const dy = event.clientY - start.y
+    if (!disabled && Math.abs(dx) >= 80 && Math.abs(dx) > Math.abs(dy) * 1.6) {
+      onSwipe(dx > 0 ? 'RIGHT' : 'LEFT')
+    }
+  }
+
   function select(next) {
     const id = media[next]?.media_id
     if (!id || (next === navigationIndex && !selection.failed)) return
@@ -63,7 +85,10 @@ export default function DatingProfileCard({ profile, catalog, incoming = false, 
   ]
 
   return <article ref={cardRef} className={`dating-card${preview ? ' dating-card--preview' : ''}`} aria-label={'Hồ sơ Hẹn hò của ' + user.full_name}>
-    <div ref={stage} className={'dating-card-photo' + (current?.type === 'VIDEO' ? ' dating-card-photo--video' : '')}>
+    <div ref={stage} onPointerDown={startSwipe} onPointerUp={endSwipe}
+      onLostPointerCapture={() => { gesture.current = null }}
+      onDragStart={event => { if (!preview && !incoming) event.preventDefault() }}
+      className={'dating-card-photo' + (current?.type === 'VIDEO' ? ' dating-card-photo--video' : '')}>
       {layers.map(({ item, mode }) => <div key={item?.media_id ?? 'fallback'} inert={mode !== 'active'}
         onAnimationEnd={mode === 'active' && previous ? finishFade : undefined}
         className={`dating-card-media dating-card-media--${mode}${mode === 'active' && previous ? ' dating-card-media--entering' : ''}`}>
@@ -113,6 +138,7 @@ export default function DatingProfileCard({ profile, catalog, incoming = false, 
     <div className="dating-card-info">
       <h3>Đôi điều về mình</h3>
       <p className="dating-bio">{bio || 'Chưa có lời giới thiệu.'}</p>
+      {!preview && user?.user_id && <AiGraphRagPanel targetUserId={user.user_id} discovery={!incoming} />}
       {reasons.length > 0 && <ul className="dating-match-reasons" aria-label="Lý do gợi ý">
         {reasons.map(({ code, text }) => <li key={code}><Icon name={code === 'COMPATIBLE_GOALS' ? 'compass' : 'interests'} size={15} /><span>{text}</span></li>)}
       </ul>}

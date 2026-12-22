@@ -122,6 +122,7 @@ const authLimiter = rateLimit({
   },
 });
 app.use('/api/v1/auth/login', authLimiter);
+app.post('/api/v1/auth/google', authLimiter);
 app.use('/api/v1/auth/register', authLimiter);
 app.use('/api/v1/auth/forgot-password', authLimiter);
 

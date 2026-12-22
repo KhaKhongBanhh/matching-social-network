@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const { once } = require('node:events');
-const { io: connect } = require('node:module').createRequire(require.resolve('../../client/package.json'))('socket.io-client');
+const { io: connect } = require('node:module').createRequire(require.resolve('../../../../client/package.json'))('socket.io-client');
 
 // Run in the disposable database used by dashboardQA, after the dashboard count assertions.
 module.exports = async ({ base, m, admin, profile, account, login, token }) => {

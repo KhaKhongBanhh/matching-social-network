@@ -44,7 +44,7 @@ function explorationIndex(seed, size) {
   }
 }
 
-function rankCandidates(viewer, candidates, { limit, seed, enrichFeatures, score = scoreDeclaredMatching, behavioralScorer }) {
+function rankCandidates(viewer, candidates, { limit, seed, compatibility, enrichFeatures, score = scoreDeclaredMatching, behavioralScorer }) {
   const getFeatures = featureExtractor(viewer);
   const entries = candidates.map((candidate, index) => {
     const declared = getFeatures(candidate);
@@ -54,7 +54,9 @@ function rankCandidates(viewer, candidates, { limit, seed, enrichFeatures, score
     return { candidate, position: index + 1, features, scores: score(features, hybrid),
       tie: seededDigest(seed, 'tie', candidate.dating_profile_id) };
   });
+  // Ties keep the original two-sided and behavioral ranking.
   const compare = (a, b) =>
+    (compatibility ? compatibility.get(b.candidate.user_id) - compatibility.get(a.candidate.user_id) : 0) ||
     Number(b.features.reversePreference === true) - Number(a.features.reversePreference === true) ||
     b.scores.combined - a.scores.combined ||
     Buffer.compare(a.tie, b.tie);
@@ -69,12 +71,12 @@ function rankCandidates(viewer, candidates, { limit, seed, enrichFeatures, score
     }).sort(compare);
     ranked.forEach((entry, index) => { entry.behaviorPromoted = index < entry.baselineIndex; });
   }
-  const selected = selectRankedCandidates(ranked, { limit, seed });
+  const selected = selectRankedCandidates(ranked, { limit, seed, compatibility });
   return { ranked, selected, ...(behavioralScorer && { baselineRanked }) };
 }
 
-function selectRankedCandidates(ranked, { limit, seed }) {
-  const reserved = limit >= hybrid.exploration.minimumLimit && ranked.length > limit ? hybrid.exploration.slots : 0;
+function selectRankedCandidates(ranked, { limit, seed, compatibility }) {
+  const reserved = !compatibility && limit >= hybrid.exploration.minimumLimit && ranked.length > limit ? hybrid.exploration.slots : 0;
   const exploitCount = limit - reserved;
   const selected = ranked.slice(0, exploitCount).map(entry => ({
     ...entry, selection: { kind: 'ranked', conditionalProbability: 1 },

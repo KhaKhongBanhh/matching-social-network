@@ -129,7 +129,7 @@ class ConversationService {
     const items = await Promise.all(conversations.map(async (conv) => {
       const clearedAt = clearedAtMap.get(conv.conversation_id);
       const lastMessage = await getLastMessage(conv.conversation_id, clearedAt);
-      const unreadCount = await getUnreadCount(conv.conversation_id, userId, clearedAt);
+      const unreadCount = await getUnreadCount(userId, conv.conversation_id);
 
       // other_member cho DIRECT
       let otherMember = null;

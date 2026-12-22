@@ -2,93 +2,15 @@ const validAdminPassword = require('../helpers/adminPassword');
 const PasswordRecoveryService = require('./passwordRecovery.service');
 const bcrypt = require('bcryptjs');
 const { Op } = require('sequelize');
-const { sequelize, models } = require('../../../utils/modelRegistry');
+const { models } = require('../../../utils/modelRegistry');
 const { hashToken, generateRandomToken } = require('../helpers/token.helper');
 const { RefreshSessionService, withSessionLock, setRefreshCookie, clearRefreshCookie } = require('./refreshSession.service');
 const { sendVerificationEmail } = require('../../../utils/emailService');
 const ApiError = require('../../../utils/ApiError');
 
-const { Account, User, UserProfile, UserVerification } = models;
+const { Account, UserVerification } = models;
 
 class AuthService {
-  /**
-   * Đăng ký tài khoản mới
-   */
-  static async register({ username, email, password, full_name }) {
-    // Kiểm tra username đã tồn tại
-    const existingUsername = await Account.findOne({ where: { username } });
-    if (existingUsername) {
-      throw ApiError.conflict('Username đã được sử dụng');
-    }
-
-    // Kiểm tra email đã tồn tại
-    const existingEmail = await Account.findOne({ where: { email } });
-    if (existingEmail) {
-      throw ApiError.conflict('Email đã được sử dụng');
-    }
-
-    // Hash password
-    const password_hash = await bcrypt.hash(password, 12);
-
-    // Sử dụng transaction để đảm bảo data consistency
-    const transaction = await sequelize.transaction();
-    try {
-      // 1. Tạo account
-      const account = await Account.create({
-        username,
-        email,
-        password_hash,
-        role: 'USER',
-        is_email_verified: false,
-        is_active: true,
-      }, { transaction });
-
-      // 2. Tạo user
-      const user = await User.create({
-        account_id: account.account_id,
-        full_name,
-      }, { transaction });
-
-      // 3. Tạo user_profile mặc định
-      await UserProfile.create({
-        user_id: user.user_id,
-        privacy_level: 'PUBLIC',
-      }, { transaction });
-
-      // 4. Tạo verification token
-      const verificationToken = generateRandomToken();
-      const hashedToken = hashToken(verificationToken);
-
-      await UserVerification.create({
-        account_id: account.account_id,
-        type: 'EMAIL',
-        token: hashedToken,
-        expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000), // 24h
-      }, { transaction });
-
-      await transaction.commit();
-
-      // 5. Gửi email xác thực (không await để không block response)
-      sendVerificationEmail(email, verificationToken).catch((err) => {
-        console.error('Failed to send verification email:', err.message);
-      });
-
-      return {
-        account_id: account.account_id,
-        username: account.username,
-        email: account.email,
-        is_email_verified: account.is_email_verified,
-      };
-    } catch (error) {
-      if (!transaction.finished) await transaction.rollback();
-      if (error.name === 'SequelizeUniqueConstraintError') {
-        const field = Object.keys(error.fields || {}).includes('email') ? 'Email' : 'Username';
-        throw ApiError.conflict(`${field} đã được sử dụng`);
-      }
-      throw error;
-    }
-  }
-
   /**
    * Xác thực email
    */
@@ -150,8 +72,8 @@ class AuthService {
     });
 
     // Gửi email
-    sendVerificationEmail(email, verificationToken).catch((err) => {
-      console.error('Failed to send verification email:', err.message);
+    sendVerificationEmail(email, verificationToken).catch(() => {
+      console.error('Verification email delivery failed. Check SMTP configuration and provider logs.');
     });
 
     return { message: 'Nếu email tồn tại, chúng tôi đã gửi lại email xác thực.' };
@@ -186,6 +108,10 @@ class AuthService {
       throw ApiError.forbidden('Vui lòng xác thực email trước khi đăng nhập');
     }
 
+    return AuthService.openLoginSession(account, req, res);
+  }
+
+  static async openLoginSession(account, req, res) {
     const issued = await RefreshSessionService.open(account, req);
     const user = issued.user;
     const currentAccount = issued.account;

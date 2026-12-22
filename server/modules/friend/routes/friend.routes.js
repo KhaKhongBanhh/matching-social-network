@@ -3,6 +3,7 @@ const router = express.Router();
 const friendController = require('../controllers/friend.controller');
 const { authenticate } = require('../../../middlewares/auth.middleware');
 const validate = require('../../../middlewares/validate.middleware');
+const { param } = require('express-validator');
 const {
   sendFriendRequestValidator,
   blockUserValidator,
@@ -14,6 +15,10 @@ const {
 
 // ===== PROTECTED ROUTES (tất cả đều cần đăng nhập) =====
 router.use(authenticate);
+
+router.get('/suggestions', paginationValidator, validate, friendController.getSuggestions);
+router.put('/suggestions/:userId/dismiss',
+  param('userId').isString().isLength({ min: 1, max: 50 }), validate, friendController.dismissSuggestion);
 
 // ----- Danh sách bạn bè -----
 router.get('/', listFriendsValidator, validate, friendController.getMyFriends);

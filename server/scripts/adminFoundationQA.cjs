@@ -5,7 +5,7 @@ const { once } = require('node:events');
 const { Client } = require('pg');
 const { Sequelize } = require('sequelize');
 const http = require('node:http');
-const { io: connect } = require('node:module').createRequire(require.resolve('../../client/package.json'))('socket.io-client');
+const { io: connect } = require('node:module').createRequire(require.resolve('../../../../client/package.json'))('socket.io-client');
 const port = Number(process.argv[2]);
 assert(Number.isInteger(port) && port > 1024);
 const db = 'admin_qa_' + randomUUID().replaceAll('-', '');
@@ -87,6 +87,7 @@ async function run() {
     await assert.rejects(changeLock(actor, actor.accountId, { reason: 'test' }), denied);
     await assert.rejects(moderate(actor, 'POST', 'p', { reason: 'test' }), denied);
     console.log('Admin login and permission checks OK');
+    await require('./conversationQA.cjs')(m, id, create);
     io = require('../sockets').initSocket(server);
     server.listen(0, '127.0.0.1');
     await once(server, 'listening');

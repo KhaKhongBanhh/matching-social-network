@@ -1,5 +1,7 @@
 const ConversationService = require('../services/conversation.service');
 const MessageService = require('../services/message.service');
+const { getUnreadCount } = require('../helpers/conversation.helper');
+const MessageSearchService = require('../services/messageSearch.service');
 const TextMessageService = require('../services/textMessage.service');
 const ApiResponse = require('../../../utils/ApiResponse');
 const asyncHandler = require('../../../utils/asyncHandler');
@@ -25,6 +27,12 @@ const getConversations = asyncHandler(async (req, res) => {
     parsePagination(req.query),
   );
   return ApiResponse.success(res, 200, 'Success', items, meta);
+});
+
+const getUnreadMessageCount = asyncHandler(async (req, res) => {
+  res.setHeader('Cache-Control', 'private, no-store');
+  const unread_count = await getUnreadCount(req.user.userId);
+  return ApiResponse.success(res, 200, 'Success', { unread_count });
 });
 
 /**
@@ -80,6 +88,19 @@ const getMessages = asyncHandler(async (req, res) => {
   );
   res.setHeader('Cache-Control', 'no-store');
   return ApiResponse.success(res, 200, 'Success', items, meta);
+});
+
+const searchMessages = asyncHandler(async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  // Keep private keywords out of URLs and access logs.
+  const { items, next } = await MessageSearchService.search(req.params.id, req.user.userId, req.body);
+  return ApiResponse.success(res, 200, 'Success', items, { next_cursor: next });
+});
+
+const getMessageContext = asyncHandler(async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const data = await MessageSearchService.context(req.params.id, req.user.userId, req.params.messageId);
+  return ApiResponse.success(res, 200, 'Success', data);
 });
 
 /**
@@ -210,11 +231,14 @@ module.exports = {
   downloadAttachment,
   createConversation,
   getConversations,
+  getUnreadMessageCount,
   getMessageRequests,
   getConversation,
   acceptMessageRequest,
   rejectMessageRequest,
   getMessages,
+  searchMessages,
+  getMessageContext,
   sendMediaMessage,
   sendTextMessage,
   lookupTextMessage,

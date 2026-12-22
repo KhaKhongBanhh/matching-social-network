@@ -17,6 +17,7 @@ import PostPhotoTrigger from '../photos/PostPhotoTrigger.jsx'
 import PostReactionButton from './PostReactionButton.jsx'
 import ReactionSummary from './ReactionSummary.jsx'
 import { usePostReactionUpdates } from '../reactions/usePostReactionUpdates.js'
+import MusicPlayer from '../music/MusicPlayer.jsx'
 
 function MediaItem({ media, author, index, postId }) {
   const [failed, setFailed] = useState(false)
@@ -50,7 +51,7 @@ export default function PostCard({ post, busy, error, uncertain, onReact, onReco
   const hasMoreMedia = detailPath && !onDetailPage && media.length > 4
   const visibleMedia = hasMoreMedia ? media.slice(0, 4) : media
 
-  return <article ref={card} className="post-card" aria-label={`Bài viết của ${name}`}>
+  const postContent = <>
     <header className="post-header">
       <UserProfileLink userId={post.user_id} viewerId={user.user_id} className="user-profile-avatar-link" aria-label={`Xem hồ sơ ${name}`}>
         <Avatar url={author.avatar_url} name={name} />
@@ -65,6 +66,7 @@ export default function PostCard({ post, busy, error, uncertain, onReact, onReco
       {post.user_id === user.user_id && <PostActions post={post} user={user} store={feedStore} busy={busy} />}
       {post.user_id !== user.user_id && <ReportButton targetType="POST" targetId={post.post_id} title="Báo cáo bài viết" compact />}
     </header>
+    {post.music && <MusicPlayer key={`${post.music.track_id}:${post.music.start}:${post.music.clip_duration}`} music={post.music} />}
     {content && <div className="post-content">
       <p>{longContent && !expanded ? `${content.slice(0, 650)}…` : content}</p>
       {longContent && <button type="button" className="text-link" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{expanded ? 'Thu gọn' : 'Đọc tiếp'}</button>}
@@ -79,7 +81,10 @@ export default function PostCard({ post, busy, error, uncertain, onReact, onReco
     </div>}
     {post.shares_count > 0 && <p className="post-share-count">{post.shares_count} lượt chia sẻ</p>}
     <ReactionSummary summary={post.reactions_count} postId={post.post_id} viewerId={user.user_id} />
-    <CommentsSection trailingAction={<><PostShareButton postId={post.post_id} userId={user.user_id} /><SavePostButton post={post} /></>} defaultOpen={onDetailPage} postId={post.post_id} count={post.comments_count || 0} user={user} feedStore={feedStore}
+  </>
+  return <article ref={card} className={onDetailPage ? 'detail-layout' : 'post-card'} aria-label={`Bài viết của ${name}`}>
+    {!onDetailPage && postContent}
+    <CommentsSection detailContent={onDetailPage ? postContent : null} trailingAction={<><PostShareButton postId={post.post_id} userId={user.user_id} /><SavePostButton post={post} /></>} defaultOpen={onDetailPage} postId={post.post_id} count={post.comments_count || 0} user={user} feedStore={feedStore}
       actionError={error && <div className="feed-error post-error" role="alert"><p>{error.message}</p>{uncertain && <><p>Chưa rõ thao tác đã được lưu hay chưa. Hãy kiểm tra trạng thái trước khi đổi cảm xúc.</p><Button variant="secondary" disabled={busy} onClick={onReconcile}>Kiểm tra trạng thái</Button></>}</div>}>
       <PostReactionButton reaction={post.my_reaction} disabled={Boolean(busy || uncertain || feedStore.getSnapshot().postActionUncertain[post.post_id])} onReact={onReact} />
     </CommentsSection>

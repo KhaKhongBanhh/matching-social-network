@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { createPortal } from 'react-dom'
 import Icon from '../../components/ui/Icon.jsx'
 import { trapDialogTab } from '../../components/ui/dialogFocus.js'
+import { useAnimatedDialog } from '../../components/ui/useAnimatedDialog.js'
 import { useAuth } from '../auth/useAuth.js'
 import { createPostService } from '../feed/postService.js'
 import { postPath } from '../../services/postPath.js'
@@ -28,40 +29,44 @@ function Thumbnail({ image, index, selected, onSelect }) {
   }, [selected])
   return <button ref={ref} type="button" className="post-photo-thumbnail" aria-label={`Xem ảnh ${index + 1}`} aria-pressed={selected} onClick={onSelect}>
     {image.src && !failed ? <img src={image.src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} /> : <Icon name="image" size={20} />}
-    <span>{index + 1}</span>
   </button>
 }
 
-function Viewer({ request, postId, mediaId, mediaIndex, from, onClose }) {
+function Viewer({ request, postId, mediaId, mediaIndex, from, triggerRef, onClose }) {
   const store = useMemo(() => createPostPhotoStore(createPostService({ request }), { postId, mediaId, mediaIndex, apiBase: import.meta.env.VITE_API_BASE_URL || '/api' }), [request, postId, mediaId, mediaIndex])
   const state = useSyncExternalStore(store.subscribe, store.getSnapshot)
   const dialog = useRef(null), closeButton = useRef(null), swipe = useRef(null), id = useId()
+  const { dismiss, closeNow, modalEvents } = useAnimatedDialog({ dialog, closeButton, triggerRef, onClose })
   const image = state.images[state.index], loading = ['idle', 'loading'].includes(state.status)
   useEffect(() => {
-    const node = dialog.current, previousOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'; node.showModal(); closeButton.current?.focus({ preventScroll: true })
     void store.start()
     const resume = () => { if (document.visibilityState === 'visible') void store.reload() }
     window.addEventListener('focus', resume); document.addEventListener('visibilitychange', resume)
     return () => {
       window.removeEventListener('focus', resume); document.removeEventListener('visibilitychange', resume)
-      store.dispose(); node.close(); document.body.style.overflow = previousOverflow
+      store.dispose()
     }
   }, [store])
-  function dismiss() { dialog.current.close(); onClose() }
   function pointerDown(event) {
     if (event.pointerType !== 'touch' || !event.isPrimary || event.target.closest('button, a')) { swipe.current = null; return }
     swipe.current = { id: event.pointerId, x: event.clientX, y: event.clientY }
     event.currentTarget.setPointerCapture(event.pointerId)
   }
-  return <dialog ref={dialog} className="post-photo-viewer" aria-labelledby={`${id}-title`} aria-describedby={`${id}-help`}
-    onCancel={event => { event.preventDefault(); dismiss() }} onClick={event => { if (event.target === event.currentTarget) dismiss() }}
+  return <dialog ref={dialog} className="animated-dialog post-photo-viewer" aria-labelledby={`${id}-title`} aria-describedby={`${id}-help`}
+    {...modalEvents}
     onKeyDown={event => { trapDialogTab(event); const direction = photoKeyDirection(event); if (direction && state.images.length > 1) { event.preventDefault(); store.move(direction) } }}>
     <div className="post-photo-shell">
-      <header className="post-photo-header"><div><h2 id={`${id}-title`}>Ảnh bài viết</h2>{state.author && <p>{state.author}</p>}</div>
-        <p className="post-photo-counter" aria-live="polite">{image && !state.selectionMissing ? `Ảnh ${state.index + 1}/${state.images.length}` : ''}</p>
-        <button ref={closeButton} type="button" className="post-photo-icon" aria-label="Đóng ảnh" onClick={dismiss}><Icon name="close" size={23} /></button>
+      <header className="post-photo-header">
+        <h2 id={`${id}-title`}><Icon name="image" size={22} />Ảnh bài viết</h2>
+        <p className="post-photo-counter" aria-live="polite" aria-atomic="true">
+          {image && !state.selectionMissing && <>
+            <span className="sr-only">{`Ảnh ${state.index + 1}/${state.images.length}`}</span>
+            <span aria-hidden="true"><strong>{String(state.index + 1).padStart(2, '0')}</strong> / {String(state.images.length).padStart(2, '0')}</span>
+          </>}
+        </p>
+        <button ref={closeButton} type="button" className="post-photo-icon" aria-label="Đóng ảnh" title="Đóng ảnh (Esc)" onClick={dismiss}><Icon name="close" size={23} /></button>
       </header>
+      <p className="sr-only" id={`${id}-help`}>{state.images.length > 1 ? 'Dùng phím ← → hoặc vuốt để chuyển ảnh. ' : ''}Nhấn Esc để đóng.</p>
       <div className="post-photo-stage" onPointerDown={pointerDown} onPointerCancel={() => { swipe.current = null }}
         onPointerUp={event => { const direction = photoSwipe(swipe.current, { id: event.pointerId, x: event.clientX, y: event.clientY }); swipe.current = null; if (direction) store.move(direction) }}>
         {loading && <p className="post-photo-message" role="status">Đang kiểm tra và tải danh sách ảnh…</p>}
@@ -69,10 +74,23 @@ function Viewer({ request, postId, mediaId, mediaIndex, from, onClose }) {
         {state.status === 'ready' && !state.images.length && <p className="post-photo-message" role="status">Bài viết hiện không còn ảnh.</p>}
         {state.selectionMissing && <p className="post-photo-message" role="status">Ảnh bạn chọn không còn trong bài viết. Chọn ảnh khác bên dưới để xem.</p>}
         {!state.selectionMissing && image && <ViewerImage key={`${image.key}:${image.src}`} image={image} alt={`Ảnh ${state.index + 1}/${state.images.length} trong bài viết của ${state.author}`} onRetry={store.reload} />}
-        {state.images.length > 1 && <><button type="button" className="post-photo-icon post-photo-prev" aria-label="Ảnh trước" onClick={() => store.move(-1)}><Icon name="back" size={24} /></button><button type="button" className="post-photo-icon post-photo-next" aria-label="Ảnh tiếp theo" onClick={() => store.move(1)}><Icon name="arrow" size={24} /></button></>}
+        {state.images.length > 1 && <>
+          <button type="button" className="post-photo-icon post-photo-prev" aria-label="Ảnh trước" title="Ảnh trước (←)" onClick={() => store.move(-1)}><Icon name="back" size={24} /></button>
+          <button type="button" className="post-photo-icon post-photo-next" aria-label="Ảnh tiếp theo" title="Ảnh tiếp theo (→)" onClick={() => store.move(1)}><Icon name="arrow" size={24} /></button>
+        </>}
       </div>
-      {state.images.length > 0 && <div className="post-photo-thumbnails" role="group" aria-label="Chọn ảnh trong bài viết">{state.images.map((item, index) => <Thumbnail key={`${item.key}:${item.src}`} image={item} index={index} selected={!state.selectionMissing && index === state.index} onSelect={() => store.choose(index)} />)}</div>}
-      <footer className="post-photo-footer"><p id={`${id}-help`}>{state.images.length > 1 ? 'Dùng phím ← → hoặc vuốt để chuyển ảnh. ' : ''}Nhấn Esc để đóng.</p>{from && state.status === 'ready' && <Link to={postPath(postId)} state={{ from }} onClick={dismiss}>Xem bài gốc<Icon name="arrow" size={16} /></Link>}</footer>
+      {state.status === 'ready' && <footer className="post-photo-footer">
+        <div className="post-photo-caption">
+          <div className="post-photo-byline">
+            <strong title={state.author}>{state.author}</strong>
+            {from && <Link to={postPath(postId)} state={{ from }} onClick={closeNow}>Xem bài gốc<Icon name="arrow" size={15} /></Link>}
+          </div>
+          {state.content && <p className="post-photo-content" tabIndex={0}>{state.content}</p>}
+        </div>
+        {(state.images.length > 1 || state.selectionMissing) && <div className="post-photo-thumbnails" role="group" aria-label="Chọn ảnh trong bài viết">
+          {state.images.map((item, index) => <Thumbnail key={`${item.key}:${item.src}`} image={item} index={index} selected={!state.selectionMissing && index === state.index} onSelect={() => store.choose(index)} />)}
+        </div>}
+      </footer>}
     </div>
   </dialog>
 }

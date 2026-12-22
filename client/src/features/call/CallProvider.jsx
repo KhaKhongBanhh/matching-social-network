@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { CallContext } from './callContext.js'
 import { MessageRealtimeContext } from '../messages/messageRealtimeContext.js'
 import { useAuth } from '../auth/useAuth.js'
@@ -10,20 +10,24 @@ import {
 import IncomingCallModal from './IncomingCallModal.jsx'
 import VideoCallModal from './VideoCallModal.jsx'
 import './call.css'
+import { createCallPeer } from './callPeer.js'
 
-const RTC_CONFIG = {
-  iceServers: [
-    { urls: 'stun:stun.l.google.com:19302' },
-    { urls: 'stun:stun1.l.google.com:19302' },
-    { urls: 'stun:stun2.l.google.com:19302' },
-  ],
+function captureCallMedia(type) {
+  return navigator.mediaDevices.getUserMedia({
+    audio: true,
+    video: type === 'VIDEO' ? {
+      width: { ideal: 640 },
+      height: { ideal: 360 },
+      frameRate: { ideal: 24 },
+    } : false,
+  })
 }
 
 export default function CallProvider({ children }) {
   const { user, request } = useAuth()
   const realtime = useContext(MessageRealtimeContext)
 
-  const [callState, setCallState] = useState('idle') // 'idle' | 'calling' | 'incoming' | 'connected'
+  const [callState, setCallState] = useState('idle') // idle | calling | incoming | connecting | connected
   const [callData, setCallData] = useState(null)
   const [localStream, setLocalStream] = useState(null)
   const [remoteStream, setRemoteStream] = useState(null)
@@ -34,7 +38,12 @@ export default function CallProvider({ children }) {
 
   const peerConnectionRef = useRef(null)
   const localStreamRef = useRef(null)
-  const pendingCandidatesRef = useRef([])
+  const rtcConfigRef = useRef(null)
+  const connectionTimeoutRef = useRef(null)
+  const closingTimeoutRef = useRef(null)
+  const preparingRef = useRef(false)
+  const endingRef = useRef(false)
+  const generationRef = useRef(0)
   const callTimeoutRef = useRef(null)
   const timerIntervalRef = useRef(null)
   const callDataRef = useRef(null)
@@ -50,7 +59,7 @@ export default function CallProvider({ children }) {
   }, [callState])
 
   const startTimer = () => {
-    if (timerIntervalRef.current) clearInterval(timerIntervalRef.current)
+    if (timerIntervalRef.current) return
     setDuration(0)
     timerIntervalRef.current = setInterval(() => {
       setDuration(prev => prev + 1)
@@ -58,6 +67,12 @@ export default function CallProvider({ children }) {
   }
 
   const cleanUp = () => {
+    generationRef.current++
+    preparingRef.current = false
+    endingRef.current = false
+    clearTimeout(connectionTimeoutRef.current)
+    clearTimeout(closingTimeoutRef.current)
+    connectionTimeoutRef.current = null
     stopCallSounds()
     if (callTimeoutRef.current) {
       clearTimeout(callTimeoutRef.current)
@@ -69,15 +84,15 @@ export default function CallProvider({ children }) {
     }
     if (localStreamRef.current) {
       localStreamRef.current.getTracks().forEach(track => {
-        try { track.stop() } catch {}
+        try { track.stop() } catch { /* Track or connection already closed. */ }
       })
       localStreamRef.current = null
     }
     if (peerConnectionRef.current) {
-      try { peerConnectionRef.current.close() } catch {}
+      try { peerConnectionRef.current.close() } catch { /* Track or connection already closed. */ }
       peerConnectionRef.current = null
     }
-    pendingCandidatesRef.current = []
+    rtcConfigRef.current = null
     setLocalStream(null)
     setRemoteStream(null)
     callDataRef.current = null
@@ -90,122 +105,97 @@ export default function CallProvider({ children }) {
     setStatusMessage('')
   }
 
+  const endCall = (reason = '', notify = true) => {
+    if (endingRef.current) return
+    endingRef.current = true
+    generationRef.current++
+    preparingRef.current = false
+    stopCallSounds()
+    const data = callDataRef.current
+    if (data && notify) {
+      realtime?.emitCall('call_end', {
+        conversation_id: data.conversationId,
+        call_id: data.callId,
+      })
+      request(`/v1/calls/${data.callId}/end`, {
+        method: 'PUT',
+        auth: true,
+      }).catch(() => {})
+    }
+    clearTimeout(callTimeoutRef.current)
+    clearTimeout(connectionTimeoutRef.current)
+    clearTimeout(closingTimeoutRef.current)
+    peerConnectionRef.current?.close()
+    peerConnectionRef.current = null
+    localStreamRef.current?.getTracks().forEach(track => track.stop())
+    if (timerIntervalRef.current) clearInterval(timerIntervalRef.current)
+    timerIntervalRef.current = null
+    if (reason) {
+      setStatusMessage(reason)
+      closingTimeoutRef.current = setTimeout(cleanUp, 3500)
+    } else {
+      cleanUp()
+    }
+  }
+
+  const waitForConnection = (milliseconds = 30000) => {
+    clearTimeout(connectionTimeoutRef.current)
+    connectionTimeoutRef.current = setTimeout(() => {
+      endCall('Không kết nối được âm thanh/video. Bạn hãy thử gọi lại hoặc đổi mạng.')
+    }, milliseconds)
+  }
+
   const createPeerConnection = (stream) => {
-    if (peerConnectionRef.current) {
-      try { peerConnectionRef.current.close() } catch {}
-    }
-
-    const pc = new RTCPeerConnection(RTC_CONFIG)
-    peerConnectionRef.current = pc
-    pendingCandidatesRef.current = []
-
-    if (stream) {
-      stream.getTracks().forEach(track => {
-        pc.addTrack(track, stream)
-      })
-    }
-
-    pc.ontrack = (event) => {
-      if (event.streams && event.streams[0]) {
-        setRemoteStream(event.streams[0])
-      }
-    }
-
-    pc.onicecandidate = (event) => {
-      if (event.candidate && callDataRef.current?.conversationId) {
-        realtime?.emitCall('ice_candidate', {
-          conversation_id: callDataRef.current.conversationId,
-          candidate: event.candidate,
+    peerConnectionRef.current?.close()
+    const active = callDataRef.current
+    const peer = createCallPeer({
+      stream,
+      configuration: rtcConfigRef.current,
+      emit: (event, payload) => {
+        if (callDataRef.current !== active) return
+        realtime?.emitCall(event, {
+          conversation_id: active.conversationId, call_id: active.callId, ...payload,
         })
-      }
-    }
-
-    pc.onconnectionstatechange = () => {
-      if (pc.connectionState === 'disconnected' || pc.connectionState === 'failed') {
-        console.warn('WebRTC peer connection state:', pc.connectionState)
-      }
-    }
-
-    return pc
-  }
-
-  const initiateOffer = async (pc, conversationId) => {
-    try {
-      const offer = await pc.createOffer({
-        offerToReceiveAudio: true,
-        offerToReceiveVideo: true,
-      })
-      await pc.setLocalDescription(offer)
-      realtime?.emitCall('sdp_offer', {
-        conversation_id: conversationId,
-        sdp: offer,
-      })
-    } catch (err) {
-      console.error('Error creating SDP offer:', err)
-    }
-  }
-
-  const handleOffer = async (sdp, conversationId) => {
-    try {
-      let pc = peerConnectionRef.current
-      if (!pc) {
-        pc = createPeerConnection(localStreamRef.current)
-      }
-      await pc.setRemoteDescription(new RTCSessionDescription(sdp))
-
-      while (pendingCandidatesRef.current.length > 0) {
-        const candidate = pendingCandidatesRef.current.shift()
-        await pc.addIceCandidate(candidate).catch(() => {})
-      }
-
-      const answer = await pc.createAnswer()
-      await pc.setLocalDescription(answer)
-      realtime?.emitCall('sdp_answer', {
-        conversation_id: conversationId,
-        sdp: answer,
-      })
-    } catch (err) {
-      console.error('Error handling SDP offer:', err)
-    }
-  }
-
-  const handleAnswer = async (sdp) => {
-    try {
-      const pc = peerConnectionRef.current
-      if (!pc) return
-      await pc.setRemoteDescription(new RTCSessionDescription(sdp))
-
-      while (pendingCandidatesRef.current.length > 0) {
-        const candidate = pendingCandidatesRef.current.shift()
-        await pc.addIceCandidate(candidate).catch(() => {})
-      }
-    } catch (err) {
-      console.error('Error handling SDP answer:', err)
-    }
-  }
-
-  const handleRemoteIceCandidate = async (candidate) => {
-    try {
-      const pc = peerConnectionRef.current
-      if (pc && pc.remoteDescription && pc.remoteDescription.type) {
-        await pc.addIceCandidate(new RTCIceCandidate(candidate)).catch(() => {})
-      } else {
-        pendingCandidatesRef.current.push(new RTCIceCandidate(candidate))
-      }
-    } catch (err) {
-      console.error('Error adding ICE candidate:', err)
-    }
+      },
+      onStream: received => {
+        if (callDataRef.current === active) setRemoteStream(received)
+      },
+      onState: state => {
+        if (callDataRef.current !== active) return
+        if (state === 'connected') {
+          clearTimeout(connectionTimeoutRef.current)
+          setStatusMessage('')
+          callStateRef.current = 'connected'
+          setCallState('connected')
+          startTimer()
+        } else if (state === 'disconnected') {
+          setStatusMessage('Kết nối bị gián đoạn, đang chờ kết nối lại…')
+          waitForConnection(15000)
+        } else if (state === 'failed') {
+          endCall('Không kết nối được âm thanh/video. Bạn hãy thử gọi lại hoặc đổi mạng.')
+        }
+      },
+      onError: error => {
+        console.warn('Call negotiation failed:', error.name)
+        if (callDataRef.current === active) endCall('Không thiết lập được cuộc gọi. Bạn hãy thử lại.')
+      },
+    })
+    peerConnectionRef.current = peer
+    waitForConnection()
+    return peer
   }
 
   // ===== SOCKET EVENT LISTENER =====
-  useEffect(() => {
-    if (!realtime?.listenCall) return
-
-    const unsubscribe = realtime.listenCall((event, data) => {
+  const receiveCallEvent = useEffectEvent((event, data) => {
+      if (event !== 'incoming_call') {
+        const active = callDataRef.current
+        if (!active || data?.conversation_id !== active.conversationId || data?.call_id !== active.callId) return
+        if (['sdp_offer', 'sdp_answer', 'ice_candidate'].includes(event) && !['connecting', 'connected'].includes(callStateRef.current)) return
+      }
       switch (event) {
         case 'incoming_call': {
           // If already in call, reject as busy
-          if (callStateRef.current !== 'idle') {
+          if (callStateRef.current !== 'idle' || preparingRef.current) {
             realtime.emitCall('call_decline', {
               conversation_id: data.conversation_id,
               call_id: data.call_id,
@@ -236,85 +226,55 @@ export default function CallProvider({ children }) {
               clearTimeout(callTimeoutRef.current)
               callTimeoutRef.current = null
             }
-            callStateRef.current = 'connected'
-            setCallState('connected')
-            startTimer()
+            callStateRef.current = 'connecting'
+            setCallState('connecting')
 
             // Caller initializes peer connection and sends offer
             const pc = createPeerConnection(localStreamRef.current)
-            initiateOffer(pc, callDataRef.current.conversationId)
+            pc.offer()
           }
           break
         }
 
         case 'call_declined': {
-          stopCallSounds()
-          setStatusMessage('Người nhận đã từ chối cuộc gọi.')
-          setTimeout(() => {
-            cleanUp()
-          }, 1800)
+          endCall('Người nhận đã từ chối cuộc gọi.', false)
           break
         }
 
         case 'call_ended': {
-          stopCallSounds()
-          setStatusMessage('Cuộc gọi đã kết thúc.')
-          setTimeout(() => {
-            cleanUp()
-          }, 1500)
+          endCall('Cuộc gọi đã kết thúc.', false)
           break
         }
 
-        case 'sdp_offer': {
-          if (data?.sdp) {
-            handleOffer(data.sdp, callDataRef.current?.conversationId)
-          }
-          break
-        }
-
-        case 'sdp_answer': {
-          if (data?.sdp) {
-            handleAnswer(data.sdp)
-          }
-          break
-        }
-
+        case 'sdp_offer':
+        case 'sdp_answer':
         case 'ice_candidate': {
-          if (data?.candidate) {
-            handleRemoteIceCandidate(data.candidate)
-          }
+          peerConnectionRef.current?.receive(event, data)
           break
         }
 
         default:
           break
       }
-    })
+  })
 
-    return () => {
-      unsubscribe()
-    }
-  }, [realtime, user])
-
-  // ===== TAB UNLOAD CLEANUP =====
-  useEffect(() => {
-    const handleUnload = () => {
-      if (callStateRef.current !== 'idle') {
-        endCall()
-      }
-    }
-    window.addEventListener('beforeunload', handleUnload)
-    return () => window.removeEventListener('beforeunload', handleUnload)
-  }, [])
+  useEffect(() => realtime?.listenCall?.((event, data) => receiveCallEvent(event, data)), [realtime])
 
   // ===== CALL ACTIONS =====
   const startCall = async ({ conversationId, recipient, type = 'VIDEO' }) => {
+    if (callStateRef.current !== 'idle' || preparingRef.current) return
+    preparingRef.current = true
+    const generation = generationRef.current
     try {
+      const config = await request('/v1/calls/ice-config', { auth: true })
+      if (generation !== generationRef.current) return
+      rtcConfigRef.current = config.data
       // 1. Media
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: type === 'VIDEO',
-        audio: true,
-      })
+      const stream = await captureCallMedia(type)
+      if (generation !== generationRef.current) {
+        stream.getTracks().forEach(track => track.stop())
+        return
+      }
       setLocalStream(stream)
       localStreamRef.current = stream
 
@@ -328,6 +288,7 @@ export default function CallProvider({ children }) {
         },
       })
 
+      if (generation !== generationRef.current) return
       const callId = res.data.call_id
 
       // 3. Join room
@@ -346,6 +307,7 @@ export default function CallProvider({ children }) {
       setCallData(info)
       callStateRef.current = 'calling'
       setCallState('calling')
+      preparingRef.current = false
       playOutgoingDialTone()
 
       // 5. 45s timeout
@@ -353,6 +315,7 @@ export default function CallProvider({ children }) {
         endCall('Không có phản hồi từ người nhận.')
       }, 45000)
     } catch (err) {
+      if (generation !== generationRef.current) return
       console.error('startCall error:', err)
       if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
         alert('Vui lòng cấp quyền truy cập Camera và Micro để thực hiện cuộc gọi.')
@@ -366,15 +329,27 @@ export default function CallProvider({ children }) {
   const answerCall = async () => {
     stopCallSounds()
     const data = callDataRef.current
-    if (!data) return
+    if (!data || preparingRef.current) return
+    preparingRef.current = true
+    const generation = generationRef.current
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: data.type === 'VIDEO',
-        audio: true,
-      })
+      const config = await request('/v1/calls/ice-config', { auth: true })
+      if (generation !== generationRef.current) return
+      rtcConfigRef.current = config.data
+      const stream = await captureCallMedia(data.type)
+      if (generation !== generationRef.current) {
+        stream.getTracks().forEach(track => track.stop())
+        return
+      }
       setLocalStream(stream)
       localStreamRef.current = stream
+
+      // Be ready for the caller's first SDP/ICE before broadcasting the answer.
+      createPeerConnection(stream)
+      callStateRef.current = 'connecting'
+      setCallState('connecting')
+      preparingRef.current = false
 
       realtime?.emitCall('call_join', { conversation_id: data.conversationId })
       realtime?.emitCall('call_answer', {
@@ -388,15 +363,13 @@ export default function CallProvider({ children }) {
         body: { status: 'ANSWERED' },
       }).catch(() => {})
 
-      createPeerConnection(stream)
-
-      callStateRef.current = 'connected'
-      setCallState('connected')
-      startTimer()
     } catch (err) {
+      if (generation !== generationRef.current) return
       console.error('answerCall error:', err)
       if (err.name === 'NotAllowedError') {
         alert('Vui lòng cấp quyền truy cập Camera và Micro để trả lời cuộc gọi.')
+      } else {
+        alert('Không thể trả lời cuộc gọi: ' + (err.message || 'Lỗi kết nối'))
       }
       declineCall()
     }
@@ -419,28 +392,17 @@ export default function CallProvider({ children }) {
     cleanUp()
   }
 
-  const endCall = (reason = '') => {
-    stopCallSounds()
-    const data = callDataRef.current
-    if (data) {
-      realtime?.emitCall('call_end', {
-        conversation_id: data.conversationId,
-        call_id: data.callId,
-      })
-      request(`/v1/calls/${data.callId}/end`, {
-        method: 'PUT',
-        auth: true,
-      }).catch(() => {})
+  const endActiveCall = useEffectEvent(() => {
+    if (callDataRef.current || localStreamRef.current) endCall()
+  })
+  useEffect(() => {
+    const onUnload = () => endActiveCall()
+    window.addEventListener('beforeunload', onUnload)
+    return () => {
+      window.removeEventListener('beforeunload', onUnload)
+      endActiveCall()
     }
-    if (reason) {
-      setStatusMessage(reason)
-      setTimeout(() => {
-        cleanUp()
-      }, 1500)
-    } else {
-      cleanUp()
-    }
-  }
+  }, [])
 
   const toggleMute = () => {
     if (localStreamRef.current) {
@@ -493,7 +455,7 @@ export default function CallProvider({ children }) {
       )}
 
       {/* Video Call Modal (Calling & Connected) */}
-      {(callState === 'calling' || callState === 'connected') && (
+      {(['calling', 'connecting', 'connected'].includes(callState)) && (
         <VideoCallModal
           callState={callState}
           callData={callData}

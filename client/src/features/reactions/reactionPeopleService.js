@@ -16,20 +16,21 @@ export function reactionCounts(value) {
   return result
 }
 
-export function createReactionPeopleService({ request }) {
+export function createReactionPeopleService({ request }, { comment = false } = {}) {
   return {
-    async getReactions(postId, { type = null, page = 1, limit = 20, signal } = {}) {
-      if (!validProfileId(postId) || !(type === null || isReactionType(type))
+    async getReactions(id, { type = null, page = 1, limit = 20, signal } = {}) {
+      if (!validProfileId(id) || !(type === null || (!comment && isReactionType(type)))
         || !Number.isSafeInteger(page) || page < 1 || !Number.isSafeInteger(limit) || limit < 1 || limit > 50) {
         throw new ApiError('Bộ lọc cảm xúc không hợp lệ.', { status: 400, code: 'INVALID_FILTER' })
       }
-      const payload = await request(`/v1/posts/${encodeURIComponent(postId)}/reactions`, {
+      const path = comment ? `/v1/comments/${encodeURIComponent(id)}/likes` : `/v1/posts/${encodeURIComponent(id)}/reactions`
+      const payload = await request(path, {
         auth: true, query: { type, page, limit }, signal,
       })
       const counts = reactionCounts(payload?.data?.reactions_count)
       const rows = payload?.data?.reactions, meta = payload?.meta
       if (!Array.isArray(rows) || rows.length > limit || rows.some(row => !validProfileId(row?.reaction_id)
-        || !isReactionType(row.type) || (type !== null && row.type !== type)
+        || !isReactionType(row.type) || (comment && row.type !== 'LIKE') || (type !== null && row.type !== type)
         || !validProfileId(row.user?.user_id) || typeof row.user.full_name !== 'string'
         || !(row.user.avatar_url === null || row.user.avatar_url === undefined || typeof row.user.avatar_url === 'string'))
         || meta?.current_page !== page || meta.per_page !== limit

@@ -9,7 +9,7 @@ try {
   redisClient = new Redis({
     host: REDIS_HOST,
     port: REDIS_PORT,
-    enableOfflineQueue: true,
+    enableOfflineQueue: false,
     retryStrategy: (times) => Math.min(times * 200, 3000),
   });
 

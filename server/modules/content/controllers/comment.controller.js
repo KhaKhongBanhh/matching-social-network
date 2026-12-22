@@ -37,6 +37,16 @@ const toggleLike = asyncHandler(async (req, res) => {
   return ApiResponse.success(res, 200, data.is_liked ? 'Đã thích bình luận.' : 'Đã bỏ thích bình luận.', data);
 });
 
+const getLikes = asyncHandler(async (req, res) => {
+  res.setHeader('Cache-Control', 'private, no-store');
+  const { data, meta } = await CommentService.getLikes(
+    req.params.commentId,
+    req.user.userId,
+    parsePagination(req.query),
+  );
+  return ApiResponse.success(res, 200, 'Success', data, meta);
+});
+
 /**
  * Danh sách replies
  * GET /api/v1/comments/:commentId/replies
@@ -55,5 +65,6 @@ module.exports = {
   updateComment,
   deleteComment,
   toggleLike,
+  getLikes,
   getReplies,
 };

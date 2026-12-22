@@ -374,6 +374,7 @@ export function createAuthSession({
     restore, logout, request, openRealtime,
     loginAdmin: credentials => startLogin('/v1/auth/admin/login', credentials),
     login: credentials => startLogin('/v1/auth/login', credentials),
+    loginWithGoogle: credential => startLogin('/v1/auth/google', { credential }),
     updateUser: (changes, options) => currentUserRequest('PUT', changes, options),
     reloadUser: options => currentUserRequest('GET', undefined, options),
     updateProfile: (changes, options) => currentProfileRequest('PUT', changes, options),

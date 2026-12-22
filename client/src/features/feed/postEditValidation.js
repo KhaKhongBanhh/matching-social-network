@@ -1,4 +1,5 @@
 import { addImages, MAX_IMAGES, validatePost } from './postValidation.js'
+import { musicSelection } from '../music/music.js'
 
 export const retainedMedia = draft => draft.existingMedia.filter(media => !draft.removedIds.includes(media.media_id))
 
@@ -23,6 +24,7 @@ export function buildPostEditForm(draft) {
   const form = new FormData()
   form.set('content', draft.content.trim())
   form.set('visibility', draft.visibility)
+  form.set('music', JSON.stringify(musicSelection(draft.music)))
   form.set('remove_media_ids', JSON.stringify([...new Set(draft.removedIds)]))
   draft.files.forEach(file => form.append('media', file, file.name))
   return form

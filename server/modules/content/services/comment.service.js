@@ -2,7 +2,7 @@ const { sequelize, models } = require('../../../utils/modelRegistry');
 const ApiError = require('../../../utils/ApiError');
 const { getPaginationMeta } = require('../../../utils/pagination');
 const NotificationService = require('../../notification/services/notification.service');
-const { USER_BASIC_ATTRIBUTES, getBlockedUserIds } = require('../../friend/helpers/friend.helper');
+const { USER_BASIC_ATTRIBUTES, formatUser, getBlockedUserIds } = require('../../friend/helpers/friend.helper');
 const {
   getAccessiblePost,
   lockVisiblePost,
@@ -10,8 +10,8 @@ const {
   enrichComments,
 } = require('../helpers/content.helper');
 
-const { Op } = require('sequelize');
-const { User, Post, Comment, CommentLike } = models;
+const { Op, Transaction } = require('sequelize');
+const { User, Account, Post, Comment, CommentLike } = models;
 
 const COMMENT_INCLUDES = () => [
   { model: User, as: 'user', attributes: USER_BASIC_ATTRIBUTES },
@@ -20,20 +20,25 @@ const COMMENT_INCLUDES = () => [
 /**
  * Lấy comment (chưa bị xóa) + bài viết chứa nó, kiểm tra quyền xem bài viết
  */
-const getAccessibleComment = async (commentId, viewerId) => {
+const unavailableComment = () => ApiError.notFound('Bình luận không tồn tại hoặc bạn không có quyền xem');
+
+const getAccessibleComment = async (commentId, viewerId, { transaction, blockedIds, requireVisibleParent = false } = {}) => {
   const comment = await Comment.findOne({
     where: { comment_id: commentId, is_deleted: false },
     include: [{ model: Post, as: 'post' }, ...COMMENT_INCLUDES()],
+    transaction,
   });
-  if (!comment || !(await canViewPost(comment.post, viewerId))) {
-    throw ApiError.notFound('Bình luận không tồn tại hoặc bạn không có quyền xem');
+  if (!comment || !(await canViewPost(comment.post, viewerId, { transaction }))) throw unavailableComment();
+  const hiddenAuthors = blockedIds ?? await getBlockedUserIds(viewerId, { transaction });
+  if (hiddenAuthors.includes(comment.user_id)) throw unavailableComment();
+  if (comment.parent_comment_id) {
+    const parent = await Comment.findOne({
+      where: { comment_id: comment.parent_comment_id, post_id: comment.post_id, is_deleted: false },
+      attributes: ['user_id'],
+      transaction,
+    });
+    if (!parent || (requireVisibleParent && hiddenAuthors.includes(parent.user_id))) throw unavailableComment();
   }
-  if ((await getBlockedUserIds(viewerId)).includes(comment.user_id)) {
-    throw ApiError.notFound('Bình luận không tồn tại hoặc bạn không có quyền xem');
-  }
-  if (comment.parent_comment_id && !(await Comment.findOne({ where: {
-    comment_id: comment.parent_comment_id, post_id: comment.post_id, is_deleted: false,
-  } }))) throw ApiError.notFound('Bình luận không tồn tại hoặc bạn không có quyền xem');
   return comment;
 };
 
@@ -79,6 +84,38 @@ class CommentService {
     const comment = await getAccessibleComment(commentId, viewerId);
     const [result] = await enrichComments([comment], viewerId);
     return result;
+  }
+
+  static async getLikes(commentId, viewerId, { page, limit, offset }) {
+    // Access checks, people, and the visible total must describe one read snapshot.
+    return sequelize.transaction({ isolationLevel: Transaction.ISOLATION_LEVELS.REPEATABLE_READ }, async transaction => {
+      const blockedIds = await getBlockedUserIds(viewerId, { transaction });
+      await getAccessibleComment(commentId, viewerId, { transaction, blockedIds, requireVisibleParent: true });
+      const { rows, count } = await CommentLike.findAndCountAll({
+        where: { comment_id: commentId, ...(blockedIds.length ? { user_id: { [Op.notIn]: blockedIds } } : {}) },
+        attributes: ['like_id', 'createdAt'],
+        include: [{
+          model: User, as: 'user', required: true, attributes: USER_BASIC_ATTRIBUTES,
+          include: [{ model: Account, as: 'account', required: true, attributes: [], where: { is_active: true } }],
+        }],
+        order: [['createdAt', 'DESC'], ['like_id', 'DESC']],
+        limit,
+        offset,
+        transaction,
+      });
+      return {
+        data: {
+          reactions_count: { total: count, LIKE: count },
+          reactions: rows.map(row => ({
+            reaction_id: row.like_id,
+            type: 'LIKE',
+            user: formatUser(row.user),
+            created_at: row.createdAt,
+          })),
+        },
+        meta: getPaginationMeta(page, limit, count),
+      };
+    });
   }
 
   /**

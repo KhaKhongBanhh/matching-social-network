@@ -9,6 +9,7 @@ const {
   lockSocialActor, syncPublicPost, capturePublicSave, withdrawPostEvidence, withdrawSaveEvidence,
 } = require('../../ai_data/services/matchingSocialEvidence.service');
 const { socialTopics } = require('../../ai_data/services/matchingSocialTopics');
+const { prepareMusic, musicColumns } = require('./music.service');
 const {
   USER_BASIC_ATTRIBUTES,
   areFriends,
@@ -122,7 +123,7 @@ class PostService {
    * @param {object} data - { content, visibility }
    * @param {object[]} files - req.files từ multer
    */
-  static async createPost(userId, { content, visibility }, files = []) {
+  static async createPost(userId, { content, visibility, music }, files = []) {
     const text = typeof content === 'string' && content.trim() ? content.trim() : null;
 
     if (!text && files.length === 0) {
@@ -133,6 +134,7 @@ class PostService {
     }
 
     // Lưu file trước, nếu transaction lỗi sẽ xóa file
+    const selectedMusic = await prepareMusic(music);
     const savedFiles = await saveFiles(files, 'posts');
     const names = extractHashtags(text);
     const selectedVisibility = visibility || 'PUBLIC';
@@ -146,6 +148,7 @@ class PostService {
           user_id: userId,
           content: text,
           visibility: selectedVisibility,
+          ...musicColumns(selectedMusic),
         }, { transaction });
 
         if (savedFiles.length) {
@@ -188,6 +191,7 @@ class PostService {
     }
 
     const requestedRemoveIds = parseIdList(data.remove_media_ids);
+    const selectedMusic = await prepareMusic(data.music);
     const savedFiles = await saveFiles(files, 'posts');
     let mediaToRemove;
     try {
@@ -212,6 +216,7 @@ class PostService {
         }
         // 1. Cập nhật content, visibility
         const updateData = {};
+        if (selectedMusic !== undefined) Object.assign(updateData, musicColumns(selectedMusic));
         if (contentChanged) updateData.content = newContent;
         if (data.visibility) updateData.visibility = data.visibility;
         // Luôn cập nhật updated_at khi có chỉnh sửa

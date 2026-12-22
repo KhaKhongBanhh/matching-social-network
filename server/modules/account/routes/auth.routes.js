@@ -6,6 +6,8 @@ const validate = require('../../../middlewares/validate.middleware');
 const { createRecoveryLimiter } = require('../../../middlewares/recoveryLimiter');
 const {
   registerValidator,
+  registrationEmail,
+  registrationCodeValidator,
   loginValidator,
   resendVerificationValidator,
   forgotPasswordValidator,
@@ -17,17 +19,23 @@ const {
 // ===== PUBLIC ROUTES =====
 
 // Đăng ký tài khoản
-router.post('/register', registerValidator, validate, authController.register);
+const registrationStep = step => (req, res, next) => req.query.step === step ? next() : next('route');
+router.post('/register', registrationStep('code'), createRecoveryLimiter(10), registrationEmail(), validate, authController.requestRegistrationCode);
+router.post('/register', registrationStep('verify'), createRecoveryLimiter(30), registrationCodeValidator, validate, authController.verifyRegistrationCode);
+router.post('/register', createRecoveryLimiter(20), registerValidator, validate, authController.register);
 
 // Xác thực email
 router.get('/verify-email', authController.verifyEmail);
 
 // Gửi lại email xác thực
-router.post('/resend-verification', resendVerificationValidator, validate, authController.resendVerification);
+router.post('/resend-verification', createRecoveryLimiter(10), resendVerificationValidator, validate, authController.resendVerification);
 
 // Đăng nhập
 router.post('/admin/login', createRecoveryLimiter(20), loginValidator, validate, authController.adminLogin);
 router.post('/login', loginValidator, validate, authController.login);
+
+router.get('/google/config', authController.googleConfig);
+router.post('/google', authController.googleLogin);
 
 // Refresh token (cần cookie, không cần access token)
 router.post('/refresh-token', authController.refreshToken);

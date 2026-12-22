@@ -1,8 +1,9 @@
+const { createHmac, timingSafeEqual } = require('node:crypto');
 const { Op } = require('sequelize');
 const { models } = require('../../../utils/modelRegistry');
 const ApiError = require('../../../utils/ApiError');
 const { getOrCreateDirectLocked } = require('../../conversation/helpers/directConversation.helper');
-const { notifyConversation } = require('../../conversation/helpers/conversationEvents');
+const { notifyConversation, notifyUsers } = require('../../conversation/helpers/conversationEvents');
 const { isBlockedEither, withUserPair } = require('../../friend/helpers/friend.helper');
 const NotificationService = require('../../notification/services/notification.service');
 const { positiveDirections } = require('../../../config/matchingPolicy');
@@ -15,6 +16,16 @@ const { recordMatch } = require('../../ai_data/services/matchingOutcome.service'
 const { DatingMatch, DatingProfile, DatingPreference, SwipeInteraction, Conversation, Message, User } = models;
 
 const unavailable = () => ApiError.notFound('Hồ sơ Hẹn hò không khả dụng.');
+
+function undoKey(userId, targetId, swipeId) {
+  return createHmac('sha256', process.env.JWT_ACCESS_SECRET)
+    .update(JSON.stringify(['dating-undo-skip', userId, targetId, swipeId])).digest('base64url');
+}
+
+function skipped(swipe) {
+  const { swipe_id, swiper_id, swiped_id } = swipe;
+  return { direction: 'LEFT', is_match: false, swipe_id, undo_key: undoKey(swiper_id, swiped_id, swipe_id) };
+}
 
 function findMatch(userId, targetId, transaction) {
   return DatingMatch.findOne({
@@ -55,7 +66,7 @@ async function stillFitsDiscover(viewer, targetId, transaction) {
 }
 
 async function outcome(userId, targetId, direction, transaction, match, conversationId) {
-  if (direction === 'LEFT' || !match?.is_active) return { direction, is_match: false };
+  if (!match?.is_active) return { direction, is_match: false };
   const [target, chats] = await Promise.all([
     User.findByPk(targetId, { attributes: MATCH_USER_ATTRIBUTES, transaction }),
     conversationId ? new Map() : require('./match.service').mapConversations(userId, [targetId], transaction),
@@ -76,7 +87,32 @@ class SwipeService {
     return withDatingPair(userId, targetId, async transaction => {
       const swipe = await SwipeInteraction.findOne({ where: { swiper_id: userId, swiped_id: targetId }, transaction });
       if (!swipe) return { direction: null, is_match: false };
+      if (swipe.direction === 'LEFT') return skipped(swipe);
       return outcome(userId, targetId, swipe.direction, transaction, await findMatch(userId, targetId, transaction));
+    });
+  }
+
+  static async undoSkip(userId, targetId, swipeId, key) {
+    const expected = undoKey(userId, targetId, swipeId);
+    if (typeof key !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(key) ||
+        !timingSafeEqual(Buffer.from(key), Buffer.from(expected))) throw unavailable();
+    return withDatingPair(userId, targetId, async (transaction, viewer) => {
+      const swipe = await SwipeInteraction.findOne({
+        where: { swiper_id: userId, swiped_id: targetId }, transaction,
+      });
+      if (swipe) {
+        const latest = await SwipeInteraction.findOne({
+          where: { swiper_id: userId }, attributes: ['swipe_id'],
+          order: [['createdAt', 'DESC'], ['swipe_id', 'DESC']], transaction,
+        });
+        if (swipe.direction !== 'LEFT' || swipe.swipe_id !== swipeId || latest.swipe_id !== swipeId) {
+          throw ApiError.conflict('Bạn chỉ có thể hoàn tác lượt bỏ qua gần nhất.');
+        }
+        await swipe.destroy({ transaction });
+      }
+      // A retry after a lost response may arrive after the skip was removed.
+      const profile = await require('./match.service').getRestoredCard(userId, targetId, viewer, transaction);
+      return { swipe_id: swipeId, profile };
     });
   }
 
@@ -87,6 +123,7 @@ class SwipeService {
       const previousMatch = await findMatch(userId, targetId, transaction);
       if (existing) {
         if (existing.direction !== direction) throw ApiError.conflict('Bạn đã chọn thao tác khác cho hồ sơ này.');
+        if (direction === 'LEFT') return { data: skipped(existing) };
         return { data: await outcome(userId, targetId, direction, transaction, previousMatch) };
       }
       if (previousMatch) throw unavailable();
@@ -116,7 +153,7 @@ class SwipeService {
       }
       const committed = await SwipeInteraction.create(swipe, { transaction });
       await captureSwipe(userId, targetId, committed, attribution, transaction);
-      if (direction === 'LEFT') return { data: { direction, is_match: false } };
+      if (direction === 'LEFT') return { data: skipped(committed) };
 
       if (!incomingLike) return { data: { direction, is_match: false } };
 
@@ -138,6 +175,7 @@ class SwipeService {
     if (result.createdMatch) {
       const match = result.data.match;
       await notifyConversation(match.conversation_id);
+      notifyUsers([userId, targetId], null, 'dating');
       const me = await User.findByPk(userId, { attributes: MATCH_USER_ATTRIBUTES });
       const data = { match_id: match.match_id, conversation_id: match.conversation_id };
       for (const [recipientId, senderId, name] of [[targetId, userId, me?.full_name], [userId, targetId, match.matched_user.full_name]]) {

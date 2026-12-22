@@ -4,6 +4,7 @@ import Button from '../../components/ui/Button.jsx'
 import Icon from '../../components/ui/Icon.jsx'
 import { addImages, characterCount, IMAGE_TYPES, MAX_IMAGES, MAX_POST_LENGTH, validatePost, VISIBILITIES } from './postValidation.js'
 import ImagePreview from './ImagePreview.jsx'
+import MusicEditor from '../music/MusicEditor.jsx'
 
 export default function PostComposer({ draft, store, user, textarea }) {
   const values = useSyncExternalStore(draft.subscribe, draft.getSnapshot)
@@ -16,7 +17,7 @@ export default function PostComposer({ draft, store, user, textarea }) {
   const { sending, needsCheck, checked, publicationError } = values
   const blocked = sending || needsCheck
   const error = inputError || (publicationError && (publicationError.message || 'Chưa đăng được bài viết. Vui lòng thử lại.'))
-  const expanded = editing || blocked || Boolean(error || values.content || values.files.length || values.visibility !== 'PUBLIC')
+  const expanded = editing || blocked || Boolean(error || values.music || values.content || values.files.length || values.visibility !== 'PUBLIC')
   const imageLabel = values.files.length ? `Thêm ảnh (${values.files.length}/${MAX_IMAGES})` : 'Thêm ảnh'
 
   function selectImages(event) {
@@ -68,6 +69,7 @@ export default function PostComposer({ draft, store, user, textarea }) {
           <Icon name="image" size={20} /><span>{imageLabel}</span>
         </Button>
       </div>
+      <MusicEditor value={values.music} onChange={music => draft.set({ music })} disabled={blocked} />
       {expanded && <div className="composer-details">
         <div className="composer-hints">
           <span>Tối đa 10 ảnh · 10 MB/ảnh</span>

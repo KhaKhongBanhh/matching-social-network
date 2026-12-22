@@ -1,3 +1,3 @@
 .direct-message-action { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; max-width: 100%; min-width: 0; }
 .direct-message-action--error { flex-basis: 100%; }
-.direct-message-error { margin: 0; max-width: 36em; color: #99543b; font-size: 12px; line-height: 1.7; overflow-wrap: anywhere; }
+.direct-message-error { margin: 0; max-width: 36em; color: var(--error); font-size: 12px; line-height: 1.7; overflow-wrap: anywhere; }

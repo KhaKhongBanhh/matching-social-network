@@ -1,3 +1,5 @@
+import { Link, useLocation } from 'react-router-dom'
+import { postPath } from '../../services/postPath.js'
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import Avatar from '../../components/ui/Avatar.jsx'
 import Button from '../../components/ui/Button.jsx'
@@ -49,7 +51,7 @@ function CommentForm({ draft, store, state, user, input }) {
   </form>
 }
 
-export default function CommentsSection({ defaultOpen = false, postId, count, user, feedStore, children, actionError, trailingAction }) {
+export default function CommentsSection({ detailContent, defaultOpen = false, postId, count, user, feedStore, children, actionError, trailingAction }) {
   const [store] = useState(() => createCommentStore(commentService, postId, {
     onCount: feedStore.setCommentCount, onUnavailable: feedStore.removeUnavailablePost,
   }))
@@ -59,21 +61,44 @@ export default function CommentsSection({ defaultOpen = false, postId, count, us
   const input = useRef(null)
   const id = useId()
   useEffect(() => { store.activate(); if (defaultOpen && !store.getSnapshot().open) store.toggle(); return () => store.dispose() }, [store, defaultOpen])
+  const location = useLocation()
+  const destination = defaultOpen ? null : postPath(postId)
+  const from = location.pathname + location.search
+  const focusedEntry = useRef(null)
+  useEffect(() => {
+    if (!defaultOpen || !location.state?.focusComment || !state.open || focusedEntry.current === location.key) return
+    if (!['ready', 'error'].includes(state.roots.status) || !input.current) return
+    focusedEntry.current = location.key
+    input.current.focus({ preventScroll: true })
+    input.current.scrollIntoView({ block: 'center', behavior: 'instant' })
+  }, [defaultOpen, location, state.open, state.roots.status])
   function reply(comment) {
     draft.set({ replyTo: { parentId: comment.parent_comment_id || comment.comment_id, name: comment.author?.full_name || 'Người dùng' } })
     input.current?.focus()
   }
   const itemProps = { onReply: reply, user, store, state, draft }
-  return <>
-    <div className="post-actions">
+  const actions = <>
+    {destination && <div className="post-comment-links">
+      <button type="button" disabled={busy} aria-expanded={state.open} aria-controls={id} onClick={store.toggle}>
+        <Icon name="chevron" size={16} />{state.open ? 'Thu gọn' : 'Xem nhanh'}
+        <span className="sr-only"> bình luận tại đây</span>
+      </button>
+      <Link to={destination} state={{ from }}>{count.toLocaleString('vi-VN')} bình luận</Link>
+    </div>}
+    <div className="post-actions post-actions-icons">
       {children}
-      <button type="button" className="comments-toggle" aria-expanded={state.open} aria-controls={id} title={state.open ? 'Thu gọn bình luận' : 'Xem bình luận'} disabled={busy} onClick={store.toggle}><Icon name="message" size={18} />Bình luận<span>{count}</span></button>
+      {destination ? <Link className="comments-toggle" aria-label="Bình luận" title="Bình luận" to={destination} state={{ from, focusComment: true }}>
+        <Icon name="message" size={21} />
+      </Link> : <button type="button" className="comments-toggle" aria-label={state.open ? `Thu gọn bình luận (${count})` : `Xem bình luận (${count})`} aria-expanded={state.open} aria-controls={id} title={state.open ? 'Thu gọn bình luận' : 'Xem bình luận'} disabled={busy} onClick={store.toggle}><Icon name="message" size={21} /></button>}
       {trailingAction}
     </div>
     {actionError}
+  </>
+  return <>
+    {detailContent ? <div className="post-card">{detailContent}{actions}</div> : actions}
     <div className="comments-section">
     <section id={id} hidden={!state.open} className="comments-panel" aria-label="Bình luận bài viết">
-      <div className="comments-heading"><h3>Cùng trò chuyện</h3><button type="button" disabled={busy || state.roots.status === 'loading'} onClick={store.refresh}>Làm mới bình luận</button></div>
+      <div className="comments-heading"><h3>{detailContent ? <>Bình luận <b>{count}</b></> : 'Cùng trò chuyện'}</h3><button type="button" disabled={busy || state.roots.status === 'loading'} onClick={store.refresh} aria-label="Làm mới bình luận" title="Làm mới bình luận">{detailContent ? <><Icon name="refresh" size={17} />Làm mới</> : 'Làm mới bình luận'}</button></div>
       <p className="comments-order">Bình luận mới nhất trước · Trả lời theo thứ tự hội thoại</p>
       {state.notice && <p className="comments-notice" role="status">{state.notice}</p>}
       {displayedComments(state.roots).map(comment => {

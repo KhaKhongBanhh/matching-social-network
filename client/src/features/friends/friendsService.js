@@ -1,6 +1,6 @@
 import { ApiError } from '../../services/apiClient.js'
 
-export const FRIEND_TABS = { friends: 'Bạn bè', received: 'Lời mời đã nhận', sent: 'Lời mời đã gửi', search: 'Tìm người', blocked: 'Đã chặn' }
+export const FRIEND_TABS = { friends: 'Bạn bè', suggestions: 'Gợi ý', received: 'Lời mời đã nhận', sent: 'Lời mời đã gửi', search: 'Tìm người', blocked: 'Đã chặn' }
 export const ACTION_STATUS = {
   send: ['NONE'], accept: ['REQUEST_RECEIVED'], reject: ['REQUEST_RECEIVED'], cancel: ['REQUEST_SENT'], unfriend: ['FRIENDS'],
   block: ['NONE', 'FRIENDS', 'REQUEST_SENT', 'REQUEST_RECEIVED'], unblock: ['BLOCKED'],
@@ -44,15 +44,18 @@ export function createFriendsService(api, viewerId) {
       validateFriendFilters(tab, query, sort)
       validateFriendPage(page, limit)
       if (tab === 'search' && !query.trim()) throw new ApiError('Nhập tên hoặc tên tài khoản để tìm người.', { status: 400 })
-      const path = tab === 'search' ? 'search/users' : tab === 'friends' ? 'friends' : tab === 'blocked' ? 'friends/blocked' : `friends/requests/${tab}`
+      const path = tab === 'search' ? 'search/users' : tab === 'friends' ? 'friends' : tab === 'suggestions' ? 'friends/suggestions' : tab === 'blocked' ? 'friends/blocked' : `friends/requests/${tab}`
       const payload = await request(path, { signal, query: { page, limit,
         ...(tab === 'search' ? { q: query.trim() } : tab === 'friends' ? { search: query.trim(), sort } : {}) } })
       const { rows, meta } = readFriendPage(payload, page, limit)
       const items = rows.map(row => {
-        const user = tab === 'friends' ? row.friend : tab === 'received' ? row.sender : tab === 'sent' ? row.receiver : tab === 'blocked' ? row.blocked_user : row
+        const user = tab === 'friends' ? row.friend : tab === 'suggestions' ? row.user : tab === 'received' ? row.sender : tab === 'sent' ? row.receiver : tab === 'blocked' ? row.blocked_user : row
         if (!userValid(user) || user.user_id === viewerId) throw invalid()
         let relationship
-        if (tab === 'friends') {
+        if (tab === 'suggestions') {
+          if (!Number.isSafeInteger(row.mutual_friend_count) || row.mutual_friend_count < 0) throw invalid()
+          return { user, relationship: { status: 'NONE' }, mutualFriendCount: row.mutual_friend_count }
+        } else if (tab === 'friends') {
           if (!validId(row.friendship_id)) throw invalid()
           relationship = { status: 'FRIENDS', friendship_id: row.friendship_id }
         } else if (tab === 'received' || tab === 'sent') {
@@ -69,6 +72,11 @@ export function createFriendsService(api, viewerId) {
         return { user, relationship, message: typeof row.message === 'string' ? row.message : null }
       })
       return { items, meta }
+    },
+    async dismissSuggestion(targetId, { signal } = {}) {
+      if (!validId(targetId) || targetId === viewerId) throw new ApiError('Gợi ý không hợp lệ.', { status: 400 })
+      const payload = await request(`friends/suggestions/${encodeURIComponent(targetId)}/dismiss`, { method: 'PUT', signal })
+      if (payload?.data?.target_id !== targetId) throw invalid()
     },
     async listProfileFriends(userId, { query = '', page = 1, limit = 12, signal } = {}) {
       validateFriendFilters('friends', query, 'name')

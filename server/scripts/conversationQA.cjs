@@ -1,0 +1,56 @@
+const assert = require('node:assert/strict');
+const { randomUUID } = require('node:crypto');
+
+module.exports = async (m, accountId, create) => {
+  require.cache[require.resolve('../config/redis')] = { exports: { cache: { del: async () => {} } } };
+  const sender = (await m.User.findOne({ where: { account_id: accountId } })).user_id;
+  const peer = (await m.User.create({ account_id: (await create('peerqa', 'USER')).account_id, full_name: 'Peer' })).user_id;
+  const [a,b] = [sender,peer].sort();
+  await m.Friendship.create({ user_id_1: a, user_id_2: b });
+  const story = await m.Story.create({ user_id: peer, media_url: 'qa.jpg', media_type: 'IMAGE', expires_at: new Date(Date.now()+60000) });
+  const ai = require('../modules/ai_data/services/aiGraphRag.service');
+  const moderation = require('../modules/conversation/services/aiModeration.service');
+  const stories = require('../modules/content/services/story.service');
+  const messages = require('../modules/conversation/services/textMessage.service');
+  const edits = require('../modules/conversation/services/messageEdit.service');
+  const { getUnreadCount, getLastMessage } = require('../modules/conversation/helpers/conversation.helper');
+  const interactions = [];
+  ai.recordChatInteraction = async interaction => interactions.push(interaction);
+  moderation.logCensorship = async () => {};
+  moderation.moderateContent = async () => {
+    // Expire the story after initial access but before the message insert.
+    await story.update({ expires_at: new Date(Date.now()-1000) });
+    return { moderation_status: 'SAFE' };
+  };
+  const payload = { content: 'demo', client_message_id: randomUUID() };
+  await assert.rejects(stories.reply(story.story_id, sender, payload), { statusCode: 404 });
+  assert.equal(await m.Message.count(), 0);
+  assert.equal(interactions.length, 0);
+  await story.update({ expires_at: new Date(Date.now()+60000) });
+  moderation.moderateContent = async () => ({ moderation_status: 'BLOCKED' });
+  const { data } = await stories.reply(story.story_id, sender, payload);
+  const id = data.conversation_id;
+  assert.equal((await stories.reply(story.story_id, sender, payload)).created, false);
+  await assert.rejects(messages.send(id, sender, { ...payload, content: data.content }, { sourceId: 'other' }), { statusCode: 409 });
+  assert.equal(interactions.length, 1);
+  assert.equal(interactions[0].recipientId, peer);
+  const hidden = 'Tin nhắn đã được ẩn';
+  const getBody = async () => (await m.Notification.findOne({ where: { recipient_id: peer, type: 'MESSAGE' } })).body;
+  assert.equal(await getBody(), hidden);
+  assert.equal((await getLastMessage(id)).content, hidden);
+  moderation.moderateContent = async () => ({ moderation_status: 'SAFE' });
+  await edits.edit(id, sender, data.message_id, { content: 'safe', expected_version: 0 });
+  assert.equal(await getBody(), 'safe');
+  moderation.moderateContent = async () => ({ moderation_status: 'BLOCKED' });
+  await edits.edit(id, sender, data.message_id, { content: 'edited', expected_version: 1 });
+  assert.equal(await getBody(), hidden);
+  assert.equal(await getUnreadCount(sender), 0);
+  assert.equal(await getUnreadCount(peer), 1);
+  assert.equal(await getUnreadCount(peer, id), 1);
+  await m.MessageReadReceipt.create({ user_id: peer, message_id: data.message_id });
+  assert.equal(await getUnreadCount(peer), 0);
+  await m.Message.create({ conversation_id: id, sender_id: sender, content: 'old' });
+  await m.ConversationMember.update({ cleared_at: new Date(Date.now()+1000) }, { where: { conversation_id: id, user_id: peer } });
+  assert.equal(await getUnreadCount(peer, id), 0);
+  console.log('Story expiry, replay, GraphRAG hook, blocked previews and unread counts OK');
+};

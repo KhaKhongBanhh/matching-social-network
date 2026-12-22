@@ -27,7 +27,12 @@ const search = asyncHandler(async (req, res) => {
  * GET /api/v1/search/users?q=john&page=1&limit=20
  */
 const searchUsers = asyncHandler(async (req, res) => {
-  const { q } = req.query;
+  const { q, suggest } = req.query;
+  if (suggest === '1') {
+    res.setHeader('Cache-Control', 'private, no-store');
+    const items = await SearchService.suggestUsers(q, req.user.userId);
+    return ApiResponse.success(res, 200, 'Success', items);
+  }
   const pagination = parsePagination(req.query);
 
   const { items, meta } = await SearchService.searchUsers(q, req.user.userId, pagination);

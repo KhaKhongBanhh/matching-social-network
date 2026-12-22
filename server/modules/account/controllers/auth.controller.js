@@ -1,15 +1,23 @@
 const AuthService = require('../services/auth.service');
+const RegistrationService = require('../services/registration.service');
+const GoogleAuthService = require('../services/googleAuth.service');
+const ApiError = require('../../../utils/ApiError');
 const ApiResponse = require('../../../utils/ApiResponse');
 const asyncHandler = require('../../../utils/asyncHandler');
 
-/**
- * Đăng ký tài khoản
- * POST /api/v1/auth/register
- */
+const requestRegistrationCode = asyncHandler(async (req, res) => {
+  const data = await RegistrationService.requestCode(req.body.email);
+  return ApiResponse.success(res, 200, 'Hãy kiểm tra hộp thư của bạn.', data);
+});
+
+const verifyRegistrationCode = asyncHandler(async (req, res) => {
+  const data = await RegistrationService.verifyCode(req.body.email, req.body.code);
+  return ApiResponse.success(res, 200, 'Email đã được xác thực.', data);
+});
+
 const register = asyncHandler(async (req, res) => {
-  const { username, email, password, full_name } = req.body;
-  const data = await AuthService.register({ username, email, password, full_name });
-  return ApiResponse.success(res, 201, 'Đăng ký thành công. Vui lòng kiểm tra email để xác thực tài khoản.', data);
+  const data = await RegistrationService.finish(req.body);
+  return ApiResponse.success(res, 201, 'Đăng ký thành công.', data);
 });
 
 /**
@@ -43,6 +51,25 @@ const loginFor = role => asyncHandler(async (req, res) => {
   const { email, password } = req.body;
   const data = await AuthService.login({ email, password }, req, res, role);
   return ApiResponse.success(res, 200, 'Đăng nhập thành công.', data);
+});
+
+const googleConfig = asyncHandler(async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  const data = await GoogleAuthService.configure(req, res);
+  return ApiResponse.success(res, 200, 'Cấu hình đăng nhập Google.', data);
+});
+
+const googleLogin = asyncHandler(async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  try {
+    const account = await GoogleAuthService.signIn(req);
+    const data = await AuthService.openLoginSession(account, req, res);
+    return ApiResponse.success(res, 200, 'Đăng nhập thành công.', data);
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    console.error('Google sign-in failed to create an app session.');
+    throw ApiError.internal('Không thể đăng nhập bằng Google. Vui lòng thử lại sau.');
+  }
 });
 
 /**
@@ -115,11 +142,15 @@ const changePassword = asyncHandler(async (req, res) => {
 });
 
 module.exports = {
+  requestRegistrationCode,
+  verifyRegistrationCode,
   register,
   verifyEmail,
   resendVerification,
   login: loginFor('USER'),
   adminLogin: loginFor('ADMIN'),
+  googleConfig,
+  googleLogin,
   refreshToken,
   forgotPassword,
   verifyOTP,

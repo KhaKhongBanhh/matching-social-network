@@ -1,3 +1,4 @@
+import { musicSelection, validateMusic } from '../music/music.js'
 export const MAX_POST_LENGTH = 10000
 export const MAX_IMAGES = 10
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024
@@ -5,7 +6,9 @@ export const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'
 export const VISIBILITIES = { PUBLIC: 'Công khai', FRIENDS: 'Bạn bè', PRIVATE: 'Chỉ mình tôi' }
 export const characterCount = value => Array.from(value).length
 
-export function validatePost({ content, files, visibility, retainedMediaCount = 0 }) {
+export function validatePost({ content, files, visibility, music, retainedMediaCount = 0 }) {
+  const musicError = validateMusic(music)
+  if (musicError) return musicError
   if (!Object.hasOwn(VISIBILITIES, visibility)) return 'Quyền xem bài viết không hợp lệ.'
   if (characterCount(content) > MAX_POST_LENGTH) return 'Nội dung tối đa 10.000 ký tự.'
   if (!content.trim() && files.length + retainedMediaCount === 0) return 'Hãy viết điều gì đó hoặc chọn ít nhất một ảnh.'
@@ -35,6 +38,7 @@ export function buildPostForm(draft) {
   const form = new FormData()
   form.set('content', draft.content.trim())
   form.set('visibility', draft.visibility)
+  if (draft.music) form.set('music', JSON.stringify(musicSelection(draft.music)))
   draft.files.forEach(file => form.append('media', file, file.name))
   return form
 }

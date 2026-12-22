@@ -23,6 +23,9 @@ module.exports = (sequelize) => {
       type: DataTypes.BOOLEAN,
       defaultValue: false,
     },
+    music_track_id: { type: DataTypes.STRING(50), allowNull: true },
+    music_start: { type: DataTypes.INTEGER, allowNull: true },
+    music_duration: { type: DataTypes.INTEGER, allowNull: true },
   }, {
     tableName: 'posts',
     ...require('../helpers/removalScope').visibilityOptions(),
@@ -32,6 +35,7 @@ module.exports = (sequelize) => {
   });
 
   Post.associate = (models) => {
+    Post.belongsTo(models.MusicTrack, { foreignKey: 'music_track_id', as: 'musicTrack' });
     Post.belongsTo(models.User, { foreignKey: 'user_id', as: 'author' });
     Post.hasMany(models.PostMedia, { foreignKey: 'post_id', as: 'media' });
     Post.hasMany(models.PostReaction, { foreignKey: 'post_id', as: 'reactions' });

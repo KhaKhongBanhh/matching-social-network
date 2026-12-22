@@ -227,18 +227,28 @@ function DatingBrowse({ view, onMatch, onProfile, preferences, catalog, session,
   const [pending, setPending] = useState(null)
   const [busy, setBusy] = useState(false)
   const [feedback, setFeedback] = useState(null)
+  const [undoable, setUndoable] = useState(null)
+  const [undoing, setUndoing] = useState(false)
+  const [restored, setRestored] = useState(null)
   const [swipeQuota, setSwipeQuota] = useState(null)
   const [unmatch, setUnmatch] = useState(null)
   const [selectedId, setSelectedId] = useState(null)
   const lock = useRef(false)
   const mounted = useRef(false)
   const enterAfterSwipe = useRef(false)
+  const undoButton = useRef(null)
+  const browseHeading = useRef(null)
   const attachDiscoveryCard = useCallback(node => {
     if (!node || !enterAfterSwipe.current) return
     enterAfterSwipe.current = false
     node.classList.add('dating-card--entering')
   }, [])
   useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
+  useEffect(() => {
+    if (document.activeElement !== document.body) return
+    if (undoable) undoButton.current?.focus()
+    else if (restored) browseHeading.current?.focus({ preventScroll: true })
+  }, [undoable, restored])
   const discovery = view === 'discover'
   const load = useCallback(async (number, signal) => {
     if (view === 'matches') return dating.matches(number, signal)
@@ -258,6 +268,7 @@ function DatingBrowse({ view, onMatch, onProfile, preferences, catalog, session,
   }
   const realtime = useContext(MessageRealtimeContext)
   useEffect(() => realtime?.listen(event => {
+    if (event.kind === 'access' || event.kind === 'dating') setRestored(null)
     if (event.kind === 'dating' || event.kind === 'resume' || (discovery && event.kind === 'access')) reload(discovery)
   }), [realtime, reload, discovery])
   useEffect(() => {
@@ -273,7 +284,8 @@ function DatingBrowse({ view, onMatch, onProfile, preferences, catalog, session,
     const timer = window.setTimeout(() => { if (!document.hidden) reload(true) }, reasonRefreshMs)
     return () => window.clearTimeout(timer)
   }, [discovery, result, revalidating, reload])
-  const visible = (result?.value?.items ?? []).filter(item => !dismissed.has(item.user?.user_id))
+  const candidates = (result?.value?.items ?? []).filter(item => !dismissed.has(item.user?.user_id))
+  const visible = restored ? [restored, ...candidates.filter(item => item.user.user_id !== restored.user.user_id)] : candidates
   const visibleCount = visible.length
   useEffect(() => {
     if (result && visibleCount === 0) enterAfterSwipe.current = false
@@ -299,6 +311,9 @@ function DatingBrowse({ view, onMatch, onProfile, preferences, catalog, session,
     if (result?.superLikeQuota) setSwipeQuota(result.superLikeQuota)
     if (discovery && result?.direction === attempt.direction) enterAfterSwipe.current = true
     setDismissed(old => new Set([...old, attempt.id]))
+    setRestored(null)
+    setUndoable(discovery && attempt.direction === 'LEFT' && result?.direction === 'LEFT' && result.swipe_id && result.undo_key
+      ? { id: attempt.id, swipeId: result.swipe_id, key: result.undo_key } : null)
     setPending(null)
     if (result?.is_match) onMatch(result.match)
     if (!result) setFeedback({ text: 'Hồ sơ này hiện không khả dụng.' })
@@ -359,17 +374,57 @@ function DatingBrowse({ view, onMatch, onProfile, preferences, catalog, session,
     }
   }
 
+  const undoSkip = async () => {
+    if (!undoable || pending || lock.current) return
+    lock.current = true
+    setBusy(true)
+    setUndoing(true)
+    setFeedback(null)
+    try {
+      const profile = await dating.undoSkip(undoable)
+      if (!mounted.current) return
+      setUndoable(null)
+      setRestored(profile)
+      if (profile) {
+        setDismissed(old => {
+          const next = new Set(old)
+          next.delete(undoable.id)
+          return next
+        })
+      }
+      setFeedback({ text: profile ? 'Đã hoàn tác lượt bỏ qua.' : 'Đã hoàn tác. Hồ sơ không còn trong gợi ý hiện tại.' })
+      reload(true)
+    } catch (error) {
+      if (!mounted.current) return
+      const unavailable = [403, 404, 409].includes(error.status)
+      if (unavailable) setUndoable(null)
+      setFeedback({ text: unavailable ? error.message : 'Chưa xác nhận được hoàn tác. Bạn có thể thử lại.', error: true })
+    } finally {
+      lock.current = false
+      if (mounted.current) {
+        setBusy(false)
+        setUndoing(false)
+      }
+    }
+  }
+
   const recovery = <>
+    {undoable && <div className="dating-undo">
+      <p role="status">{undoing ? 'Đang hoàn tác…' : 'Đã bỏ qua hồ sơ.'}</p>
+      <Button variant="secondary" ref={undoButton} disabled={busy || Boolean(pending)} onClick={undoSkip}>
+        <Icon name="back" size={16} />Hoàn tác
+      </Button>
+    </div>}
     {feedback && <p className={feedback.error ? 'dating-error' : 'dating-notice'} role={feedback.error ? 'alert' : 'status'}>{feedback.text}</p>}
     {pending && <div className="dating-inline-actions dating-recovery">
       <Button variant="secondary" disabled={busy} onClick={() => submit(pending, true)}>Kiểm tra lựa chọn</Button>
       {pending.canRetry && <Button disabled={busy} onClick={() => submit(pending)}>Thử lại lựa chọn</Button>}
     </div>}
-    {busy && (!discovery || !visibleCount) && <p role="status">Đang xác nhận lựa chọn…</p>}
+    {busy && !undoing && (!discovery || !visibleCount) && <p role="status">Đang xác nhận lựa chọn…</p>}
   </>
   return <section className="dating-content" aria-label={tabs.find(([id]) => id === view)[1]}>
     <header className="dating-workspace-heading dating-browse-heading">
-      <div><h2>{headings[view]}</h2>
+      <div><h2 ref={browseHeading} tabIndex={-1}>{headings[view]}</h2>
       <div className="dating-list-context">{discovery ? <>
         <Icon name="people" size={16} /><span>{preferences.min_age}–{preferences.max_age} tuổi</span>
         {distanceRadius && <span className="dating-radius-summary">Trong {distanceRadius} km</span>}
@@ -379,15 +434,14 @@ function DatingBrowse({ view, onMatch, onProfile, preferences, catalog, session,
           : matchingAiStatus === 'pending' ? 'Đang cập nhật gợi ý từ bio' : 'Đang dùng xếp hạng mặc định'}
       </p>}</div>
       <div className="dating-list-tools">
-        {discovery && <button type="button" className="dating-filter-button" aria-label="Bộ lọc" onClick={onProfile}><Icon name="settings" size={18} /><span>Bộ lọc</span></button>}
         <button className="dating-icon-button" type="button" aria-label="Làm mới" title="Làm mới"
-          onClick={nextBatch} disabled={!result || busy || Boolean(pending)}><Icon name="refresh" size={18} /></button>
+          onClick={() => { setRestored(null); nextBatch() }} disabled={!result || busy || Boolean(pending)}><Icon name="refresh" size={18} /></button>
       </div>
     </header>
     {!selected && recovery}
-    {!result && <div className="dating-loading" role="status"><span className="dating-loading-heart"><Icon name="heart" /></span>Đang tìm những kết nối dành cho bạn…</div>}
+    {!result && !restored && <div className="dating-loading" role="status"><span className="dating-loading-heart"><Icon name="heart" /></span>Đang tìm những kết nối dành cho bạn…</div>}
     {result?.error && <p className="dating-error" role="alert">{result.error.message}</p>}
-    {result?.value && (visible.length === 0 ? <EmptyState title={
+    {(result?.value || restored) && (visible.length === 0 ? <EmptyState title={
       discovery ? 'Bạn đã xem hết gợi ý hiện tại' : matches ? 'Chưa có tương hợp ở đây' : 'Chưa có lượt thích mới ở đây'
     }>{discovery && <>
       {distanceRadius && <p className="dating-muted">Bạn có thể tăng bán kính {distanceRadius} km hoặc tắt bộ lọc khoảng cách.</p>}
@@ -396,7 +450,7 @@ function DatingBrowse({ view, onMatch, onProfile, preferences, catalog, session,
       matches ? <ul className="dating-match-list">{visible.map(match => <MatchCard match={match} key={match.match_id} onUnmatch={setUnmatch} />)}</ul> :
         discovery ? <div className="dating-discover-grid">
           <DatingProfileCard key={visible[0].dating_profile_id} profile={visible[0]} catalog={catalog} cardRef={attachDiscoveryCard}
-            disabled={busy || Boolean(pending)} confirming={busy} superLikeAvailable={quota?.remaining > 0} showMatchReasons={!revalidating}
+            disabled={busy || Boolean(pending)} confirming={busy && !undoing} superLikeAvailable={quota?.remaining > 0} showMatchReasons={!revalidating}
             observations={observations} presentation={discoveryPresentation}
             onSwipe={direction => submit({ id: visible[0].user.user_id, direction, presentation: discoveryPresentation })} />
           {quota && <p className="dating-quota" role="status"><Icon name="spark" size={16} />
@@ -458,14 +512,14 @@ function DatingWorkspace({ user }) {
   const browsing = profile && !profile.is_suspended && (profile.is_active || display === 'matches') && tabs.some(([id]) => id === display)
   const toProfile = () => setParams({ tab: 'profile' })
   const toFilters = () => setParams({ tab: 'filters' })
-  return <div className="dating-page">
+  return <div className="dating-page" data-view={display}>
     <aside className="dating-sidebar">
       <header className="dating-header">
         <span className="dating-header-icon"><Icon name="heart" size={25} /></span>
         <h1>Hẹn hò</h1>
         {profile && <div className="dating-mobile-tools">
           <Link to="/dating?tab=profile" className="dating-icon-button" aria-label="Hồ sơ của bạn" aria-current={display === 'profile' ? 'page' : undefined}><Icon name="person" size={20} /></Link>
-          {!(browsing && display === 'discover') && <Link to="/dating?tab=filters" className="dating-icon-button" aria-label="Bộ lọc" aria-current={display === 'filters' ? 'page' : undefined}><Icon name="settings" size={20} /></Link>}
+          <Link to="/dating?tab=filters" className="dating-icon-button" aria-label="Bộ lọc gợi ý" aria-current={display === 'filters' ? 'page' : undefined}><Icon name="settings" size={20} /></Link>
         </div>}
       </header>
       {profile && <>

@@ -10,7 +10,7 @@
 .profile-menu-items .case-trigger { justify-content:flex-start }
 .case-pager { display:flex;align-items:center;gap:7px;border-top:1px solid var(--line);padding:10px 16px;font-size:13px;color:var(--muted) }
 .case-pager span:first-child { margin-right:auto }
-.case-dialog { color:var(--ink);background:var(--surface);border:0;border-radius:16px;padding:0;width:min(460px,94vw);max-width:none;max-height:94dvh;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere;scrollbar-color:var(--control-line) transparent;scrollbar-width:thin }
+.case-dialog { color:var(--ink);background:var(--surface);border:0;border-radius:var(--radius);padding:0;width:min(460px,94vw);max-width:none;max-height:94dvh;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere;scrollbar-color:var(--control-line) transparent;scrollbar-width:thin }
 body:has(.case-dialog[open]) { overflow:hidden }
 .case-dialog::backdrop { background:var(--scrim) }
 .case-dialog.case-side { width:min(540px,100%);margin:0 0 0 auto;height:100dvh;max-height:none;border-radius:0;animation:case-in .2s ease-out }
@@ -23,7 +23,7 @@ body:has(.case-dialog[open]) { overflow:hidden }
 .case-form,.case-form label,.gan-admin-tools label { display:grid;gap:8px;min-width:0;font-size:14px;font-weight:600 }
 .case-form { gap:16px;font-weight:400 }
 .case-form small,.case-body small,.gan-admin-main small { color:var(--muted);font-size:13px;line-height:1.5;font-weight:400 }
-.case-form :is(input,select,textarea),.gan-admin-main :is(input:not([type=range]),select) { padding:9px 11px;color:var(--ink);background:var(--surface);border:1px solid var(--control-line);border-radius:8px;min-height:40px;font-size:14px;max-width:100%;min-width:0;font-weight:400;caret-color:var(--accent) }
+.case-form :is(input,select,textarea),.gan-admin-main :is(input:not([type=range]),select) { padding:9px 11px;color:var(--ink);background:var(--surface);border:1px solid var(--control-line);border-radius:var(--radius-control);min-height:40px;font-size:14px;max-width:100%;min-width:0;font-weight:400;caret-color:var(--accent) }
 .case-form :is(input,select,textarea) { width:100%;resize:vertical }
 .case-fields { margin:0;font-size:14px }
 .case-fields div { display:grid;grid-template-columns:33% minmax(0,1fr);gap:14px;padding:12px 0;border-top:1px solid var(--line) }
@@ -32,9 +32,9 @@ body:has(.case-dialog[open]) { overflow:hidden }
 .case-page { max-width:840px;margin:auto;display:grid;gap:20px;min-width:0 }
 .case-page h1,.case-locked h1 { font-size:26px }
 .case-tabs { display:flex;gap:6px;flex-wrap:wrap }
-.case-entry { display:grid;gap:10px;padding:20px;background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow-wrap:anywhere }
+.case-entry { display:grid;gap:10px;padding:20px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);overflow-wrap:anywhere }
 .case-entry h2 { font-size:18px }
 .case-entry time,.case-muted { color:var(--muted);font-size:14px }
-.case-locked { width:min(460px,100%);margin:32px auto;padding:24px;background:var(--surface);border:1px solid var(--line);border-radius:14px;display:grid;gap:20px;overflow-wrap:anywhere }
+.case-locked { width:min(460px,100%);margin:32px auto;padding:24px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);display:grid;gap:20px;overflow-wrap:anywhere }
 .case-reason { white-space:pre-wrap }
 @media(max-width:650px){.case-body{padding:18px}.case-form :is(input,textarea,select),.gan-admin-main :is(input:not([type=range]),select){font-size:16px}.case-locked{padding:17px}.case-page h1{font-size:23px}}

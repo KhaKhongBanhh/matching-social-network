@@ -1,0 +1,54 @@
+.thread-chat[inert] { visibility: hidden; }
+.thread-header-actions .message-icon-button[aria-expanded="true"] { background: var(--selection); color: var(--accent); }
+.thread-header-actions .message-icon-button:disabled { opacity: .45; cursor: default; }
+.conversation-search {
+  position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column;
+  min-height: 0; min-width: 0; background: var(--paper);
+}
+.conversation-search-heading, .conversation-search-form, .conversation-search-context-actions {
+  display: flex; align-items: center; gap: 10px; padding: 12px 24px;
+}
+.conversation-search-heading, .conversation-search-context-actions { justify-content: space-between; border-bottom: 1px solid var(--line); background: var(--surface); }
+.conversation-search-heading h3 { font-size: 1rem; }
+.conversation-search-heading .message-icon-button { width: 36px; height: 36px; }
+.conversation-search-results { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.conversation-search-results[hidden] { display: none; }
+.conversation-search-field {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; padding: 0 12px;
+  border: 1px solid var(--control-line); border-radius: 8px; background: var(--surface); color: var(--muted);
+}
+.conversation-search-field:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
+.conversation-search-field svg { flex: none; }
+.conversation-search-field input {
+  width: 100%; min-width: 0; min-height: 42px; padding: 0;
+  color: var(--ink); background: transparent; border: none; outline: none; font-size: 1rem;
+}
+.conversation-search-field input::placeholder { color: var(--muted); }
+.conversation-search-form > .button { flex: none; min-height: 44px; }
+.conversation-search-list { min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 0 24px 16px; }
+.conversation-search-status { padding: 12px 0; overflow-wrap: anywhere; font-size: .875rem; color: var(--muted); }
+.conversation-search-results > .conversation-search-status { padding: 0 24px 8px; }
+.conversation-search-status .button { margin-top: 10px; }
+.conversation-search-matches { list-style: none; padding: 0; margin: 0; }
+.conversation-search-matches > li { border-top: 1px solid var(--line); }
+.conversation-search-matches > li:last-child { border-bottom: 1px solid var(--line); }
+.conversation-search-matches button {
+  display: grid; gap: 6px; width: 100%; padding: 12px; text-align: start;
+  color: var(--ink); background: transparent; border: 0; border-radius: 6px;
+}
+.conversation-search-matches button:hover { background: var(--selection); }
+.conversation-search-matches button:focus-visible { outline-offset: -3px; }
+.conversation-search-match-meta { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; font-size: .875rem; overflow-wrap: anywhere; }
+.conversation-search-match-meta time { color: var(--muted); font-size: .75rem; }
+.conversation-search-snippet { overflow-wrap: anywhere; white-space: pre-wrap; font-size: .875rem; }
+.conversation-search-snippet mark { color: var(--ink); background: var(--selection); font-weight: 700; }
+.conversation-search-more { margin-top: 14px; }
+.conversation-search-context-actions .button { min-height: 36px; gap: 6px; }
+.thread-scroll.conversation-search-context { padding-block: 20px; }
+.conversation-search-context [data-search-target] { outline: none; }
+.conversation-search-context [data-search-target] .message-bubble { outline: 2px solid var(--focus); outline-offset: 3px; }
+@media (max-width: 760px) {
+  .conversation-search-heading, .conversation-search-form, .conversation-search-context-actions { padding-inline: 14px; }
+  .conversation-search-list { padding-inline: 14px; }
+  .conversation-search-results > .conversation-search-status { padding-inline: 14px; }
+}

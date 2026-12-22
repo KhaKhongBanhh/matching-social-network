@@ -6,10 +6,12 @@ import UserMenu from '../features/auth/UserMenu.jsx'
 import NotificationProvider from '../features/notifications/NotificationProvider.jsx'
 import NotificationBell from '../features/notifications/NotificationBell.jsx'
 import MessageRealtimeProvider from '../features/messages/MessageRealtimeProvider.jsx'
+import QuickMessages from '../features/messages/QuickMessages.jsx'
 import CallProvider from '../features/call/CallProvider.jsx'
 import SavedProvider from '../features/saved/SavedProvider.jsx'
 import ShareProvider from '../features/sharing/ShareProvider.jsx'
 import TopbarSearch from '../components/ui/TopbarSearch.jsx'
+import PrimaryNavigation from './PrimaryNavigation.jsx'
 
 export default function AppLayout() {
   const { pathname } = useLocation()
@@ -23,12 +25,7 @@ export default function AppLayout() {
     <a href="#main-content" className="skip-link">Đến nội dung chính</a>
     <aside className="sidebar">
       <Brand />
-      <nav className="primary-nav" aria-label="Điều hướng chính">
-        {navigation.map(item => <NavLink key={item.to} to={item.to} aria-label={item.label} end={item.to === '/'} className={({ isActive }) => `nav-item${isActive ? ' is-active' : ''}`}>
-          <Icon name={item.icon} /><span className="nav-label" aria-hidden="true">{item.label}</span>
-        </NavLink>)}
-        <NavLink to="/profile" className={({ isActive }) => `nav-item mobile-profile${isActive ? ' is-active' : ''}`} aria-label="Cá nhân"><Icon name="person" /><span className="nav-label" aria-hidden="true">Cá nhân</span></NavLink>
-      </nav>
+      <PrimaryNavigation />
       <div className="sidebar-bottom">
         <NavLink to="/saved" className={({ isActive }) => `nav-item${isActive ? ' is-active' : ''}`} aria-label="Bài viết đã lưu"><Icon name="bookmark" /><span className="nav-label" aria-hidden="true">Bài viết đã lưu</span></NavLink>
         <NavLink to="/profile" className={({ isActive }) => `nav-item${isActive ? ' is-active' : ''}`} aria-label="Trang cá nhân"><Icon name="person" /><span className="nav-label" aria-hidden="true">Trang cá nhân</span></NavLink>
@@ -43,6 +40,7 @@ export default function AppLayout() {
         <div className="topbar-actions">
           <TopbarSearch />
           <Link to="/search" className="icon-button topbar-mobile-search" aria-label="Tìm kiếm"><Icon name="search" /></Link>
+          {!messages && <QuickMessages />}
           <NotificationBell />
           <span className="topbar-divider" />
           <UserMenu />

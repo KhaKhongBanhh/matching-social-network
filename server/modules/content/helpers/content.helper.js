@@ -1,6 +1,7 @@
 const { Op, fn, col } = require('sequelize');
 const { models } = require('../../../utils/modelRegistry');
 const ApiError = require('../../../utils/ApiError');
+const { formatMusic } = require('./music');
 const {
   USER_BASIC_ATTRIBUTES,
   areFriends,
@@ -131,6 +132,7 @@ async function lockVisiblePost(postId, transaction, deletingComment = false) {
  * Các include chuẩn khi lấy bài viết
  */
 const POST_INCLUDES = () => [
+  { model: models.MusicTrack, as: 'musicTrack' },
   { model: User, as: 'author', attributes: USER_BASIC_ATTRIBUTES },
   { model: PostMedia, as: 'media', attributes: ['media_id', 'url', 'type', 'order_index'] },
   { model: Hashtag, as: 'hashtags', attributes: ['hashtag_id', 'name'], through: { attributes: [] } },
@@ -186,6 +188,7 @@ const countByPost = async (Model, pkField, postIds, extraWhere = {}) => {
  * Format 1 bài viết trả về client
  */
 const formatPost = (post, stats = {}) => ({
+  music: formatMusic(post),
   post_id: post.post_id,
   user_id: post.user_id,
   content: post.content,

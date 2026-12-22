@@ -6,6 +6,6 @@ export default function PostPhotoTrigger({ postId, mediaId, mediaIndex, title, c
   return <>
     <button ref={trigger} type="button" className={className} aria-label={title} aria-haspopup="dialog" onClick={() => setOpen(true)}>{children}</button>
     {open && <Suspense fallback={<span className="sr-only" role="status">Đang mở khung xem ảnh…</span>}><PostPhotoViewer postId={postId} mediaId={mediaId} mediaIndex={mediaIndex} from={from}
-      onClose={() => { setOpen(false); trigger.current?.focus({ preventScroll: true }) }} /></Suspense>}
+      triggerRef={trigger} onClose={() => setOpen(false)} /></Suspense>}
   </>
 }

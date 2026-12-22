@@ -32,6 +32,32 @@ export function createMessageService(api) {
     return data
   }
   return {
+    async search(id, q, cursor, signal) {
+      const { data, meta } = await get('/' + encodeURIComponent(id) + '/messages/search', {
+        method: 'POST', body: { q, cursor }, signal,
+      })
+      if (!Array.isArray(data) || data.length > 20) throw invalid()
+      const ids = new Set()
+      for (const row of data) {
+        if (!validProfileId(row?.message_id) || row.message_id === cursor || ids.has(row.message_id) ||
+          !validProfileId(row.sender_id) || !Number.isFinite(Date.parse(row.created_at)) ||
+          !(row.sender_name === null || typeof row.sender_name === 'string') ||
+          !['before', 'match', 'after'].every(key => typeof row.snippet?.[key] === 'string') || !row.snippet.match) throw invalid()
+        ids.add(row.message_id)
+      }
+      const next = meta?.next_cursor
+      if (next !== null && (!validProfileId(next) || next !== data.at(-1)?.message_id)) throw invalid()
+      return { items: data, next }
+    },
+    async context(id, messageId, signal) {
+      if (!validProfileId(messageId)) throw invalid()
+      const { data } = await get('/' + encodeURIComponent(id) + '/messages/' + encodeURIComponent(messageId) + '/context', { signal })
+      if (data?.target_id !== messageId || !Array.isArray(data.items) || data.items.length > 21) throw invalid()
+      const items = data.items.map(validateMessage)
+      if (new Set(items.map(row => row.message_id)).size !== items.length ||
+        !items.some(row => row.message_id === messageId && !row.is_deleted && row.type !== 'SYSTEM')) throw invalid()
+      return items
+    },
     async edit(id, messageId, payload, signal) {
       const { data } = await get(`/${encodeURIComponent(id)}/messages/${encodeURIComponent(messageId)}`, { method: 'PATCH', body: payload, signal })
       validateMessage(data)
@@ -117,6 +143,11 @@ export function createMessageService(api) {
         if (item.last_message) validateMessage(item.last_message)
       }
       return { items: result.data, next: result.meta.has_next ? page + 1 : null }
+    },
+    async unreadCount(signal) {
+      const count = (await get('/unread-count', { signal }))?.data?.unread_count
+      if (!Number.isSafeInteger(count) || count < 0) throw invalid()
+      return count
     },
     async detail(id, signal) {
       const { data } = await get(`/${encodeURIComponent(id)}`, { signal })

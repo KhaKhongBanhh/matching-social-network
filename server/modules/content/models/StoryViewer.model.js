@@ -24,6 +24,7 @@ module.exports = (sequelize) => {
     schema: 'content',
     timestamps: true,
     underscored: true,
+    indexes: [{ name: 'uq_story_viewer', unique: true, fields: ['story_id', 'viewer_id'] }],
   });
 
   StoryViewer.associate = (models) => {

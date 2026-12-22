@@ -1,4 +1,4 @@
-const emptyDraft = () => ({ content: '', visibility: 'PUBLIC', files: [], sending: false, publicationError: null, needsCheck: false, checked: false, published: null })
+const emptyDraft = () => ({ content: '', visibility: 'PUBLIC', files: [], music: null, sending: false, publicationError: null, needsCheck: false, checked: false, published: null })
 
 export const uncertainWrite = error => error?.code !== 'RETRY_REQUIRED'
   && (error?.status === 0 || ['NETWORK_ERROR', 'TIMEOUT', 'INVALID_RESPONSE'].includes(error?.code))

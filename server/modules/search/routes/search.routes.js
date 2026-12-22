@@ -1,4 +1,5 @@
 const express = require('express');
+const { query } = require('express-validator');
 const router = express.Router();
 const searchController = require('../controllers/search.controller');
 const { authenticate } = require('../../../middlewares/auth.middleware');
@@ -18,7 +19,7 @@ router.delete('/history', searchController.clearSearchHistory);
 router.delete('/history/:logId', searchController.deleteSearchLog);
 
 // ----- Tìm kiếm theo loại -----
-router.get('/users', searchValidator, paginationValidator, validate, searchController.searchUsers);
+router.get('/users', searchValidator, paginationValidator, query('suggest').optional().isString().equals('1'), validate, searchController.searchUsers);
 router.get('/posts', searchValidator, paginationValidator, validate, searchController.searchPosts);
 router.get('/hashtags', searchValidator, validate, searchController.searchHashtags);
 

@@ -40,6 +40,8 @@ function parseMatch(match) {
 
 function parseSwipe(result, targetId) {
   if (!directions.includes(result?.direction) || typeof result.is_match !== 'boolean' ||
+      (result.swipe_id !== undefined && !validProfileId(result.swipe_id)) ||
+      (result.undo_key !== undefined && (typeof result.undo_key !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(result.undo_key))) ||
       (result.is_match && parseMatch(result.match).matched_user.user_id !== targetId)) throw invalid()
   return result
 }
@@ -119,6 +121,16 @@ export const dating = {
   },
   likes: (number, signal, batch, sessionId) => page('/likes', number, parseProfile, signal, batch, sessionId),
   matches: (number, signal) => page('/matches', number, parseMatch, signal),
+  async matchCount(signal) {
+    try {
+      const count = (await request('/matches', { query: { page: 1, limit: 1 }, signal }))?.meta?.total_items
+      if (!Number.isSafeInteger(count) || count < 0) throw invalid()
+      return count
+    } catch (error) {
+      if (error.status === 403 || error.status === 404) return 0
+      throw error
+    }
+  },
   observe: (body, signal) => request('/events', { method: 'POST', body, signal }),
   async swipe(id, direction, presentation) {
     const attribution = presentation ? { presentation_id: presentation.presentation_id, surface: presentation.surface } : {}
@@ -129,6 +141,16 @@ export const dating = {
   },
   async swipeStatus(id) {
     return parseSwipeResponse(await request('/swipe/' + pathId(id)), id)
+  },
+  async undoSkip({ id, swipeId, key }) {
+    const { data } = await request('/swipe/' + pathId(id) + '/undo', {
+      method: 'POST', body: { swipe_id: swipeId, undo_key: key },
+    })
+    if (data?.swipe_id !== swipeId) throw invalid()
+    if (data.profile === null) return null
+    const profile = parseProfile(data.profile)
+    if (profile.user.user_id !== id) throw invalid()
+    return profile
   },
   async openChat(id) {
     const { data } = await request('/matches/' + pathId(id) + '/conversation', { method: 'POST' })

@@ -61,15 +61,19 @@ test('legacy media can select by original mixed-media index without counting vid
   store.dispose()
 })
 
-test('access revoked during reload clears image URLs immediately and never exposes cached photos after denial', async () => {
+test('revalidating access clears images, author and caption until a new authorized read succeeds', async () => {
   let denied = false; const gate = deferred()
-  const store = createPostPhotoStore({ getPost: async () => denied ? gate.promise : post() }, options)
+  const original = { ...post(), content: 'Chú thích bài viết' }
+  const store = createPostPhotoStore({ getPost: async () => denied ? gate.promise : original }, options)
   await store.start(); denied = true
+  assert.equal(store.getSnapshot().content, original.content)
   const refreshing = store.reload()
   assert.deepEqual(store.getSnapshot().images, []); assert.equal(store.getSnapshot().author, '')
+  assert.equal(store.getSnapshot().content, '')
   assert.equal(store.reload(), refreshing)
   gate.reject(Object.assign(new Error('denied'), { status: 404 })); await refreshing
   assert.equal(store.getSnapshot().status, 'error'); assert.deepEqual(store.getSnapshot().images, [])
+  assert.equal(store.getSnapshot().content, '')
   store.dispose()
 })
 

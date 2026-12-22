@@ -95,8 +95,8 @@ async function run() {
       assert.equal((await request(path,null,data.access_token)).status,status,path)
     }
     console.log('ADMIN_ISOLATION_OK')
-    const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright-core')
-    browser = await chromium.launch({channel:'chrome',headless:true})
+    const {chromium}=require(process.env.PLAYWRIGHT_PATH||'../../../google-browser-qa/node_modules/playwright-core')
+    browser = await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true})
     const errors=[]
     const desktop={width:1440,height:980}
     async function visit() {
@@ -237,14 +237,18 @@ async function run() {
     await first()
     await decide('Khôi phục')
     console.log('UI_REVERSE_OK')
-    // Stub discovery only. User session, report and persistence are real.
+    // Stub discovery and GraphRAG only. User session, report and persistence are real.
     const target=await m.DatingProfile.create({user_id:peer,bio:'Thích đọc sách và đi bộ.'})
     page=userTab
     await page.route('**/api/v1/dating/suggestions*',route=>route.fulfill({json:{success:true,data:[{
       dating_profile_id:target.dating_profile_id,user_id:peer,user:{user_id:peer,full_name:'Nguyễn Thanh Mai'},
       bio:target.bio,media:[],age:28,interest_tags:[]
     }]}}))
+    await page.route('**/api/v1/ai/rag/insight/'+peer,route=>route.fulfill({json:{success:true,data:{
+      candidate_id:peer,scores:{hybrid_score:83,trust_score:90},summary:'Hai bạn cùng thích đọc sách.'
+    }}}))
     await page.goto(origin+'/dating')
+    await page.getByText('Hai bạn cùng thích đọc sách.').waitFor()
     await page.getByRole('button',{name:'Báo cáo hồ sơ hẹn hò'}).scrollIntoViewIfNeeded()
     await shot('dating-graph',false)
     await click('Báo cáo hồ sơ hẹn hò')
@@ -254,7 +258,7 @@ async function run() {
     await page.getByText('Xem báo cáo',{exact:true}).waitFor()
     assert.equal(await m.UserReport.count({where:{content_type:'DATING_PROFILE',content_id:target.dating_profile_id,
       reporter_id:uid,reported_id:peer,status:'PENDING'}}),1)
-    console.log('UI_DATING_REPORT_OK')
+    console.log('UI_GRAPH_REPORT_OK')
     await page.close()
     page=adminTab
     await nav('users')

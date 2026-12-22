@@ -10,6 +10,7 @@ const {
   upsertProfileValidator,
   preferencesValidator,
   swipeValidator,
+  undoSkipValidator,
   suggestionsValidator,
   paginationValidator,
 } = require('../validators/dating.validator');
@@ -46,6 +47,7 @@ router.get('/likes', paginationValidator, validate, matchController.getIncomingL
 router.post('/events', matchController.recordObservation);
 router.post('/swipe', swipeValidator, validate, swipeController.swipe);
 router.get('/swipe/:userId', swipeController.status);
+router.post('/swipe/:userId/undo', undoSkipValidator, validate, swipeController.undoSkip);
 
 // ----- Matches -----
 router.get('/matches', paginationValidator, validate, matchController.getMatches);

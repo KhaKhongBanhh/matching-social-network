@@ -1,14 +1,23 @@
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
-const { localBackend, serverRequire } = require('./authDemo.cjs');
+const { serverRequire } = require('./authDemo.cjs');
 
 async function main() {
-  const { sequelize, models } = localBackend();
+  if (process.env.DB_HOST !== '127.0.0.1'
+    || process.env.DB_PORT !== '55439'
+    || process.env.DB_NAME !== 'matching_social_network_registration_qa'
+    || !process.env.ACCOUNT_DB_PASS
+    || process.env.NODE_ENV !== 'test') {
+    throw new Error('Use the isolated registration QA PostgreSQL database on 127.0.0.1:55439.');
+  }
+  const { sequelize, models } = serverRequire('./utils/modelRegistry');
+  const { redisClient } = serverRequire('./config/redis');
+  redisClient?.disconnect(); // Google auth loads Redis. Email-registration QA does not use it.
   const express = serverRequire('express');
   const mail = serverRequire('./utils/emailService');
-  const originalMail = mail.sendVerificationEmail;
+  const originalMail = mail.sendRegistrationCode;
   const delivered = new Map();
-  mail.sendVerificationEmail = async (email, token) => { delivered.set(email, token); };
+  mail.sendRegistrationCode = async (email, code) => { delivered.set(email, code); };
   const app = express();
   app.use(express.json());
   app.use('/api/v1/auth', serverRequire('./modules/account/routes/auth.routes'));
@@ -23,39 +32,78 @@ async function main() {
   const suffix = randomUUID().replaceAll('-', '');
   const values = { username: `reg_${suffix}`, email: `reg-${suffix}@example.test`, full_name: 'Registration fixture',
     password: 'RegistrationTest123!', confirm_password: 'RegistrationTest123!' };
-  const raceValues = { ...values, username: `race_${suffix}`, email: `race-${suffix}@example.test` };
+  const peer = { ...values, email: `peer-${suffix}@example.test` };
+  const expired = { ...values, email: `expired-${suffix}@example.test` };
+  const limited = { ...values, email: `limited-${suffix}@example.test` };
+  const legacy = { ...values, email: `legacy-${suffix}@example.test`, username: `old_${suffix}` };
+  const emails = [values, peer, expired, limited, legacy].map(fixture => fixture.email);
+  const codeFor = email => delivered.get(email);
+  const wrongCode = email => codeFor(email) === '123456' ? '654321' : '123456';
   try {
-    assert.deepEqual(await service.register(values), { email: values.email });
-    const account = await models.Account.findOne({ where: { email: values.email } });
-    assert.equal(account.is_email_verified, false);
+    await assert.rejects(api.request('/v1/auth/register', { method: 'POST', body: values }), { status: 400 });
+    const started = Date.now();
+    const expiresIn = await service.requestCode(values.email);
+    const received = Date.now();
+    assert.ok(expiresIn > 0 && expiresIn <= 90);
+    const pending = await models.PendingRegistration.findByPk(values.email);
+    const issuedAt = pending.expires_at.getTime() - 90000;
+    assert.ok(issuedAt >= started && issuedAt <= received);
+    assert.notEqual(pending.code_hash, codeFor(values.email));
+    assert.equal(await models.Account.count({ where: { email: values.email } }), 0);
+    assert.equal(await models.Account.count({ where: { username: values.username } }), 0);
+    const first = codeFor(values.email);
+    await service.requestCode(values.email);
+    assert.equal(codeFor(values.email), first);
+    await assert.rejects(service.verifyCode(values.email, wrongCode(values.email)), { status: 400 });
+    const ticket = await service.verifyCode(values.email, first);
+    await assert.rejects(service.verifyCode(values.email, first), { status: 400 });
+    await service.requestCode(peer.email);
+    const peerTicket = await service.verifyCode(peer.email, codeFor(peer.email));
+    const race = await Promise.allSettled([service.register(values, ticket), service.register(peer, peerTicket)]);
+    assert.equal(race.filter(result => result.status === 'fulfilled').length, 1);
+    assert.equal(race.find(result => result.status === 'rejected').reason.status, 409);
+    const winner = race[0].status === 'fulfilled' ? values : peer;
+    const losingTicket = winner === values ? peerTicket : ticket;
+    const winningTicket = winner === values ? ticket : peerTicket;
+    const loser = winner === values ? peer : values;
+    await assert.rejects(service.register(winner, winningTicket), { status: 410 });
+    await service.register({ ...loser, username: `retry_${suffix}` }, losingTicket);
+    const account = await models.Account.findOne({ where: { email: winner.email } });
+    assert.equal(account.is_email_verified, true);
     const user = await models.User.findOne({ where: { account_id: account.account_id } });
     assert.equal(user.full_name, values.full_name);
     assert.equal((await models.UserProfile.findOne({ where: { user_id: user.user_id } })).privacy_level, 'PUBLIC');
-    await assert.rejects(api.request('/v1/auth/login', { method: 'POST', body: values }), { status: 403 });
-    await assert.rejects(service.register({ ...values, email: `other-${suffix}@example.test` }), { status: 409 });
-    await assert.rejects(service.register({ ...values, username: `other_${suffix}` }), { status: 409 });
-    await api.request('/v1/auth/register', { method: 'POST', body: { ...values, username: 'bad name' } }).then(() => assert.fail('invalid input accepted'), error => assert.equal(error.status, 400));
-    const firstToken = delivered.get(values.email);
-    await service.resend(values.email);
-    const token = delivered.get(values.email);
-    assert.ok(token && token !== firstToken);
-    await assert.rejects(service.verify(firstToken), { status: 400 });
-    await service.verify(token);
-    const login = await api.request('/v1/auth/login', { method: 'POST', body: values });
+    const login = await api.request('/v1/auth/login', { method: 'POST', body: winner });
     assert.ok(login.data.access_token);
-    const me = await api.request('/v1/account/me', { headers: { Authorization: `Bearer ${login.data.access_token}` } });
-    assert.equal(me.data.user.user_id, user.user_id);
-    await assert.rejects(service.verify(token), { status: 400 });
-    const race = await Promise.allSettled([service.register(raceValues), service.register(raceValues)]);
-    assert.equal(race.filter(result => result.status === 'fulfilled').length, 1);
-    assert.equal(race.find(result => result.status === 'rejected').reason.status, 409);
-    assert.equal(await models.Account.count({ where: { email: raceValues.email } }), 1);
-    console.log('PASS: real auth routes create account/user/profile, reject duplicates and invalid inputs, resend and verify tokens, permit login after verification and serialize duplicate registrations.');
-    console.log('Email delivery was captured in-process. No SMTP message was sent.');
+    await assert.rejects(service.requestCode(winner.email), { status: 409 });
+
+    await service.requestCode(expired.email);
+    await models.PendingRegistration.update({ expires_at: new Date(0) }, { where: { email: expired.email } });
+    await assert.rejects(service.verifyCode(expired.email, codeFor(expired.email)), { status: 400 });
+    await service.requestCode(expired.email);
+    const newTicket = await service.verifyCode(expired.email, codeFor(expired.email));
+    await models.PendingRegistration.update({ expires_at: new Date(0) }, { where: { email: expired.email } });
+    await assert.rejects(service.register(expired, newTicket), { status: 410 });
+    assert.equal(await models.Account.count({ where: { email: expired.email } }), 0);
+
+    await service.requestCode(limited.email);
+    for (let i = 0; i < 5; i++) {
+      await assert.rejects(service.verifyCode(limited.email, wrongCode(limited.email)), { status: 400 });
+    }
+    await assert.rejects(service.verifyCode(limited.email, codeFor(limited.email)), { status: 400 });
+
+    const saved = await models.Account.create({ email: legacy.email, username: legacy.username, password_hash: 'unused' });
+    const { generateRandomToken, hashToken } = serverRequire('./modules/account/helpers/token.helper');
+    const legacyToken = generateRandomToken();
+    await models.UserVerification.create({ account_id: saved.account_id, type: 'EMAIL', token: hashToken(legacyToken), expires_at: new Date(Date.now() + 60000) });
+    await service.verify(legacyToken);
+    await saved.reload();
+    assert.equal(saved.is_email_verified, true);
+    console.log('PASS: 90-second registration code, no early username reservation, OTP limits and expiry, one-time ticket, username race, retry after conflict, login, and legacy link.');
   } finally {
-    mail.sendVerificationEmail = originalMail;
-    for (const fixture of [values, raceValues]) await models.Account.destroy({ where: { email: fixture.email, username: fixture.username } });
-    assert.equal(await models.Account.count({ where: { email: [values.email, raceValues.email] } }), 0);
+    mail.sendRegistrationCode = originalMail;
+    await models.PendingRegistration.destroy({ where: { email: emails } });
+    await models.Account.destroy({ where: { email: emails } });
     await new Promise(resolve => server.close(resolve));
     await sequelize.close();
     console.log('CLEANUP: only this run’s registration fixtures removed.');

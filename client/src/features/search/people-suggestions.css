@@ -1,0 +1,33 @@
+.people-search-input { min-width: 0; position: relative; }
+.people-search-field.with-leading {
+  display: flex; align-items: center; gap: 9px; border: 1px solid var(--control-line);
+  border-radius: 7px; padding-inline: 11px; background: var(--paper); color: var(--muted);
+}
+.people-search-field.with-leading svg { flex: none; }
+.people-search-popup {
+  position: absolute; z-index: 3; inset-inline: 0; top: calc(100% + 6px);
+  border: 1px solid var(--control-line); border-radius: var(--radius);
+  background: var(--surface); color: var(--ink);
+}
+.people-search-status { padding: 12px; font-size: .8125rem; color: var(--muted); }
+.people-search-options { list-style: none; margin: 0; padding: 4px; max-height: min(290px, 42dvh); overflow: auto; overscroll-behavior: contain; }
+.people-search-options:empty { padding: 0; }
+.people-search-options [role="option"] {
+  display: flex; align-items: center; gap: 10px; min-height: 50px;
+  padding: 6px 8px; border-radius: 6px; cursor: pointer;
+}
+.people-search-options [role="option"]:hover,
+.people-search-options [aria-selected="true"] { background: var(--selection); }
+.people-search-options .avatar { width: 34px; height: 34px; font-size: .75rem; }
+.people-search-identity { min-width: 0; display: grid; gap: 1px; }
+.people-search-identity > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.people-search-identity strong { font-size: .875rem; }
+.people-search-identity small { color: var(--muted); font-size: .75rem; }
+.topbar-search { position: relative; }
+.topbar-search > .people-search-input { position: static; flex: 1; }
+@media (max-width: 600px) {
+  .search-form.search-form--people { flex-wrap: nowrap; align-items: flex-end; }
+  .search-form.search-form--people > .button { min-height: 48px; }
+  .search-form.search-form--people > div { flex-basis: auto; }
+  .friend-filters--people > .friend-query { flex-basis: auto; }
+}

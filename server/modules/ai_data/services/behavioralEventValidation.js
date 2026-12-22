@@ -22,7 +22,7 @@ const eventFields = {
   request_id: uuid, session_id: uuid, slate_id: uuid, presentation_id: uuid,
   surface: oneOf(...surfaces), position: positive,
   policy_version: policyVersion,
-  feature_version: oneOf('declared-v2', 'legacy-v1'),
+  feature_version: oneOf('compatibility-v1', 'declared-v2', 'legacy-v1'),
   taxonomy_version: oneOf(1, '1'), sampling_probability: probability,
 };
 const introFields = { matching_source: oneOf(...surfaces), policy_version: policyVersion, presentation_id: uuid, introduction_at: timestamp };
@@ -42,14 +42,14 @@ const payloadFields = {
     selection_kind: oneOf('ranked', 'exploration', 'legacy', 'incoming'),
     eligible_pool_size: nonnegative, exploration_pool_size: nonnegative, exploration_position: positive,
     selection_probability: probability, position_probability_given_selection: probability,
-    sampling_policy_version: oneOf('conditional-tail-v1', 'legacy-v1', 'incoming-v1'),
+    sampling_policy_version: oneOf('compatibility-top-v1', 'conditional-tail-v1', 'legacy-v1', 'incoming-v1'),
   },
   card_impression: { attribution: oneOf('viewport') },
   detail_open: { attribution: oneOf('direct_interaction') },
   swipe_committed: { direction: oneOf('LEFT', 'RIGHT', 'SUPER'), attribution: oneOf('direct_interaction', 'unknown') },
 };
 const featureFields = {
-  scorer_version: oneOf('declared-v2', 'legacy-v1'), ranked_at: timestamp, reverse_preference: oneOf(true, false, null),
+  scorer_version: oneOf('compatibility-v1', 'declared-v2', 'legacy-v1'), ranked_at: timestamp, reverse_preference: oneOf(true, false, null),
   goal_compatibility: oneOf('aligned', 'open', 'different', 'unknown'), shared_interest_count: nonnegative,
   viewer_interests_missing: boolean, subject_interests_missing: boolean, mutual_friends_count: nonnegative,
 };

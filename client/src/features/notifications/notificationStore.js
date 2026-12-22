@@ -2,7 +2,7 @@ import { uncertainWrite } from '../feed/feedStore.js'
 
 export function createNotificationStore(service) {
   let state = { items: [], tab: 'all', page: 0, hasNext: false, status: 'idle', loadingMore: false,
-    unreadCount: null, countError: null, error: null, moreError: null, busy: false, mutationError: null, uncertain: false, updatesAvailable: false, newAvailable: false }
+    unreadCount: null, countError: null, error: null, moreError: null, busy: false, mutationError: null, uncertain: false, updatesAvailable: false, newAvailable: false, previewRevision: 0 }
   let active = true, read = null, countJob = null, mutation = null, wantedTab = 'all'
   const listeners = new Set()
   let revision = 0, countPending = false
@@ -16,7 +16,7 @@ export function createNotificationStore(service) {
   function receive(event) {
     if (!active) return
     revision++; countPending = true
-    const changes = { unreadCount: null }
+    const changes = { unreadCount: null, previewRevision: state.previewRevision + 1 }
     if (state.status !== 'idle') {
       changes.updatesAvailable = true
       changes.newAvailable = state.newAvailable || event.kind === 'new'
@@ -86,7 +86,7 @@ export function createNotificationStore(service) {
         await service.mark(id, { signal: job.controller.signal })
         if (!active || mutation !== job || job.controller.signal.aborted) return
         confirmed = true
-        publish({ items: state.items.map(item => id === null || item.notification_id === id ? { ...item, is_read: true } : item), unreadCount: null })
+        publish({ items: state.items.map(item => id === null || item.notification_id === id ? { ...item, is_read: true } : item), unreadCount: null, previewRevision: state.previewRevision + 1 })
       } catch (error) {
         if (active && mutation === job && !job.controller.signal.aborted) publish({ mutationError: error, uncertain: uncertainWrite(error), unreadCount: null })
       } finally {
@@ -104,5 +104,6 @@ export function createNotificationStore(service) {
       // after StrictMode cleanup. Resume that cancelled initial read as well.
       return read?.promise || (state.status === 'loading' ? load(wantedTab) : refreshCount())
     }, refreshCount, receive, load, more: () => load(state.tab, true), mark,
+    listRecent: signal => service.list({ limit: 8, signal }),
     dispose: () => { active = false; countPending = false; revision++; cancelReads(); mutation?.controller.abort(); mutation = null } }
 }
